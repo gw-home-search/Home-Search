@@ -1,7 +1,7 @@
 package com.home.batch.metadata;
 
 import com.home.application.ingest.buildingprofile.BuildingProfilePublicationCommand;
-import com.home.application.ingest.buildingprofile.BuildingProfilePublicationService;
+import com.home.application.ingest.buildingprofile.BuildingProfilePublicationRepository;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -13,12 +13,12 @@ import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 
 final class BuildingProfilePublicationTasklet implements Tasklet {
     private static final Logger log = LoggerFactory.getLogger(BuildingProfilePublicationTasklet.class);
-    private final BuildingProfilePublicationService service;
+    private final BuildingProfilePublicationRepository repository;
     private final BuildingMetadataExecutionLock executionLock;
 
     BuildingProfilePublicationTasklet(
-            BuildingProfilePublicationService service, BuildingMetadataExecutionLock executionLock) {
-        this.service = service;
+            BuildingProfilePublicationRepository repository, BuildingMetadataExecutionLock executionLock) {
+        this.repository = repository;
         this.executionLock = executionLock;
     }
 
@@ -32,7 +32,7 @@ final class BuildingProfilePublicationTasklet implements Tasklet {
                 requiredBoolean(params, "publish"),
                 requiredBoolean(params, "backfill"));
         try (BuildingMetadataExecutionLock.Lock ignored = executionLock.acquire()) {
-            var summary = service.publish(command);
+            var summary = repository.publish(command);
             log.info(
                     "building profile publication completed status={} sites={} buildings={} hierarchy={} evidence={} summaries={} digest={} alreadyCompleted={}",
                     summary.status(),

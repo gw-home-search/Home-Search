@@ -14,7 +14,7 @@ type FilterKey = 'unit' | 'pyeong' | 'price' | 'age' | 'bcRat' | 'vlRat';
 type CompleteFilters = Required<ComplexMarkerFilters>;
 
 type FilterPanelProps = {
-  activeFilterCount: number;
+  hasActiveFilters: boolean;
   filters: CompleteFilters;
   explorationButtonRef?: Ref<HTMLButtonElement>;
   onChange: (filters: CompleteFilters) => void;
@@ -44,7 +44,7 @@ const FILTERS: FilterDefinition[] = [
 ];
 
 export function FilterPanel({
-  activeFilterCount,
+  hasActiveFilters,
   filters,
   explorationButtonRef,
   onChange,
@@ -143,7 +143,7 @@ export function FilterPanel({
       aria-label="마커 필터"
       className="filter-panel"
       noValidate
-      data-filter-state={activeFilterCount > 0 ? 'active' : 'idle'}
+      data-filter-state={hasActiveFilters ? 'active' : 'idle'}
       data-map-overlay="filters"
       data-ui-layer="filter-controls"
       onSubmit={applyDraft}
@@ -189,7 +189,7 @@ export function FilterPanel({
             className="filter-reset"
             aria-label="마커 필터 초기화"
             title="필터 전체 초기화"
-            disabled={activeFilterCount === 0}
+            disabled={!hasActiveFilters}
             onClick={() => {
               closePopover(false);
               onReset();
@@ -256,10 +256,6 @@ export function FilterPanel({
       ) : null}
     </form>
   );
-}
-
-export function countActiveFilterGroups(filters: CompleteFilters): number {
-  return FILTERS.filter((filter) => hasRange(filters, filter)).length;
 }
 
 function parseAndValidateRange(minValue: string, maxValue: string, step: number): { min: number | null; max: number | null } | { error: string } {

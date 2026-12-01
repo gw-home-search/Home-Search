@@ -64,7 +64,7 @@ export async function fetchMapMarkers(
   return { kind: 'region', level: region, markers };
 }
 
-const EMPTY_COMPLEX_MARKER_FILTERS: Required<ComplexMarkerFilters> = {
+export const EMPTY_COMPLEX_MARKER_FILTERS: Required<ComplexMarkerFilters> = {
   pyeongMin: null,
   pyeongMax: null,
   priceEokMin: null,

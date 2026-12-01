@@ -13,19 +13,20 @@ import {
 describe('App 필터', () => {
   afterEach(resetAppTestState);
 
-  it('public map UI는 map-first design landmarks와 active filter state를 고정한다', async () => {
+  it('0을 포함한 필터를 활성화하고 초기화하면 요청 조건을 비운다', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]));
     vi.stubGlobal('fetch', fetchMock);
 
     const { root, rootElement } = await renderApp({ initialMapLevel: 4 });
     await flushAsyncState();
 
-    expect(rootElement.querySelector('[data-ui-surface="map-first"]')).not.toBeNull();
-    expect(rootElement.querySelector('[data-ui-layer="filter-controls"]')).not.toBeNull();
-    expect(rootElement.querySelector('[data-ui-layer="exploration-panel"]')).not.toBeNull();
-    expect(rootElement.querySelector('.filter-status')).toBeNull();
+    const resetButton = rootElement.querySelector<HTMLButtonElement>(
+      'button[aria-label="마커 필터 초기화"]',
+    );
+    expect(resetButton?.disabled).toBe(true);
 
-    await applyFilterRange(rootElement, '평형', '20', '');
+    await applyFilterRange(rootElement, '평형', '0', '');
+    expect(resetButton?.disabled).toBe(false);
     await applyFilterRange(rootElement, '가격', '', '15');
     await applyFilterRange(rootElement, '세대수', '300', '');
 
@@ -33,15 +34,10 @@ describe('App 필터', () => {
       '[data-ui-layer="filter-controls"]',
     );
     expect(filterPanel?.dataset.filterState).toBe('active');
-    expect(filterPanel?.textContent).not.toContain('필터 3개 적용');
-    expect(filterPanel?.textContent).toContain('20평 이상');
+    expect(filterPanel?.textContent).toContain('0평 이상');
     expect(filterPanel?.textContent).toContain('15억 이하');
     expect(filterPanel?.textContent).toContain('300세대 이상');
 
-    const resetButton = rootElement.querySelector<HTMLButtonElement>(
-      'button[aria-label="마커 필터 초기화"]',
-    );
-    expect(resetButton).not.toBeNull();
     await act(async () => {
       resetButton?.click();
     });
@@ -51,7 +47,7 @@ describe('App 필터', () => {
       '[data-ui-layer="filter-controls"]',
     );
     expect(resetFilterPanel?.dataset.filterState).toBe('idle');
-    expect(resetFilterPanel?.querySelector('.filter-status')).toBeNull();
+    expect(resetButton?.disabled).toBe(true);
     expect(fetchMock).toHaveBeenLastCalledWith(
       resolveApiUrl('/api/v1/map/complexes'),
       expect.objectContaining({

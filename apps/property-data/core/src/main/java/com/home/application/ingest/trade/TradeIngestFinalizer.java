@@ -13,7 +13,6 @@ import com.home.application.ingest.raw.RawTradeIngestRepository;
 import com.home.domain.ingest.raw.RawTradeIngestTransition;
 import com.home.ingestcore.rtms.OpenApiTradeItem;
 import com.home.ingestcore.rtms.ParsedRtmsTrade;
-import com.home.ingestcore.rtms.TradeExclAreaNormalizer;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -108,18 +107,7 @@ public class TradeIngestFinalizer {
 
     private TradeIngestItemOutcome normalizeTrade(
             RawTradeIngestRecord raw, OpenApiTradeItem item, ParsedRtmsTrade parsedTrade, ComplexMatchResult match) {
-        NormalizedTradeCommand command = new NormalizedTradeCommand(
-                raw.id(),
-                match.complexId(),
-                parsedTrade.dealDate(),
-                parsedTrade.dealAmount(),
-                parsedTrade.floor(),
-                TradeExclAreaNormalizer.normalizeToDouble(item.exclArea()),
-                item.aptDong(),
-                raw.source(),
-                raw.sourceKey(),
-                match.complexPk(),
-                item.aptSeq());
+        NormalizedTradeCommand command = NormalizedTradeCommand.from(raw, item, parsedTrade, match);
 
         if (normalizedTradeRepository.insertIfAbsent(command)) {
             rawTradeIngestRepository.updateStatus(raw.id(), RawTradeIngestTransition.normalized());

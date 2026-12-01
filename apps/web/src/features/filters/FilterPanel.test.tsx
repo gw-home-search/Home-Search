@@ -42,7 +42,7 @@ describe('FilterPanel 필터 동작', () => {
     await act(async () => {
       root?.render(
         <FilterPanel
-          activeFilterCount={0}
+          hasActiveFilters={false}
           filters={EMPTY_FILTERS}
           onChange={vi.fn()}
           onReset={vi.fn()}
@@ -67,7 +67,7 @@ describe('FilterPanel 필터 동작', () => {
     await act(async () => {
       root?.render(
         <FilterPanel
-          activeFilterCount={0}
+          hasActiveFilters={false}
           filters={EMPTY_FILTERS}
           onChange={vi.fn()}
           onReset={vi.fn()}
@@ -94,7 +94,7 @@ describe('FilterPanel 필터 동작', () => {
     await act(async () => {
       root?.render(
         <FilterPanel
-          activeFilterCount={0}
+          hasActiveFilters={false}
           filters={EMPTY_FILTERS}
           onChange={onChange}
           onReset={() => onChange(EMPTY_FILTERS)}
@@ -135,7 +135,7 @@ describe('FilterPanel 필터 동작', () => {
     await act(async () => {
       root?.render(
         <FilterPanel
-          activeFilterCount={1}
+          hasActiveFilters={true}
           filters={{ ...EMPTY_FILTERS, priceEokMin: 8.5, priceEokMax: 15 }}
           onChange={onChange}
           onReset={() => onChange(EMPTY_FILTERS)}
@@ -155,7 +155,7 @@ describe('FilterPanel 필터 동작', () => {
 
     await act(async () => {
       root?.render(
-        <FilterPanel activeFilterCount={0} filters={EMPTY_FILTERS} onChange={onChange} onReset={vi.fn()} />,
+        <FilterPanel hasActiveFilters={false} filters={EMPTY_FILTERS} onChange={onChange} onReset={vi.fn()} />,
       );
     });
 
@@ -181,7 +181,7 @@ describe('FilterPanel 필터 동작', () => {
     await act(async () => {
       root?.render(
         <FilterPanel
-          activeFilterCount={2}
+          hasActiveFilters={true}
           filters={{
             ...EMPTY_FILTERS,
             unitMin: 300,
@@ -211,7 +211,7 @@ describe('FilterPanel 필터 동작', () => {
     await act(async () => {
       root?.render(
         <FilterPanel
-          activeFilterCount={0}
+          hasActiveFilters={false}
           filters={EMPTY_FILTERS}
           onChange={onChange}
           onReset={vi.fn()}
@@ -261,7 +261,7 @@ describe('FilterPanel 필터 동작', () => {
     await act(async () => {
       root?.render(
         <FilterPanel
-          activeFilterCount={1}
+          hasActiveFilters={true}
           filters={filters}
           onChange={onChange}
           onReset={vi.fn()}
@@ -285,7 +285,7 @@ describe('FilterPanel 필터 동작', () => {
     await act(async () => {
       root?.render(
         <FilterPanel
-          activeFilterCount={0}
+          hasActiveFilters={false}
           filters={EMPTY_FILTERS}
           onChange={onChange}
           onReset={vi.fn()}

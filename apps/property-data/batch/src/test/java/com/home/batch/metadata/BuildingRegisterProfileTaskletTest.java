@@ -16,7 +16,7 @@ import com.home.application.ingest.buildingprofile.BuildingProfileProjectionComm
 import com.home.application.ingest.buildingprofile.BuildingProfileProjectionService;
 import com.home.application.ingest.buildingprofile.BuildingProfileProjectionSummary;
 import com.home.application.ingest.buildingprofile.BuildingProfilePublicationCommand;
-import com.home.application.ingest.buildingprofile.BuildingProfilePublicationService;
+import com.home.application.ingest.buildingprofile.BuildingProfilePublicationRepository;
 import com.home.application.ingest.buildingprofile.BuildingProfilePublicationSummary;
 import com.home.application.ingest.buildingprofile.BuildingProfileRepairCommand;
 import com.home.application.ingest.buildingprofile.BuildingProfileRepairService;
@@ -111,11 +111,11 @@ class BuildingRegisterProfileTaskletTest {
 
     @Test
     void publicationUsesFrozenInputsAndSharedLock() throws Exception {
-        BuildingProfilePublicationService service = mock(BuildingProfilePublicationService.class);
-        given(service.publish(org.mockito.ArgumentMatchers.any(BuildingProfilePublicationCommand.class)))
+        BuildingProfilePublicationRepository repository = mock(BuildingProfilePublicationRepository.class);
+        given(repository.publish(org.mockito.ArgumentMatchers.any(BuildingProfilePublicationCommand.class)))
                 .willReturn(new BuildingProfilePublicationSummary(
                         1, 2, 3, 249, 1, "a".repeat(64), BuildingProfilePublicationStatus.PUBLISHED, false));
-        BuildingProfilePublicationTasklet tasklet = new BuildingProfilePublicationTasklet(service, lock());
+        BuildingProfilePublicationTasklet tasklet = new BuildingProfilePublicationTasklet(repository, lock());
 
         tasklet.execute(
                 null,
@@ -128,7 +128,7 @@ class BuildingRegisterProfileTaskletTest {
 
         ArgumentCaptor<BuildingProfilePublicationCommand> command =
                 ArgumentCaptor.forClass(BuildingProfilePublicationCommand.class);
-        verify(service).publish(command.capture());
+        verify(repository).publish(command.capture());
         assertThat(command.getValue().publicationId())
                 .isEqualTo(java.util.UUID.fromString("123e4567-e89b-12d3-a456-426614174216"));
         assertThat(command.getValue().publish()).isTrue();

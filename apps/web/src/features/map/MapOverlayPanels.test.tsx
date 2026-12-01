@@ -28,7 +28,7 @@ describe('MapOverlayPanels 지도 오버레이', () => {
     await act(async () => {
       root?.render(
         <MapOverlayPanels
-          activeFilterCount={0}
+          hasActiveFilters={false}
           bounds={{ swLat: 37.4, swLng: 126.9, neLat: 37.6, neLng: 127.1 }}
           cadastralEnabled={false}
           mapRuntimeError={mapRuntimeFailure}
@@ -75,7 +75,7 @@ describe('MapOverlayPanels 지도 오버레이', () => {
     await act(async () => {
       root?.render(
         <MapOverlayPanels
-          activeFilterCount={0}
+          hasActiveFilters={false}
           bounds={{ swLat: 37.4, swLng: 126.9, neLat: 37.6, neLng: 127.1 }}
           cadastralEnabled={false}
           mapRuntimeError={mapRuntimeFailure}
@@ -108,7 +108,7 @@ describe('MapOverlayPanels 지도 오버레이', () => {
     await act(async () => {
       root?.render(
         <MapOverlayPanels
-          activeFilterCount={0}
+          hasActiveFilters={false}
           bounds={{ swLat: 33, swLng: 124, neLat: 39, neLng: 132 }}
           cadastralEnabled={false}
           level={12}
@@ -140,7 +140,7 @@ describe('MapOverlayPanels 지도 오버레이', () => {
     await act(async () => {
       root?.render(
         <MapOverlayPanels
-          activeFilterCount={0}
+          hasActiveFilters={false}
           bounds={{ swLat: 37.4, swLng: 126.9, neLat: 37.6, neLng: 127.1 }}
           cadastralEnabled={false}
           mapRuntimeError={mapRuntimeFailure}
@@ -170,7 +170,7 @@ describe('MapOverlayPanels 지도 오버레이', () => {
     await act(async () => {
       root?.render(
         <MapOverlayPanels
-          activeFilterCount={0}
+          hasActiveFilters={false}
           bounds={{ swLat: 37.4, swLng: 126.9, neLat: 37.6, neLng: 127.1 }}
           cadastralEnabled={false}
           mapRuntimeError={mapRuntimeFailure}

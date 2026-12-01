@@ -24,7 +24,7 @@ type ComplexMapMarker = Extract<MapMarkersResult, { kind: 'complex' }>['markers'
 type RegionMapMarker = Extract<MapMarkersResult, { kind: 'region' }>['markers'][number];
 
 type MapWorkspaceProps = {
-  activeFilterCount: number;
+  hasActiveFilters: boolean;
   appKey: string;
   focusTarget: MapFocusTarget | null;
   initialLevel: number;
@@ -47,7 +47,7 @@ type MapWorkspaceProps = {
 };
 
 export function MapWorkspace({
-  activeFilterCount,
+  hasActiveFilters,
   appKey,
   focusTarget,
   initialLevel,
@@ -185,7 +185,7 @@ export function MapWorkspace({
 
       {mapTools.activeTool === 'roadview' ? null : (
         <MapOverlayPanels
-          activeFilterCount={activeFilterCount}
+          hasActiveFilters={hasActiveFilters}
           bounds={viewport.bounds}
           cadastralEnabled={mapTools.cadastralEnabled}
           mapRuntimeError={mapRuntimeError}

@@ -85,7 +85,7 @@ async function renderWorkspace(
 ) {
   await act(async () => root.render(
     <MapWorkspace
-      activeFilterCount={0}
+      hasActiveFilters={false}
       appKey="test-key"
       focusTarget={null}
       hiddenMarkerCount={0}

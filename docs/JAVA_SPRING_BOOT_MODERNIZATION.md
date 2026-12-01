@@ -915,9 +915,9 @@ property-data configuration file distribution:
 - 원격 CI, 실제 OAuth/Kakao/RTMS provider, 운영 private-key/Redis/network smoke는
   실행하지 않았다. 이번 PR은 provider 호출이나 production runtime behavior를
   변경하지 않는다.
-- `pr_lint.py --body-only`의 invalid-body 오류 출력 경로는 기존
-  `BodyCheckResult.errors` type mismatch로 traceback을 출력한다. valid body와
-  self-test는 통과했으며 application/PR 13 변경 범위 밖의 후속 harness 정리다.
+- 당시 `pr_lint.py --body-only`의 invalid-body 경로에는 오류 타입 불일치가
+  있었다. 후속 harness 정리에서 공통 `LintResult`를 사용하도록 수정했고,
+  기존 self-test가 CLI의 정상 처리와 traceback 없는 입력 거부를 검증한다.
 
 ### 잔여 위험
 

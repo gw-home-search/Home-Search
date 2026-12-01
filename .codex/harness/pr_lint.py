@@ -6,12 +6,13 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-from pr_context import PrContext, changed_files_from_sources, context_from_event, context_from_local
+from pr_context import PrContext, body_from_sources, changed_files_from_sources, context_from_event, context_from_local
 from pr_evidence import (
     API_QUALITY,
     PRE_TOOL_USE_POLICY_SELF_TEST,
@@ -120,12 +121,6 @@ class LintResult:
         return not self.errors
 
 
-@dataclass(frozen=True)
-class BodyCheckResult:
-    ok: bool
-    errors: list[str]
-
-
 def add(errors: list[LintMessage], group: str, message: str) -> None:
     if group not in GROUPS:
         raise ValueError(f"unknown lint group: {group}")
@@ -151,10 +146,6 @@ def format_grouped_errors(errors: Iterable[LintMessage]) -> str:
     return "\n".join(lines)
 
 
-def format_errors(errors: Iterable[str]) -> str:
-    return "\n".join(f"- {error}" for error in errors)
-
-
 def github_escape(value: str) -> str:
     return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
@@ -169,30 +160,12 @@ def print_lint_errors(errors: list[LintMessage]) -> None:
         )
 
 
-def has_section(body: str, section: str) -> bool:
-    for match in HEADING_RE.finditer(body):
-        if match.group("title").strip() == section:
-            return True
-    return False
-
-
 def has_any_section(body: str, sections: Iterable[str]) -> bool:
     expected = set(sections)
     for match in HEADING_RE.finditer(body):
         if match.group("title").strip() in expected:
             return True
     return False
-
-
-def section_text(body: str, section: str) -> str:
-    matches = list(HEADING_RE.finditer(body))
-    for index, match in enumerate(matches):
-        if match.group("title").strip() != section:
-            continue
-        start = match.end()
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(body)
-        return body[start:end].strip()
-    return ""
 
 
 def section_text_any(body: str, sections: Iterable[str]) -> str:
@@ -291,7 +264,7 @@ def check_title(title: str, errors: list[LintMessage]) -> None:
         add(errors, "title", "제목은 `[Feat] 한글 요약` 또는 `type(scope): summary` 형식이어야 합니다")
 
 
-def check_branch(base: str, head: str, draft: bool, errors: list[LintMessage]) -> None:
+def check_branch(base: str, head: str, errors: list[LintMessage]) -> None:
     if base != "main" and base not in PLANNED_STACKED_BRANCHES and not INTEGRATION_BRANCH_RE.fullmatch(base or ""):
         add(errors, "branch", "base branch는 main, feat/*-integration 또는 승인된 stacked branch여야 합니다")
     if base and head and base == head:
@@ -451,7 +424,7 @@ def lint_pr(
         evidence_policy = "strict" if enforce_changed_file_rules else "structure"
     errors: list[LintMessage] = []
     check_title(data.title, errors)
-    check_branch(data.base, data.head, data.draft, errors)
+    check_branch(data.base, data.head, errors)
     verification = check_body_structure(data.body, errors, template=False)
     check_evidence(
         data.body,
@@ -463,11 +436,11 @@ def lint_pr(
     return LintResult(errors)
 
 
-def check_body(body: str) -> BodyCheckResult:
+def check_body(body: str) -> LintResult:
     errors: list[LintMessage] = []
     verification = check_body_structure(body, errors, template=False)
     check_evidence(body, verification, (), errors, evidence_policy="strict")
-    return BodyCheckResult(ok=not errors, errors=[error.message for error in errors])
+    return LintResult(errors)
 
 
 def lint_template(path: str) -> LintResult:
@@ -764,6 +737,22 @@ def run_self_test() -> int:
         expect_case("forbidden credential path", forbidden_credential_file, "changed-files", "credential"),
         expect_case("placeholder conventional title", placeholder_summary, "title", "placeholder"),
     ]
+    for body, expected_code in ((valid_body(), 0), ("", 1)):
+        result = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve()), "--body-only",
+             "--body-env", "HOME_PR_LINT_SELF_TEST_BODY"],
+            env={**os.environ, "HOME_PR_LINT_SELF_TEST_BODY": body},
+            capture_output=True, text=True, check=False,
+        )
+        expected_output = "pr-lint 통과" if expected_code == 0 else "::error title=pr-lint"
+        passed = (
+            result.returncode == expected_code
+            and expected_output in result.stdout + result.stderr
+            and "Traceback" not in result.stderr
+        )
+        checks.append(passed)
+        if not passed:
+            print(f"self-test failed: body-only CLI (expected exit {expected_code})\n{result.stderr}", file=sys.stderr)
     if all(checks):
         print("self-test passed: pr_lint")
         return 0
@@ -808,15 +797,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.body_only:
-            if bool(args.body_file) == bool(args.body_env):
-                raise ValueError("--body-only requires exactly one of --body-file or --body-env")
-            if args.body_file:
-                body = Path(args.body_file).read_text(encoding="utf-8")
-            else:
-                body = os.environ.get(args.body_env or "")
-                if body is None:
-                    raise ValueError(f"환경 변수를 찾을 수 없습니다: {args.body_env}")
-            result = check_body(body)
+            result = check_body(body_from_sources(args.body_file, args.body_env))
         elif args.template_file:
             result = lint_template(args.template_file)
         else:

@@ -412,7 +412,7 @@ export function MapApp({
         <div className="map-column" data-layout-region="map-column">
           <FeatureErrorBoundary feature="filters">
             <FilterPanel
-              activeFilterCount={markerData.activeFilterCount}
+              hasActiveFilters={markerData.hasActiveFilters}
               explorationButtonRef={explorationButtonRef}
               filters={markerData.markerFilters}
               onChange={markerData.setMarkerFilters}
@@ -433,7 +433,7 @@ export function MapApp({
             viewport={viewport.viewport}
             uiCommand={mapUiCommand}
             onComplexMarkerSelect={detail.selectComplex}
-            activeFilterCount={markerData.activeFilterCount}
+            hasActiveFilters={markerData.hasActiveFilters}
             onFilterReset={markerData.resetMarkerFilters}
             onRegionMarkerSelect={handleRegionMarkerSelect}
             onRetryMarkers={markerData.retryMarkers}

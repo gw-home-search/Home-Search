@@ -4,7 +4,7 @@ import com.home.application.ingest.buildingmetadata.BuildingMetadataBatchService
 import com.home.application.ingest.buildingprofile.BuildingProfileAnalysisService;
 import com.home.application.ingest.buildingprofile.BuildingProfileCollectionService;
 import com.home.application.ingest.buildingprofile.BuildingProfileProjectionService;
-import com.home.application.ingest.buildingprofile.BuildingProfilePublicationService;
+import com.home.application.ingest.buildingprofile.BuildingProfilePublicationRepository;
 import com.home.application.ingest.buildingprofile.BuildingProfileRepairService;
 import com.home.application.ingest.buildingprofile.BuildingProfileReplayService;
 import com.home.application.ingest.buildingprofile.LegalDongCodeImportService;
@@ -254,13 +254,13 @@ class BuildingMetadataBatchJobConfiguration {
     Step complexBuildingRegisterProfilePublicationStep(
             JobRepository repository,
             PlatformTransactionManager transactionManager,
-            BuildingProfilePublicationService service,
+            BuildingProfilePublicationRepository publicationRepository,
             BuildingMetadataExecutionLock executionLock) {
         return step(
                 "complexBuildingRegisterProfilePublicationStep",
                 repository,
                 transactionManager,
-                new BuildingProfilePublicationTasklet(service, executionLock));
+                new BuildingProfilePublicationTasklet(publicationRepository, executionLock));
     }
 
     @Bean

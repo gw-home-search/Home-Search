@@ -9,7 +9,6 @@ import com.home.domain.ingest.raw.RawTradeIngestStatus;
 import com.home.domain.ingest.raw.RawTradeIngestTransition;
 import com.home.ingestcore.rtms.OpenApiTradeItem;
 import com.home.ingestcore.rtms.ParsedRtmsTrade;
-import com.home.ingestcore.rtms.TradeExclAreaNormalizer;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 
@@ -83,18 +82,7 @@ public class TradeMatchRematchService {
             return result.plusStillFailed();
         }
 
-        NormalizedTradeCommand command = new NormalizedTradeCommand(
-                raw.id(),
-                match.complexId(),
-                parsedTrade.dealDate(),
-                parsedTrade.dealAmount(),
-                parsedTrade.floor(),
-                TradeExclAreaNormalizer.normalizeToDouble(item.exclArea()),
-                item.aptDong(),
-                raw.source(),
-                raw.sourceKey(),
-                match.complexPk(),
-                item.aptSeq());
+        NormalizedTradeCommand command = NormalizedTradeCommand.from(raw, item, parsedTrade, match);
         if (normalizedTradeRepository.insertIfAbsent(command)) {
             rawTradeIngestRepository.updateStatus(raw.id(), RawTradeIngestTransition.normalized());
             return result.plusNormalized();

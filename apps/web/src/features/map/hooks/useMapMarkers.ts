@@ -3,30 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { MapViewport, MarkerRequestState } from '../../../app/mapAppTypes';
 import {
   fetchMapMarkers,
+  EMPTY_COMPLEX_MARKER_FILTERS,
   type ComplexMarkerFilters,
   type MapMarkersResult,
 } from '../api/fetchMapMarkers';
-import { countActiveFilterGroups } from '../../filters/FilterPanel';
 import {
   isCancelledFailure,
   toRequestFailure,
   type RequestFailure,
 } from '../../../shared/http/requestFailure';
-
-export const EMPTY_COMPLEX_MARKER_FILTERS: Required<ComplexMarkerFilters> = {
-  pyeongMin: null,
-  pyeongMax: null,
-  priceEokMin: null,
-  priceEokMax: null,
-  ageMin: null,
-  ageMax: null,
-  unitMin: null,
-  unitMax: null,
-  bcRatMin: null,
-  bcRatMax: null,
-  vlRatMin: null,
-  vlRatMax: null,
-};
 
 export function useMapMarkers(viewport: MapViewport) {
   const [markerFilters, setMarkerFilters] = useState<Required<ComplexMarkerFilters>>(
@@ -82,7 +67,7 @@ export function useMapMarkers(viewport: MapViewport) {
   }, [markerFilters, markerRetrySeq, viewport]);
 
   return {
-    activeFilterCount: countActiveFilterGroups(markerFilters),
+    hasActiveFilters: Object.values(markerFilters).some((value) => value != null),
     markerError,
     markerFilters,
     markers,

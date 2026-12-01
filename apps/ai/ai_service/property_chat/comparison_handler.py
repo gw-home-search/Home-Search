@@ -253,7 +253,7 @@ class ComparisonHandler:
                 if school_bundle is not None and academy_results is not None:
                     snapshot, school_results = school_bundle
                     student_ready = (
-                        0 <= (self._today() - snapshot.source_date).days <= 214
+                        snapshot.is_fresh(self._today())
                         and all(
                             result.coordinate_coverage >= 0.95
                             and 0 <= (self._today() - result.observed_at.date()).days

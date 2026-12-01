@@ -31,8 +31,7 @@ final class LegacyJdbcMapMarkerRepository implements ComplexMarkerRepository {
     }
 
     static JdbcClient.StatementSpec bindLegacyParameters(JdbcClient.StatementSpec statement, ComplexMarkerQuery query) {
-        return ComplexMarkerJdbcParameters.from(query)
-                .bindProjection(statement)
+        return ComplexMarkerJdbcParameters.bindProjection(statement, query)
                 .param(
                         "trustedBuildingCoordinateConfidence",
                         CoordinateDisplayPolicy.TRUSTED_BUILDING_FOOTPRINT_CONFIDENCE)

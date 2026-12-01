@@ -428,8 +428,7 @@ class SchoolLocationHandler:
         snapshot = await asyncio.to_thread(self._repository.active_snapshot)
         if snapshot is None:
             return CapabilityResult([], ["공식 학교 위치 active snapshot이 없습니다."], "unavailable")
-        age_days = (self._today() - snapshot.source_date).days
-        if age_days < 0 or age_days > 214:
+        if not snapshot.is_fresh(self._today()):
             return CapabilityResult(
                 [], ["공식 학교 위치 snapshot의 기준일이 freshness 범위를 벗어났습니다."], "unavailable"
             )

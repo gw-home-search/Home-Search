@@ -428,6 +428,7 @@ def protected_write_approval_text(payload: dict[str, Any]) -> str:
 
 
 def is_external_reference_path(path: str) -> bool:
+    """Check a canonical path returned by normalize_path against read-only roots."""
     candidate = Path(path)
     if not candidate.is_absolute():
         return False
@@ -438,7 +439,7 @@ def is_external_reference_path(path: str) -> bool:
         configured = os.environ.get(key)
         if configured:
             root = Path(configured).expanduser().resolve(strict=False)
-            if candidate.resolve(strict=False).is_relative_to(root):
+            if candidate.is_relative_to(root):
                 return True
     return False
 

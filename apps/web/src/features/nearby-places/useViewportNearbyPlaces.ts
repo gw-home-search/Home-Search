@@ -7,7 +7,6 @@ import {
   type ViewportNearbyPlaces,
 } from './api/fetchViewportNearbyPlaces';
 import { NEARBY_PLACE_CATEGORIES, type NearbyPlaceCategory } from './api/nearbyPlaces';
-import type { UserFeedbackId } from '../../shared/feedback/feedbackCatalog';
 
 export type ViewportNearbyPlaceState = 'idle' | 'zoom-required' | 'loading' | 'ready' | 'partial' | 'empty' | 'error';
 
@@ -30,7 +29,6 @@ export function useViewportNearbyPlaces(
 ) {
   const [data, setData] = useState<ViewportNearbyPlaces[]>([]);
   const [state, setState] = useState<ViewportNearbyPlaceState>('idle');
-  const [error, setError] = useState<UserFeedbackId | null>(null);
   const [retrySeq, setRetrySeq] = useState(0);
   const dataRef = useRef<ViewportNearbyPlaces[]>([]);
   const cacheRef = useRef(new Map<string, CacheEntry>());
@@ -50,13 +48,11 @@ export function useViewportNearbyPlaces(
     if (!enabled || selectedCategories.length === 0) {
       updateData(dataRef, setData, []);
       setState('idle');
-      setError(null);
       return undefined;
     }
     if (viewport.level > MAX_COMPLEX_MARKER_LEVEL) {
       updateData(dataRef, setData, []);
       setState('zoom-required');
-      setError(null);
       return undefined;
     }
 
@@ -96,7 +92,6 @@ export function useViewportNearbyPlaces(
       const cachedData = selectedCategories.map((category) => cachedByCategory.get(category)!);
       updateData(dataRef, setData, cachedData);
       setState(hasPlaces(cachedData) ? 'ready' : 'empty');
-      setError(null);
       return undefined;
     }
 
@@ -107,7 +102,6 @@ export function useViewportNearbyPlaces(
         selectedCategories.flatMap((category) => cachedByCategory.get(category) ?? previousByCategory.get(category) ?? []),
       );
       setState('loading');
-      setError(null);
       Promise.allSettled(missingCategories.map((category) => loadCategory(
         cacheRef.current,
         inFlightRef.current,
@@ -131,7 +125,6 @@ export function useViewportNearbyPlaces(
           updateData(dataRef, setData, nextData);
           if (failureCount > 0) {
             setState(nextData.length > 0 ? 'partial' : 'error');
-            setError(nextData.length > 0 ? 'NEARBY_PARTIAL' : 'NEARBY_UNAVAILABLE');
             return;
           }
           setState(hasPlaces(nextData) ? 'ready' : 'empty');
@@ -145,7 +138,6 @@ export function useViewportNearbyPlaces(
 
   return {
     data,
-    error,
     retry: useCallback(() => setRetrySeq((current) => current + 1), []),
     state,
   };

@@ -9,6 +9,8 @@ Review the diff and relevant evidence under `AGENTS.md` and
 `docs/AGENT_WORKFLOW.md`. Focus on correctness, API compatibility, data safety,
 security, and missing behavior protection. A cleanup review also checks that
 removed code has no required caller and that consolidation preserves meaning.
+Judge cleanup by a readable use-case flow and fewer places to change the same
+rule, not deleted lines. Keep distinct failure and transaction boundaries explicit.
 
 ## Review
 

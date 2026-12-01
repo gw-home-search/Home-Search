@@ -177,7 +177,6 @@ export function MapWorkspace({
 
       {facilityCategories.length > 0 && mapTools.activeTool !== 'roadview' ? (
         <NearbyPlaceInfoBar
-          error={nearbyPlaces.error}
           place={selectedNearbyPlace}
           state={nearbyPlaces.state}
           onRetry={nearbyPlaces.retry}

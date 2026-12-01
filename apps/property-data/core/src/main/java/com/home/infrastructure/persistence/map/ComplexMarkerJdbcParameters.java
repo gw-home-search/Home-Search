@@ -4,65 +4,31 @@ import com.home.application.map.ComplexMarkerQuery;
 import java.math.BigDecimal;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-record ComplexMarkerJdbcParameters(
-        Double swLat,
-        Double swLng,
-        Double neLat,
-        Double neLng,
-        Long unitMin,
-        Long unitMax,
-        BigDecimal priceMin,
-        BigDecimal priceMax,
-        BigDecimal areaMin,
-        BigDecimal areaMax,
-        Integer ageMin,
-        Integer ageMax,
-        BigDecimal bcRatMin,
-        BigDecimal bcRatMax,
-        BigDecimal vlRatMin,
-        BigDecimal vlRatMax) {
+final class ComplexMarkerJdbcParameters {
+
+    private ComplexMarkerJdbcParameters() {}
 
     private static final BigDecimal TRADE_AMOUNT_UNITS_PER_EOK = BigDecimal.valueOf(10_000L);
     private static final BigDecimal SQUARE_METERS_PER_PYEONG = new BigDecimal("3.305785");
 
-    static ComplexMarkerJdbcParameters from(ComplexMarkerQuery query) {
-        return new ComplexMarkerJdbcParameters(
-                query.swLat(),
-                query.swLng(),
-                query.neLat(),
-                query.neLng(),
-                query.unitMin(),
-                query.unitMax(),
-                eokToTradeAmount(query.priceEokMin()),
-                eokToTradeAmount(query.priceEokMax()),
-                pyeongToSquareMeters(query.pyeongMin()),
-                pyeongToSquareMeters(query.pyeongMax()),
-                query.ageMin(),
-                query.ageMax(),
-                query.bcRatMin(),
-                query.bcRatMax(),
-                query.vlRatMin(),
-                query.vlRatMax());
-    }
-
-    JdbcClient.StatementSpec bindProjection(JdbcClient.StatementSpec statement) {
+    static JdbcClient.StatementSpec bindProjection(JdbcClient.StatementSpec statement, ComplexMarkerQuery query) {
         return statement
-                .param("swLat", swLat)
-                .param("swLng", swLng)
-                .param("neLat", neLat)
-                .param("neLng", neLng)
-                .param("priceMin", priceMin)
-                .param("priceMax", priceMax)
-                .param("areaMin", areaMin)
-                .param("areaMax", areaMax)
-                .param("unitMin", unitMin)
-                .param("unitMax", unitMax)
-                .param("ageMin", ageMin)
-                .param("ageMax", ageMax)
-                .param("bcRatMin", bcRatMin)
-                .param("bcRatMax", bcRatMax)
-                .param("vlRatMin", vlRatMin)
-                .param("vlRatMax", vlRatMax);
+                .param("swLat", query.swLat())
+                .param("swLng", query.swLng())
+                .param("neLat", query.neLat())
+                .param("neLng", query.neLng())
+                .param("priceMin", eokToTradeAmount(query.priceEokMin()))
+                .param("priceMax", eokToTradeAmount(query.priceEokMax()))
+                .param("areaMin", pyeongToSquareMeters(query.pyeongMin()))
+                .param("areaMax", pyeongToSquareMeters(query.pyeongMax()))
+                .param("unitMin", query.unitMin())
+                .param("unitMax", query.unitMax())
+                .param("ageMin", query.ageMin())
+                .param("ageMax", query.ageMax())
+                .param("bcRatMin", query.bcRatMin())
+                .param("bcRatMax", query.bcRatMax())
+                .param("vlRatMin", query.vlRatMin())
+                .param("vlRatMax", query.vlRatMax());
     }
 
     private static BigDecimal eokToTradeAmount(Double eok) {

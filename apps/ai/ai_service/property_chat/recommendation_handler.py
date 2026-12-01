@@ -281,11 +281,8 @@ class RecommendationHandler:
                     await self._observe_budget_criteria(
                         plan,
                         closest,
-                        region_name,
                         start_date,
                         cutoff,
-                        area,
-                        budget,
                         near_constraint_mode=True,
                     ),
                     "정확한 예산·세대수 조건을 모두 충족한 단지가 없어 "
@@ -312,19 +309,19 @@ class RecommendationHandler:
             )
         if plan.recommendation_criteria:
             return await self._observe_budget_criteria(
-                plan, qualified, region_name, start_date, cutoff, area, budget
+                plan, qualified, start_date, cutoff
             )
         if self._rail_repository is None:
             return _degraded_recommendation(
                 await self._observe_budget_criteria(
-                    plan, qualified, region_name, start_date, cutoff, area, budget
+                    plan, qualified, start_date, cutoff
                 ),
                 "철도 기준을 확인하지 못해 거래 근거로 후보를 정리했습니다.",
             )
         if self._retail_repository is None:
             return _degraded_recommendation(
                 await self._observe_budget_criteria(
-                    plan, qualified, region_name, start_date, cutoff, area, budget
+                    plan, qualified, start_date, cutoff
                 ),
                 "대규모점포 기준을 확인하지 못해 거래 근거로 후보를 정리했습니다.",
             )
@@ -371,14 +368,14 @@ class RecommendationHandler:
         except RecommendationExecutionError:
             return _degraded_recommendation(
                 await self._observe_budget_criteria(
-                    plan, qualified, region_name, start_date, cutoff, area, budget
+                    plan, qualified, start_date, cutoff
                 ),
                 "일부 생활 인프라 기준을 확인하지 못해 거래 근거로 후보를 정리했습니다.",
             )
         if rail_results is None:
             return _degraded_recommendation(
                 await self._observe_budget_criteria(
-                    plan, qualified, region_name, start_date, cutoff, area, budget
+                    plan, qualified, start_date, cutoff
                 ),
                 "철도 기준을 확인하지 못해 거래 근거로 후보를 정리했습니다.",
             )
@@ -387,7 +384,7 @@ class RecommendationHandler:
         ):
             return _degraded_recommendation(
                 await self._observe_budget_criteria(
-                    plan, qualified, region_name, start_date, cutoff, area, budget
+                    plan, qualified, start_date, cutoff
                 ),
                 "대규모점포 기준을 확인하지 못해 거래 근거로 후보를 정리했습니다.",
             )
@@ -418,8 +415,7 @@ class RecommendationHandler:
                 school_by_complex = {}
             else:
                 snapshot, school_by_complex = student_results
-                school_age = (self._today() - snapshot.source_date).days
-                if school_age < 0 or school_age > 214 or any(
+                if not snapshot.is_fresh(self._today()) or any(
                     (self._today() - result.observed_at.date()).days < 0
                     or (self._today() - result.observed_at.date()).days > result.freshness_days
                     or result.coordinate_coverage < 0.95
@@ -604,13 +600,13 @@ class RecommendationHandler:
         self,
         plan: QueryPlan,
         qualified: tuple[tuple[ComplexRecord, RecentThreeTradeBasis], ...],
-        region_name: str,
         start_date: date,
         cutoff: date,
-        area: float,
-        budget: int,
         near_constraint_mode: bool = False,
     ) -> CapabilityResult:
+        region_name = plan.region_name
+        area = plan.exclusive_area_square_meters
+        budget = plan.maximum_budget_ten_thousand_krw
         points = tuple(
             CandidatePoint(
                 record.complex_id,
@@ -1084,7 +1080,7 @@ class RecommendationHandler:
                 continue
             if key == "SCHOOL":
                 snapshot, result_by_complex = result
-                if not 0 <= (self._today() - snapshot.source_date).days <= 214:
+                if not snapshot.is_fresh(self._today()):
                     unavailable.append(key)
                     continue
             else:

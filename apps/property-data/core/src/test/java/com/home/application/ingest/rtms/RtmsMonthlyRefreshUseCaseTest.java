@@ -3,6 +3,7 @@ package com.home.application.ingest.rtms;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -40,7 +41,7 @@ class RtmsMonthlyRefreshUseCaseTest {
                 .thenReturn(new RtmsApartmentTradePage(batch(1), 1, 1, 1))
                 .thenReturn(new RtmsApartmentTradePage(batch(1), 1, 1, 2));
         when(client.fetchPage(pageTwo)).thenReturn(new RtmsApartmentTradePage(batch(2), 2, 1, 2));
-        when(ingestService.ingest(any(OpenApiTradeIngestBatch.class)))
+        when(ingestService.ingest(any(OpenApiTradeIngestBatch.class), isNull()))
                 .thenReturn(new IngestResult(1, 1, 1, 0, 0, 0))
                 .thenReturn(new IngestResult(1, 1, 0, 1, 0, 0))
                 .thenReturn(new IngestResult(1, 1, 1, 0, 0, 0));
@@ -118,7 +119,8 @@ class RtmsMonthlyRefreshUseCaseTest {
         when(client.fetchPage(request))
                 .thenThrow(new IllegalStateException("temporary 503"))
                 .thenReturn(RtmsApartmentTradePage.single(batch("202501", 1)));
-        when(ingestService.ingest(any(OpenApiTradeIngestBatch.class))).thenReturn(new IngestResult(1, 1, 1, 0, 0, 0));
+        when(ingestService.ingest(any(OpenApiTradeIngestBatch.class), isNull()))
+                .thenReturn(new IngestResult(1, 1, 1, 0, 0, 0));
 
         RtmsMonthlyRefreshRunSummary summary = runner.refresh("11680", "202501");
 
@@ -141,7 +143,8 @@ class RtmsMonthlyRefreshUseCaseTest {
         RtmsApartmentTradeRequest pageTwo = new RtmsApartmentTradeRequest("11680", "202501", 2);
         when(client.fetchPage(pageOne)).thenReturn(new RtmsApartmentTradePage(batch("202501", 1), 1, 1, 2));
         when(client.fetchPage(pageTwo)).thenThrow(new IllegalStateException("temporary 503 serviceKey=sample-value"));
-        when(ingestService.ingest(any(OpenApiTradeIngestBatch.class))).thenReturn(new IngestResult(1, 1, 1, 0, 0, 0));
+        when(ingestService.ingest(any(OpenApiTradeIngestBatch.class), isNull()))
+                .thenReturn(new IngestResult(1, 1, 1, 0, 0, 0));
 
         RtmsMonthlyRefreshRunSummary summary = runner.refresh("11680", "202501");
 

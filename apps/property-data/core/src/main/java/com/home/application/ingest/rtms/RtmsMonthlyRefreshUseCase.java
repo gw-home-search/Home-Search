@@ -4,6 +4,7 @@ import com.home.application.ingest.run.RtmsIngestRunRecord;
 import com.home.application.ingest.run.RtmsIngestRunRepository;
 import com.home.application.ingest.trade.IngestResult;
 import com.home.application.ingest.trade.OpenApiTradeIngestService;
+import com.home.application.ingest.trade.TradeIngestFailureException;
 import com.home.domain.ingest.run.ExecutionCorrelationId;
 import com.home.domain.ingest.run.RtmsMonthlyRefreshRunStatus;
 import java.time.Clock;
@@ -69,6 +70,10 @@ public class RtmsMonthlyRefreshUseCase {
                 currentRequest = page.nextRequest();
             }
         } catch (RuntimeException exception) {
+            if (exception instanceof TradeIngestFailureException failure) {
+                total = total.plus(failure.partialResult());
+                exception = failure.getCause();
+            }
             Instant completedAt = clock.instant();
             String failureReason = failureReason(exception);
             return MonthlyRefreshOutcome.failed(firstRequest, pageCount, total, failureReason, startedAt, completedAt);
@@ -159,7 +164,7 @@ public class RtmsMonthlyRefreshUseCase {
                     request.dealYmd(),
                     pageCount,
                     result,
-                    pageCount > 0 ? RtmsMonthlyRefreshRunStatus.PARTIAL : RtmsMonthlyRefreshRunStatus.FAILED,
+                    RtmsMonthlyRefreshRunStatus.afterFailure(pageCount > 0 || result.hasFinalizedItems()),
                     failureReason,
                     startedAt,
                     completedAt);

@@ -22,6 +22,38 @@ import tools.jackson.databind.ObjectMapper;
 class TradeMatchRematchServiceJdbcIntegrationTest extends JdbcPostgresTestSupport {
 
     @Test
+    @DisplayName("계속 실패하는 앞 raw가 다음 재매칭 후보를 막지 않는다")
+    void advancesPastRepeatedlyUnmatchedRows() {
+        seedComplex();
+        jdbcClient.sql("""
+                INSERT INTO raw_trade_ingest
+                    (id, source, source_key, lawd_cd, deal_ymd, page_no, payload, payload_hash,
+                     status, failure_reason, processed_at)
+                SELECT id, 'RTMS', 'held-' || id, '11680', '202512', 1,
+                    jsonb_build_object('aptNm', 'Sample Apartment', 'aptSeq', 'APT-501',
+                        'dealAmount', '125,000', 'dealDay', 15, 'dealMonth', 12, 'dealYear', 2025,
+                        'excluUseAr', 84.93, 'floor', 12, 'jibun', jibun, 'sggCd', '11680', 'umdCd', '10300'),
+                    'hash-' || id, 'MATCH_FAILED', 'old unmatched evidence', '2025-12-01'::timestamptz
+                FROM (VALUES (93001, '999-1'), (93002, '140-1')) AS held(id, jibun)
+                """).update();
+        var rawRepository = new JdbcRawTradeIngestRepository(jdbcClient);
+        var service = new TradeMatchRematchService(
+                rawRepository,
+                new JdbcNormalizedTradeRepository(jdbcClient, transactionTemplate),
+                new JdbcComplexMatcher(jdbcClient),
+                ComplexMasterBootstrapper.noop(),
+                new JdbcTradeMatchEvidenceRepository(jdbcClient),
+                new RtmsRawTradeItemParser(new ObjectMapper()));
+
+        assertThat(service.rematchHeld(1).stillFailed()).isEqualTo(1);
+        assertThat(service.rematchHeld(1).normalized()).isEqualTo(1);
+        assertThat(rawRepository.findByStatus(RawTradeIngestStatus.MATCH_FAILED))
+                .singleElement()
+                .satisfies(raw -> assertThat(raw.id()).isEqualTo(93001L));
+        assertThat(tradeCount()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("MATCH_FAILED raw는 complex coverage 보강 후 외부 RTMS 재호출 없이 rematch되어 normalized trade가 된다")
     void rematchesHeldRawAfterComplexCoverageImprovesWithoutExternalFetch() {
         seedComplex();

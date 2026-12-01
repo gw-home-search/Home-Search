@@ -160,7 +160,7 @@ public class JdbcRawTradeIngestRepository implements RawTradeIngestRepository {
 			SELECT *
 			FROM raw_trade_ingest
 			WHERE status = :status
-			ORDER BY id
+			ORDER BY CASE WHEN :status = 'MATCH_FAILED' THEN processed_at END ASC NULLS FIRST, id
 			LIMIT :limit
 			""")
                 .param("status", status.name())

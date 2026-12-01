@@ -634,18 +634,16 @@ class PostgresDatasetRepository:
                 (acquisition_id,),
             )
 
-    def publication_pending(self, acquisition_id: UUID) -> bool:
+    def acquisition_status(self, acquisition_id: UUID) -> str | None:
         with self._connect() as connection:
             row = connection.execute(
                 """
-                SELECT EXISTS(
-                    SELECT 1 FROM dataset_acquisition
-                    WHERE acquisition_id = %s AND status = 'VALIDATED'
-                ) AS pending
+                SELECT status FROM dataset_acquisition
+                WHERE acquisition_id = %s
                 """,
                 (acquisition_id,),
             ).fetchone()
-        return bool(row["pending"])
+        return row["status"] if row is not None else None
 
     def result(self, acquisition_id: UUID, *, idempotent: bool) -> LifecycleResult:
         with self._connect() as connection:

@@ -76,7 +76,7 @@ class DatasetRepository(Protocol):
 
     def record_publication_failure(self, acquisition_id: UUID, recorded_at: datetime) -> None: ...
 
-    def publication_pending(self, acquisition_id: UUID) -> bool: ...
+    def acquisition_status(self, acquisition_id: UUID) -> str | None: ...
 
     def result(self, acquisition_id: UUID, *, idempotent: bool) -> LifecycleResult: ...
 
@@ -207,24 +207,26 @@ class DatasetLifecycleService:
             )
             if existing.status in {"Pass", "NoChange"}:
                 return existing
-            if not self._repository.publication_pending(acquisition.acquisition_id):
-                return existing
-            try:
-                self._repository.publish(acquisition.acquisition_id, self._clock())
-            except PublicationStoreError:
-                self._repository.record_publication_failure(
-                    acquisition.acquisition_id, self._clock()
-                )
-            except ValueError:
-                concurrent = self._repository.result(
+            stage = self._repository.acquisition_status(acquisition.acquisition_id)
+            if stage != "ACQUIRED":
+                if stage != "VALIDATED":
+                    return existing
+                try:
+                    self._repository.publish(acquisition.acquisition_id, self._clock())
+                except PublicationStoreError:
+                    self._repository.record_publication_failure(
+                        acquisition.acquisition_id, self._clock()
+                    )
+                except ValueError:
+                    concurrent = self._repository.result(
+                        acquisition.acquisition_id, idempotent=True
+                    )
+                    if concurrent.status != "Pass":
+                        raise
+                    return concurrent
+                return self._repository.result(
                     acquisition.acquisition_id, idempotent=True
                 )
-                if concurrent.status != "Pass":
-                    raise
-                return concurrent
-            return self._repository.result(
-                acquisition.acquisition_id, idempotent=True
-            )
 
         try:
             parsed = parser()
@@ -232,7 +234,7 @@ class DatasetLifecycleService:
             self._repository.record_parse_failure(
                 acquisition.acquisition_id, exception.reason_code, self._clock()
             )
-            return self._repository.result(acquisition.acquisition_id, idempotent=False)
+            return self._repository.result(acquisition.acquisition_id, idempotent=not acquisition.created)
 
         active = self._repository.active_snapshot_state(contract.source_id)
         validation_date = source_date or observed_at.date()  # type: ignore[union-attr]
@@ -265,7 +267,7 @@ class DatasetLifecycleService:
                     acquisition.acquisition_id, exception.reason_code, self._clock()
                 )
                 return self._repository.result(
-                    acquisition.acquisition_id, idempotent=False
+                    acquisition.acquisition_id, idempotent=not acquisition.created
                 )
             spool.close()
             temporal_value = source_date or observed_at
@@ -296,14 +298,14 @@ class DatasetLifecycleService:
                 no_change=no_change,
             )
         if outcome.has_blocking_issues:
-            return self._repository.result(acquisition.acquisition_id, idempotent=False)
+            return self._repository.result(acquisition.acquisition_id, idempotent=not acquisition.created)
         if no_change:
-            return self._repository.result(acquisition.acquisition_id, idempotent=False)
+            return self._repository.result(acquisition.acquisition_id, idempotent=not acquisition.created)
         try:
             self._repository.publish(acquisition.acquisition_id, self._clock())
         except PublicationStoreError:
             self._repository.record_publication_failure(acquisition.acquisition_id, self._clock())
-        return self._repository.result(acquisition.acquisition_id, idempotent=False)
+        return self._repository.result(acquisition.acquisition_id, idempotent=not acquisition.created)
 
     def ingest_validate_publish_prepared(
         self,

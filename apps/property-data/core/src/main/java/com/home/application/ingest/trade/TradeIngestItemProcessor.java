@@ -44,6 +44,10 @@ public class TradeIngestItemProcessor {
                 executionCorrelationId,
                 item.registrationDate(),
                 item.cancelDealDay()));
-        return finalizer.finalizeReceived(raw, item);
+        try {
+            return finalizer.finalizeReceived(raw, item);
+        } catch (RuntimeException exception) {
+            throw new TradeIngestFailureException(new IngestResult(0, 1, 0, 0, 0, 0, 0), exception);
+        }
     }
 }

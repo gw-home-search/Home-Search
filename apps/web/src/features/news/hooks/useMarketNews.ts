@@ -31,12 +31,13 @@ export function useMarketNews({
   const cacheKey = `${scope}:${regionCode ?? ''}:${category}`;
 
   useEffect(() => {
-    if (!active) return undefined;
+    const cancelRequest = () => controllerRef.current?.abort();
+    if (!active) return cancelRequest;
     const cached = cacheRef.current.get(cacheKey);
     if (cached) {
       setData(cached.data);
       setState('ready');
-      if (isFresh(cached)) return undefined;
+      if (isFresh(cached)) return cancelRequest;
     } else {
       setData(null);
       setState('loading');
@@ -56,7 +57,7 @@ export function useMarketNews({
         if (controller.signal.aborted || sequence !== sequenceRef.current) return;
         setState(cached ? 'ready' : 'error');
       });
-    return () => controller.abort();
+    return cancelRequest;
   }, [active, cacheKey, category, refreshSequence, regionCode, scope]);
 
   useEffect(() => {

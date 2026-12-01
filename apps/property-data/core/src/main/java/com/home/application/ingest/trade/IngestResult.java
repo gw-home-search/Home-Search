@@ -23,6 +23,10 @@ public record IngestResult(
         return new IngestResult(0, 0, 0, 0, 0, 0, 0);
     }
 
+    public boolean hasFinalizedItems() {
+        return normalizedInserted + duplicateSkipped + canceledSkipped + matchFailed + parseFailed > 0;
+    }
+
     public IngestResult plus(IngestResult other) {
         return new IngestResult(
                 read + other.read(),

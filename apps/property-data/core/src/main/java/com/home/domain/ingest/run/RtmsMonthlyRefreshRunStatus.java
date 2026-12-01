@@ -17,6 +17,10 @@ public enum RtmsMonthlyRefreshRunStatus {
         return storedValue;
     }
 
+    public static RtmsMonthlyRefreshRunStatus afterFailure(boolean hasCompletedWork) {
+        return hasCompletedWork ? PARTIAL : FAILED;
+    }
+
     public String failureReason(String failureReason) {
         return failure ? failureReason : null;
     }

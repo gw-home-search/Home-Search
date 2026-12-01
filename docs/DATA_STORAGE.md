@@ -204,6 +204,14 @@ normalized trade, cancellation, terminal status는 모두 rollback되고 먼저
 commit된 raw `RECEIVED`만 남는다. 따라서 같은 finalizer로 안전하게 재시도할
 수 있다.
 
+Monthly refresh records committed item counts even when a later item in the
+same page fails. `pageCount` counts fully completed pages. A failed run is
+`PARTIAL` if a page or terminal item result completed; a raw `RECEIVED` receipt
+alone remains `FAILED`, with its `rawSaved` count preserved. Bounded rematching
+selects `MATCH_FAILED` rows by oldest `processed_at`, then `id`, so repeated
+failures do not permanently block later candidates. `RECEIVED` reconciliation
+keeps its existing `id` order.
+
 `JdbcNormalizedTradeRepository`의 source-key registry, fallback-identity lock,
 normalized `trade`, cancellation transaction은 finalizer transaction에 참여한다.
 Database uniqueness와 `insertIfAbsent`는 replay 시 normalized trade 중복을

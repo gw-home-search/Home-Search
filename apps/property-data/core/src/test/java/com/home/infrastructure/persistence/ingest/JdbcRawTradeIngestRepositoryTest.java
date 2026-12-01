@@ -95,10 +95,21 @@ class JdbcRawTradeIngestRepositoryTest extends JdbcPostgresTestSupport {
                 RawTradeIngestStatus.MATCH_FAILED,
                 "third");
 
-        List<RawTradeIngestRecord> failures = repository.findByStatus(RawTradeIngestStatus.MATCH_FAILED, 2);
+        jdbcClient.sql("""
+                UPDATE raw_trade_ingest SET processed_at = CASE source_key
+                    WHEN 'match-1' THEN '2025-12-02'::timestamptz ELSE '2025-12-01'::timestamptz END
+                """).update();
 
-        assertThat(failures).hasSize(2);
-        assertThat(failures).extracting(RawTradeIngestRecord::sourceKey).containsExactly("match-1", "match-2");
+        assertThat(repository.findByStatus(RawTradeIngestStatus.MATCH_FAILED, 2))
+                .extracting(RawTradeIngestRecord::sourceKey)
+                .containsExactly("match-2", "match-3");
+
+        jdbcClient
+                .sql("UPDATE raw_trade_ingest SET status = 'RECEIVED', failure_reason = NULL")
+                .update();
+        assertThat(repository.findByStatus(RawTradeIngestStatus.RECEIVED, 2))
+                .extracting(RawTradeIngestRecord::sourceKey)
+                .containsExactly("match-1", "match-2");
     }
 
     @Test

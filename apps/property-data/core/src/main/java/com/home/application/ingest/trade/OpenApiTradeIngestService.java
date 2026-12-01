@@ -31,14 +31,23 @@ public class OpenApiTradeIngestService {
 
     public IngestResult ingest(OpenApiTradeIngestBatch batch, ExecutionCorrelationId executionCorrelationId) {
         TradeIngestItemOutcome.Accumulator accumulator = TradeIngestItemOutcome.accumulator();
-
-        for (OpenApiTradeItem item : batch.items()) {
-            accumulator.add(itemProcessor.process(batch, item, executionCorrelationId));
+        int read = batch.items().size();
+        int completedItems = 0;
+        try {
+            for (OpenApiTradeItem item : batch.items()) {
+                accumulator.add(itemProcessor.process(batch, item, executionCorrelationId));
+                completedItems++;
+            }
+            IngestResult result = accumulator.toResult(read, completedItems);
+            tradeIngestMetrics.record(batch.source(), result);
+            return result;
+        } catch (RuntimeException exception) {
+            IngestResult partialResult = accumulator.toResult(read, completedItems);
+            if (exception instanceof TradeIngestFailureException failure) {
+                partialResult = partialResult.plus(failure.partialResult());
+                exception = failure.getCause();
+            }
+            throw new TradeIngestFailureException(partialResult, exception);
         }
-
-        IngestResult result =
-                accumulator.toResult(batch.items().size(), batch.items().size());
-        tradeIngestMetrics.record(batch.source(), result);
-        return result;
     }
 }

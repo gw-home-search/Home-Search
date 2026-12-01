@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -15,8 +17,12 @@ import com.home.application.ingest.run.RtmsIngestRunRepository;
 import com.home.application.ingest.trade.IngestResult;
 import com.home.application.ingest.trade.OpenApiTradeIngestBatch;
 import com.home.application.ingest.trade.OpenApiTradeIngestService;
+import com.home.application.ingest.trade.TradeIngestItemOutcome;
+import com.home.application.ingest.trade.TradeIngestItemProcessor;
+import com.home.application.ingest.trade.TradeIngestMetrics;
 import com.home.domain.ingest.run.RtmsMonthlyRefreshRunStatus;
 import com.home.infrastructure.external.rtms.RtmsApartmentTradeClient;
+import com.home.ingestcore.rtms.OpenApiTradeItem;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -160,6 +166,47 @@ class RtmsMonthlyRefreshUseCaseTest {
         });
         verify(client).fetchPage(pageOne);
         verify(client, times(3)).fetchPage(pageTwo);
+    }
+
+    @Test
+    @DisplayName("집계 기록 실패도 이전 페이지와 현재 페이지의 commit 결과 및 원래 실패 원인을 보존한다")
+    void preservesAllCommittedCountsWhenMetricsFailsOnALaterPage() {
+        var client = mock(RtmsApartmentTradeClient.class);
+        var processor = mock(TradeIngestItemProcessor.class);
+        var metrics = mock(TradeIngestMetrics.class);
+        var runRepository = new RecordingRtmsIngestRunRepository();
+        var runner = runner(client, new OpenApiTradeIngestService(processor, metrics), runRepository);
+        var items = List.of(mock(OpenApiTradeItem.class));
+        var first = new OpenApiTradeIngestBatch("RTMS", "11680", "202512", 1, items);
+        var second = new OpenApiTradeIngestBatch("RTMS", "11680", "202512", 2, items);
+        when(client.fetchPage(new RtmsApartmentTradeRequest("11680", "202512", 1)))
+                .thenReturn(new RtmsApartmentTradePage(first, 1, 1, 2));
+        when(client.fetchPage(new RtmsApartmentTradeRequest("11680", "202512", 2)))
+                .thenReturn(RtmsApartmentTradePage.single(second));
+        when(processor.process(any(), any(), isNull())).thenReturn(TradeIngestItemOutcome.normalized());
+        doNothing()
+                .doThrow(new IllegalStateException(
+                        "metrics failed serviceKey=sample-value&service_key=another-value " + "x".repeat(600)))
+                .when(metrics)
+                .record(eq("RTMS"), any());
+
+        var summary = runner.refresh("11680", "202512");
+
+        assertThat(summary.status()).isEqualTo(RtmsMonthlyRefreshRunStatus.PARTIAL);
+        assertThat(summary.pageCount()).isEqualTo(1);
+        assertThat(summary.read()).isEqualTo(2);
+        assertThat(summary.rawSaved()).isEqualTo(2);
+        assertThat(summary.normalizedInserted()).isEqualTo(2);
+        assertThat(summary.failureReason())
+                .startsWith("IllegalStateException: metrics failed")
+                .contains("serviceKey=[REDACTED]", "service_key=[REDACTED]")
+                .doesNotContain("sample-value", "another-value")
+                .hasSize(500);
+        verify(metrics, times(2)).record(eq("RTMS"), any());
+        assertThat(runRepository.saved()).singleElement().satisfies(record -> {
+            assertThat(record.normalizedInserted()).isEqualTo(2);
+            assertThat(record.failureReason()).isEqualTo(summary.failureReason());
+        });
     }
 
     @Test

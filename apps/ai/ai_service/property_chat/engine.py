@@ -283,10 +283,6 @@ class GroundedChatbotEngine:
             ),
         )
 
-    @property
-    def answer_first_enabled(self) -> bool:
-        return self._answer_first_enabled
-
     async def query(
         self,
         *,

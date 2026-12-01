@@ -121,16 +121,6 @@ class LintResult:
 
 
 @dataclass(frozen=True)
-class PrInput:
-    title: str
-    body: str
-    base: str
-    head: str
-    draft: bool
-    changed_files: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
 class BodyCheckResult:
     ok: bool
     errors: list[str]
@@ -177,17 +167,6 @@ def print_lint_errors(errors: list[LintMessage]) -> None:
             f"::error title=pr-lint {github_escape(GROUP_LABELS.get(error.group, error.group))}::{github_escape(error.message)}",
             file=sys.stderr,
         )
-
-
-def pr_input_from_context(context: PrContext) -> PrInput:
-    return PrInput(
-        title=context.title,
-        body=context.body,
-        base=context.base,
-        head=context.head,
-        draft=context.draft,
-        changed_files=context.changed_files,
-    )
 
 
 def has_section(body: str, section: str) -> bool:
@@ -463,7 +442,7 @@ def check_evidence(
 
 
 def lint_pr(
-    data: PrInput,
+    data: PrContext,
     *,
     enforce_changed_file_rules: bool | None = None,
     evidence_policy: str = "strict",
@@ -591,7 +570,7 @@ reviewer: 지적사항 = none
 """
 
 
-def valid_input(**overrides: object) -> PrInput:
+def valid_input(**overrides: object) -> PrContext:
     values = {
         "title": "[Chore] PR lint 근거 검사 강화",
         "body": valid_body(),
@@ -605,7 +584,7 @@ def valid_input(**overrides: object) -> PrInput:
         ),
     }
     values.update(overrides)
-    return PrInput(**values)  # type: ignore[arg-type]
+    return PrContext(**values)  # type: ignore[arg-type]
 
 
 def legacy_body() -> str:
@@ -616,7 +595,7 @@ def legacy_body() -> str:
     )
 
 
-def expect_case(name: str, data: PrInput, group: str, needle: str) -> bool:
+def expect_case(name: str, data: PrContext, group: str, needle: str) -> bool:
     result = lint_pr(data)
     if result.ok:
         print(f"self-test failed: {name} unexpectedly passed", file=sys.stderr)
@@ -855,8 +834,7 @@ def main(argv: list[str] | None = None) -> int:
                     changed_files=changed_files,
                 )
             )
-            data = pr_input_from_context(context)
-            result = lint_pr(data, evidence_policy=args.evidence_policy)
+            result = lint_pr(context, evidence_policy=args.evidence_policy)
     except (OSError, ValueError) as exc:
         print(f"pr-lint 입력 읽기 실패: {exc}", file=sys.stderr)
         return 2

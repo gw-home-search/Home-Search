@@ -111,7 +111,10 @@ def test_epsg_5174_coordinates_are_preserved_and_transformed_to_wgs84() -> None:
     assert point["status"] == "OPEN"
 
 
-def test_api_pages_map_to_existing_projection_without_telephone() -> None:
+@pytest.mark.parametrize("from_file", [False, True], ids=["bytes", "stored-raw-file"])
+def test_api_pages_map_to_existing_projection_without_telephone(
+    tmp_path: Path, from_file: bool,
+) -> None:
     observed_at = datetime(2026, 7, 20, 5, tzinfo=UTC)
     legacy = _row()
     provider_row = {
@@ -150,7 +153,14 @@ def test_api_pages_map_to_existing_projection_without_telephone() -> None:
         acquisition_url="https://apis.data.go.kr/1741000/large_scale_retail_stores/info",
     )
 
-    rows = list(LargeStoreAdapter().parse(bundle, contract, source_date=None).rows)
+    adapter = LargeStoreAdapter()
+    if from_file:
+        raw_path = tmp_path / "raw.zip"
+        raw_path.write_bytes(bundle)
+        parsed = adapter.parse_file(raw_path, contract, source_date=None)
+    else:
+        parsed = adapter.parse(bundle, contract, source_date=None)
+    rows = list(parsed.rows)
 
     row = rows[0].row_data
     assert row["facility_id"] == "store-1"

@@ -538,7 +538,8 @@ def run_reporters(
 
 
 def run_self_test() -> int:
-    from pr_lint import PrInput, lint_pr
+    from pr_context import PrContext
+    from pr_lint import lint_pr
 
     payload = {
         "work_id": "self-test",
@@ -619,7 +620,7 @@ def run_self_test() -> int:
     missing_gate_body = render_pr_body({**payload, "gate_reviews": {}, "tdd_evidence": {}})
     security_listed_body = render_pr_body({**payload, "security_risks": ["unescaped news title reaches Slack sink"]})
     linted_pr_body = lint_pr(
-        PrInput(
+        PrContext(
             title="[Chore] 리포트 본문 생성 검증",
             body=pr_body,
             base="main",

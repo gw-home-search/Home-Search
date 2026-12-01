@@ -31,7 +31,6 @@ type MapControlRailProps = {
   disabled: boolean;
   displayMode: MapDisplayMode;
   level: number;
-  facilityToggleRef?: RefObject<HTMLButtonElement | null>;
   toolToggleRef?: RefObject<HTMLButtonElement | null>;
   onCadastralChange: (enabled: boolean) => void;
   onFacilityCategoriesChange?: (categories: NearbyPlaceCategory[]) => void;
@@ -49,7 +48,6 @@ export function MapControlRail({
   disabled,
   displayMode,
   level,
-  facilityToggleRef,
   toolToggleRef,
   onCadastralChange,
   onFacilityCategoriesChange = () => undefined,
@@ -63,9 +61,8 @@ export function MapControlRail({
   const railRef = useRef<HTMLDivElement>(null);
   const displayToggleRef = useRef<HTMLButtonElement>(null);
   const internalToolToggleRef = useRef<HTMLButtonElement>(null);
-  const internalFacilityToggleRef = useRef<HTMLButtonElement>(null);
+  const facilityToggleRef = useRef<HTMLButtonElement>(null);
   const resolvedToolToggleRef = toolToggleRef ?? internalToolToggleRef;
-  const resolvedFacilityToggleRef = facilityToggleRef ?? internalFacilityToggleRef;
   const activeDisplay = DISPLAY_OPTIONS.find((option) => option.value === displayMode) ?? DISPLAY_OPTIONS[0];
 
   useEffect(() => {
@@ -78,7 +75,7 @@ export function MapControlRail({
         const target = openControl === 'display'
           ? displayToggleRef.current
           : openControl === 'facilities'
-            ? resolvedFacilityToggleRef.current
+            ? facilityToggleRef.current
             : resolvedToolToggleRef.current;
         setOpenControl(null);
         queueMicrotask(() => target?.focus());
@@ -94,7 +91,7 @@ export function MapControlRail({
         : openControl === 'tools'
           ? resolvedToolToggleRef.current
           : openControl === 'facilities'
-            ? resolvedFacilityToggleRef.current
+            ? facilityToggleRef.current
             : resolvedToolToggleRef.current;
       if (openControl) setOpenControl(null);
       else onToolModeChange('none');
@@ -107,7 +104,7 @@ export function MapControlRail({
       document.removeEventListener('pointerdown', closeFromOutside);
       document.removeEventListener('keydown', closeFromEscape);
     };
-  }, [activeTool, onToolModeChange, openControl, resolvedFacilityToggleRef, resolvedToolToggleRef]);
+  }, [activeTool, onToolModeChange, openControl, facilityToggleRef, resolvedToolToggleRef]);
 
   function selectDisplay(mode: MapDisplayMode) {
     onDisplayModeChange(mode);
@@ -259,7 +256,7 @@ export function MapControlRail({
             data-active={facilityCategories.length > 0}
             data-loading={facilityLoading}
             disabled={disabled}
-            ref={resolvedFacilityToggleRef}
+            ref={facilityToggleRef}
             title={`주변시설 선택 · ${facilityCategories.length}개 선택`}
             onClick={() => setOpenControl(openControl === 'facilities' ? null : 'facilities')}
           >

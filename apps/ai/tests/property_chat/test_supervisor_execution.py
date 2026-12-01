@@ -27,12 +27,9 @@ class Engine:
         self,
         document: Document | None = None,
         error: Exception | None = None,
-        *,
-        answer_first_enabled: bool = False,
     ) -> None:
         self.document = document
         self.error = error
-        self.answer_first_enabled = answer_first_enabled
         self.calls: list[tuple[object, ...]] = []
 
     async def execute_goal(self, *args: object, **kwargs: object) -> Document:
@@ -145,8 +142,8 @@ def test_executor_resolves_shared_entities_once_with_all_states() -> None:
     ) == (1,)
 
 
-def test_answer_first_executor_never_selects_the_first_ambiguous_candidate() -> None:
-    engine = Engine(Document("supported"), answer_first_enabled=True)
+def test_executor_never_selects_the_first_ambiguous_candidate() -> None:
+    engine = Engine(Document("supported"))
     executor = GroundedGoalExecutor(engine, Repository())  # type: ignore[arg-type]
     goal = spec("g1", QueryPlan("complex_identity", "모호"))
 
@@ -233,6 +230,8 @@ def test_executor_fail_closed_branches_leave_goal_unchanged() -> None:
 
     dependency = GoalExecutionResult(
         "recommend", "SUCCESS", document=Document("supported", patch={
+            "version": 2,
+            "scopeKind": "RECOMMENDATION",
             "complexIds": [10, 999],
         }),
     )

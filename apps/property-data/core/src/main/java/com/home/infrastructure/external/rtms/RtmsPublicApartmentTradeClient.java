@@ -2,7 +2,6 @@ package com.home.infrastructure.external.rtms;
 
 import com.home.application.ingest.rtms.RtmsApartmentTradePage;
 import com.home.application.ingest.rtms.RtmsApartmentTradeRequest;
-import com.home.application.ingest.trade.OpenApiTradeIngestBatch;
 import com.home.infrastructure.external.ExternalApiUri;
 import org.springframework.web.client.RestClient;
 
@@ -17,11 +16,6 @@ public class RtmsPublicApartmentTradeClient implements RtmsApartmentTradeClient 
         this.restClient = restClient;
         this.properties = properties;
         this.parser = parser;
-    }
-
-    @Override
-    public OpenApiTradeIngestBatch fetch(RtmsApartmentTradeRequest request) {
-        return fetchPage(request).batch();
     }
 
     @Override

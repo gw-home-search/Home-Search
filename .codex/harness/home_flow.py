@@ -44,7 +44,8 @@ from pr_evidence import (
     requirements_for_changed_files,
 )
 from worklog_sync import load_worklog as load_worklog_states, mark_work_item_done
-from pr_lint import PrInput, format_grouped_errors, lint_pr
+from pr_context import PrContext
+from pr_lint import format_grouped_errors, lint_pr
 from skill_routing import routing_payload, routing_text
 from home_report import render_pr_body
 from verification_policy import COMMAND_PLANS
@@ -1140,7 +1141,7 @@ def publish_lint_preflight(
     if dry_run:
         payload_for_lint["changed_files_kind"] = "expected"
     result = lint_pr(
-        PrInput(
+        PrContext(
             title=pr_title(args, names),
             body=render_pr_body(payload_for_lint),
             base=args.base_branch,

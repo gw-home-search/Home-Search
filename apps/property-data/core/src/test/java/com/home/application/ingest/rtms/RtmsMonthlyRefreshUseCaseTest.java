@@ -166,8 +166,7 @@ class RtmsMonthlyRefreshUseCaseTest {
     @DisplayName("monthly refresh는 mandatory ingest service가 없으면 생성에 실패한다")
     void monthlyRefreshFailsBeforeLiveFetchWhenIngestServiceIsUnavailable() {
         RtmsApartmentTradeClient client = mock(RtmsApartmentTradeClient.class);
-        assertThatThrownBy(() -> runner(client, null, RtmsIngestRunRepository.noop()))
-                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> runner(client, null, record -> record)).isInstanceOf(NullPointerException.class);
         verifyNoInteractions(client);
     }
 
@@ -180,7 +179,7 @@ class RtmsMonthlyRefreshUseCaseTest {
     }
 
     private RtmsMonthlyRefreshUseCase runner(RtmsApartmentTradeClient client, OpenApiTradeIngestService ingestService) {
-        return runner(client, ingestService, RtmsIngestRunRepository.noop());
+        return runner(client, ingestService, record -> record);
     }
 
     private RtmsMonthlyRefreshUseCase runner(

@@ -24,27 +24,24 @@ export function ChatArtifacts({
   if (artifacts.length === 0) return null;
   return (
     <div aria-label="구조화된 답변" className="chatbot-artifacts">
-      {artifacts.map((artifact) => (
-        artifact.type === 'comparisonTable'
-          ? <ComparisonTableArtifactView actions={actions} artifact={artifact} key={artifact.artifactId} onAction={onAction} selectedComplexId={selectedComplexId} />
-          : artifact.type === 'recommendationCards'
-            ? <RecommendationCardsArtifactView actions={actions} artifact={artifact} key={artifact.artifactId} onAction={onAction} selectedComplexId={selectedComplexId} />
-            : artifact.type === 'recommendationTable'
-              ? <RecommendationTableArtifactView actions={actions} artifact={artifact} key={artifact.artifactId} onAction={onAction} selectedComplexId={selectedComplexId} />
-            : artifact.type === 'tradeTable'
-              ? <TradeTableArtifactView artifact={artifact} key={artifact.artifactId} />
-            : artifact.type === 'trendTable'
-              ? <TrendTableArtifactView artifact={artifact} key={artifact.artifactId} />
-              : artifact.type === 'candidateProfile'
-                ? <CandidateProfileArtifactView actions={actions} artifact={artifact} hideFocusAction={hideCandidateProfileActions} key={artifact.artifactId} onAction={onAction} selectedComplexId={selectedComplexId} />
-            : <FactListArtifactView
-              actions={actions}
-              artifact={artifact}
-              key={artifact.artifactId}
-              onAction={onAction}
-              selectedComplexId={selectedComplexId}
-            />
-      ))}
+      {artifacts.map((artifact) => {
+        switch (artifact.type) {
+          case 'comparisonTable':
+            return <ComparisonTableArtifactView actions={actions} artifact={artifact} key={artifact.artifactId} onAction={onAction} selectedComplexId={selectedComplexId} />;
+          case 'recommendationCards':
+            return <RecommendationCardsArtifactView actions={actions} artifact={artifact} key={artifact.artifactId} onAction={onAction} selectedComplexId={selectedComplexId} />;
+          case 'recommendationTable':
+            return <RecommendationTableArtifactView actions={actions} artifact={artifact} key={artifact.artifactId} onAction={onAction} selectedComplexId={selectedComplexId} />;
+          case 'tradeTable':
+            return <TradeTableArtifactView artifact={artifact} key={artifact.artifactId} />;
+          case 'trendTable':
+            return <TrendTableArtifactView artifact={artifact} key={artifact.artifactId} />;
+          case 'candidateProfile':
+            return <CandidateProfileArtifactView actions={actions} artifact={artifact} hideFocusAction={hideCandidateProfileActions} key={artifact.artifactId} onAction={onAction} selectedComplexId={selectedComplexId} />;
+          case 'factList':
+            return <FactListArtifactView actions={actions} artifact={artifact} key={artifact.artifactId} onAction={onAction} selectedComplexId={selectedComplexId} />;
+        }
+      })}
     </div>
   );
 }

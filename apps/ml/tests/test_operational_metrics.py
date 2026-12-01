@@ -11,9 +11,13 @@ class PrometheusHttpMetricsTest(unittest.TestCase):
 
         metrics.observe("/predict", 200, 0.125)
         metrics.observe("/predict", 503, 2.5)
+        metrics.observe("/predict", 200, 0.375)
 
         rendered = metrics.render()
-        self.assertIn('home_ml_http_requests_total{route="/predict",status="2xx"} 1', rendered)
+        self.assertIn('home_ml_http_requests_total{route="/predict",status="2xx"} 2', rendered)
+        self.assertIn('home_ml_http_request_duration_seconds_count{route="/predict",status="2xx"} 2', rendered)
+        self.assertIn('home_ml_http_request_duration_seconds_bucket{route="/predict",status="2xx",le="+Inf"} 2', rendered)
+        self.assertIn('home_ml_http_request_duration_seconds_sum{route="/predict",status="2xx"} 0.5', rendered)
         self.assertIn('home_ml_http_requests_total{route="/predict",status="5xx"} 1', rendered)
         self.assertIn(
             'home_ml_http_request_duration_seconds_bucket{route="/predict",status="5xx",le="5"} 1',

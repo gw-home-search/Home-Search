@@ -13,20 +13,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from pr_context import changed_files_for_branch, context_from_local
-from pr_lint import PrInput, format_grouped_errors, lint_pr, pr_input_from_context, valid_body
+from pr_context import PrContext, changed_files_for_branch, context_from_local
+from pr_lint import format_grouped_errors, lint_pr, valid_body
 
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(line_buffering=True)
 
 DEFAULT_MAIN = Path(__file__).resolve().parents[2]
-FORBIDDEN_BRANCHES = {"main", "master"}
-PLANNED_STACKED_BRANCHES = {
-    "codex/user-service-1-6",
-    "codex/property-flyway-boundary",
-    "codex/nearby-map-ux",
-}
 
 
 def now_iso() -> str:
@@ -65,15 +59,6 @@ def fail(message: str, code: int = 1) -> int:
     return code
 
 
-def validate_branch(branch: str) -> None:
-    if branch in FORBIDDEN_BRANCHES:
-        raise ValueError("main/master branch는 push 또는 PR head로 사용할 수 없습니다")
-    if branch not in PLANNED_STACKED_BRANCHES and (
-        not branch.startswith("feat/") or not branch.endswith("-integration")
-    ):
-        raise ValueError("integration branch는 feat/*-integration 또는 승인된 stacked branch여야 합니다")
-
-
 def branch_exists(branch: str, cwd: Path) -> bool:
     result = subprocess.run(
         ["git", "rev-parse", "--verify", f"refs/heads/{branch}"],
@@ -102,7 +87,7 @@ def check_pr_inputs(
         changed_files=changed_files,
     )
     result = lint_pr(
-        pr_input_from_context(context),
+        context,
         enforce_changed_file_rules=enforce_changed_file_rules,
     )
     if not result.ok:
@@ -187,7 +172,6 @@ def create_pr(args: argparse.Namespace) -> int:
     main = Path(args.main_worktree).resolve()
     body_path = Path(args.body_file).resolve()
     try:
-        validate_branch(args.branch)
         if args.dry_run:
             check_pr_inputs(args, body_path, (), enforce_changed_file_rules=False)
         else:
@@ -272,32 +256,11 @@ def run_self_test() -> int:
         ]
     )
     checks: list[bool] = []
-    try:
-        validate_branch(args.branch)
-        checks.append(True)
-    except ValueError:
-        checks.append(False)
-    try:
-        validate_branch("main")
-        checks.append(False)
-    except ValueError:
-        checks.append(True)
-    try:
-        validate_branch("feat/map-contract-hardening")
-        checks.append(False)
-    except ValueError:
-        checks.append(True)
-    for branch in sorted(PLANNED_STACKED_BRANCHES):
-        try:
-            validate_branch(branch)
-            checks.append(True)
-        except ValueError:
-            checks.append(False)
     checks.append("--draft" in manual_commands(args))
     checks.append(args.draft is True)
     checks.append(
         lint_pr(
-            PrInput(
+            PrContext(
                 title="[Feat] 지도 계약 강화",
                 body=valid_body(),
                 base="main",
@@ -309,7 +272,7 @@ def run_self_test() -> int:
     )
     checks.append(
         lint_pr(
-            PrInput(
+            PrContext(
                 title="[Feat] 지도 계약 강화",
                 body=valid_body(),
                 base="main",

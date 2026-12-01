@@ -112,7 +112,7 @@ class IngestRecoveryRunnerTest {
                 new NoopNormalizedRepository(),
                 item -> ComplexMatchResult.matched(501L, "COMPLEX-501", "APT_SEQ"),
                 com.home.application.ingest.matching.ComplexMasterBootstrapper.noop(),
-                TradeMatchEvidenceRepository.noop(),
+                mock(TradeMatchEvidenceRepository.class),
                 raw -> Optional.of(new OpenApiTradeItem(
                         "101",
                         "Sample Apartment",

@@ -1,6 +1,7 @@
 package com.home.application.ingest.matching;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import com.home.application.ingest.normalization.NormalizedTradeCommand;
 import com.home.application.ingest.normalization.NormalizedTradeRepository;
@@ -31,7 +32,7 @@ class TradeMatchRematchServiceTest {
                 rawRepository,
                 new FakeNormalizedRepository(),
                 item -> ComplexMatchResult.matched(501L, "COMPLEX-501", "APT_SEQ"),
-                TradeMatchEvidenceRepository.noop(),
+                mock(TradeMatchEvidenceRepository.class),
                 raw -> Optional.of(validItem()));
 
         TradeMatchRematchResult result = service.rematchHeld(0);
@@ -49,7 +50,7 @@ class TradeMatchRematchServiceTest {
                 rawRepository,
                 new FakeNormalizedRepository(),
                 item -> ComplexMatchResult.matched(501L, "COMPLEX-501", "APT_SEQ"),
-                TradeMatchEvidenceRepository.noop(),
+                mock(TradeMatchEvidenceRepository.class),
                 raw -> Optional.empty());
 
         TradeMatchRematchResult result = service.rematchHeld(10);
@@ -70,7 +71,7 @@ class TradeMatchRematchServiceTest {
                 rawRepository,
                 normalizedRepository,
                 item -> ComplexMatchResult.matched(501L, "COMPLEX-501", "APT_SEQ"),
-                TradeMatchEvidenceRepository.noop(),
+                mock(TradeMatchEvidenceRepository.class),
                 raw -> Optional.of(canceledItem()));
 
         TradeMatchRematchResult result = service.rematchHeld(10);
@@ -90,7 +91,7 @@ class TradeMatchRematchServiceTest {
                 rawRepository,
                 normalizedRepository,
                 item -> ComplexMatchResult.matched(501L, "COMPLEX-501", "APT_SEQ"),
-                TradeMatchEvidenceRepository.noop(),
+                mock(TradeMatchEvidenceRepository.class),
                 raw -> Optional.of(validItem()));
 
         TradeMatchRematchResult result = service.rematchHeld(10);
@@ -110,7 +111,7 @@ class TradeMatchRematchServiceTest {
                 rawRepository,
                 new FakeNormalizedRepository(),
                 item -> ComplexMatchResult.matched(501L, "COMPLEX-501", "APT_SEQ"),
-                TradeMatchEvidenceRepository.noop(),
+                mock(TradeMatchEvidenceRepository.class),
                 raw -> Optional.of(itemWithAmount("not-a-number")));
 
         TradeMatchRematchResult result = service.rematchHeld(10);
@@ -164,7 +165,7 @@ class TradeMatchRematchServiceTest {
                     events.add("bootstrap");
                     return ComplexMasterBootstrapResult.bootstrapped();
                 },
-                TradeMatchEvidenceRepository.noop(),
+                mock(TradeMatchEvidenceRepository.class),
                 raw -> Optional.of(validItem()));
 
         TradeMatchRematchResult result = service.rematchHeld(10);
@@ -184,7 +185,7 @@ class TradeMatchRematchServiceTest {
                 rawRepository,
                 normalizedRepository,
                 item -> ComplexMatchResult.matched(501L, "COMPLEX-501", "APT_SEQ"),
-                TradeMatchEvidenceRepository.noop(),
+                mock(TradeMatchEvidenceRepository.class),
                 raw -> Optional.of(validItem()));
 
         TradeMatchRematchResult result = service.rematchHeld(10);
@@ -211,7 +212,7 @@ class TradeMatchRematchServiceTest {
                 rawRepository,
                 normalizedRepository,
                 item -> ComplexMatchResult.matched(501L, "COMPLEX-501", "APT_SEQ"),
-                TradeMatchEvidenceRepository.noop(),
+                mock(TradeMatchEvidenceRepository.class),
                 raw -> Optional.of(itemWithFloor(raw.id() == 101L ? 0 : 7)));
 
         TradeMatchRematchResult result = service.rematchHeld(1);

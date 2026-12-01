@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.home.application.ingest.matching.ComplexMatchResult;
 import com.home.application.ingest.matching.TradeMatchEvidenceRepository;
+import com.home.application.ingest.matching.TradeMatchRematchFinalizer;
 import com.home.application.ingest.matching.TradeMatchRematchService;
 import com.home.application.ingest.normalization.NormalizedTradeCommand;
 import com.home.application.ingest.normalization.NormalizedTradeRepository;
@@ -109,24 +110,26 @@ class IngestRecoveryRunnerTest {
         RecordingRawRepository rawRepository = new RecordingRawRepository();
         TradeMatchRematchService service = new TradeMatchRematchService(
                 rawRepository,
-                new NoopNormalizedRepository(),
-                item -> ComplexMatchResult.matched(501L, "COMPLEX-501", "APT_SEQ"),
-                com.home.application.ingest.matching.ComplexMasterBootstrapper.noop(),
-                mock(TradeMatchEvidenceRepository.class),
-                raw -> Optional.of(new OpenApiTradeItem(
-                        "101",
-                        "Sample Apartment",
-                        "APT-501",
-                        "125,000",
-                        15,
-                        12,
-                        2025,
-                        84.93,
-                        12,
-                        "140-1",
-                        "11680",
-                        "10300",
-                        "{}")));
+                new TradeMatchRematchFinalizer(
+                        rawRepository,
+                        new NoopNormalizedRepository(),
+                        item -> ComplexMatchResult.matched(501L, "COMPLEX-501", "APT_SEQ"),
+                        com.home.application.ingest.matching.ComplexMasterBootstrapper.noop(),
+                        mock(TradeMatchEvidenceRepository.class),
+                        raw -> Optional.of(new OpenApiTradeItem(
+                                "101",
+                                "Sample Apartment",
+                                "APT-501",
+                                "125,000",
+                                15,
+                                12,
+                                2025,
+                                84.93,
+                                12,
+                                "140-1",
+                                "11680",
+                                "10300",
+                                "{}"))));
         TradeMatchRematchRunner runner = new TradeMatchRematchRunner(service, 3);
 
         runner.run(new DefaultApplicationArguments());

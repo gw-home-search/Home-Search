@@ -634,16 +634,16 @@ class PostgresDatasetRepository:
                 (acquisition_id,),
             )
 
-    def acquisition_status(self, acquisition_id: UUID) -> str | None:
+    def acquisition_state(self, acquisition_id: UUID) -> tuple[str, UUID] | None:
         with self._connect() as connection:
             row = connection.execute(
                 """
-                SELECT status FROM dataset_acquisition
+                SELECT status, contract_id FROM dataset_acquisition
                 WHERE acquisition_id = %s
                 """,
                 (acquisition_id,),
             ).fetchone()
-        return row["status"] if row is not None else None
+        return (row["status"], row["contract_id"]) if row is not None else None
 
     def result(self, acquisition_id: UUID, *, idempotent: bool) -> LifecycleResult:
         with self._connect() as connection:

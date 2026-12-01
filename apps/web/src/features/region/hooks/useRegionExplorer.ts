@@ -48,7 +48,7 @@ export function useRegionExplorer({
   }, [initialRegionLoad]);
 
   function loadRootRegions() {
-    if (regionPending.current) return;
+    if (regionPending.current && lastRegionSelection.current == null) return;
     lastRegionSelection.current = null;
     regionPending.current = true;
     const requestSeq = regionRequestSeq.current + 1;
@@ -98,7 +98,7 @@ export function useRegionExplorer({
   }
 
   function loadRegion(region: RegionTrailItem, parentTrail: RegionTrailItem[], mapLevelOverride?: number) {
-    if (regionPending.current) return;
+    if (regionPending.current && lastRegionSelection.current?.region.id === region.id) return;
     regionPending.current = true;
     const requestSeq = regionRequestSeq.current + 1;
     regionRequestSeq.current = requestSeq;

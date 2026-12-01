@@ -169,6 +169,16 @@ def test_checksum_reingest_resumes_validation_after_a_transient_database_failure
             source_contract(), raw, source_date=SOURCE_DATE
         )
 
+    with pytest.raises(ValueError, match="source contract changed"):
+        service(dataset_repository).ingest_validate_publish(
+            source_contract(expected_min_rows=2), raw, source_date=SOURCE_DATE
+        )
+    assert dataset_repository.table_counts() == {
+        "raw_objects": 1,
+        "acquisitions": 1,
+        "publications": 0,
+    }
+
     recovered = service(dataset_repository).ingest_validate_publish(
         source_contract(), raw, source_date=SOURCE_DATE
     )

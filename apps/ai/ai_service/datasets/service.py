@@ -76,7 +76,7 @@ class DatasetRepository(Protocol):
 
     def record_publication_failure(self, acquisition_id: UUID, recorded_at: datetime) -> None: ...
 
-    def acquisition_status(self, acquisition_id: UUID) -> str | None: ...
+    def acquisition_state(self, acquisition_id: UUID) -> tuple[str, UUID] | None: ...
 
     def result(self, acquisition_id: UUID, *, idempotent: bool) -> LifecycleResult: ...
 
@@ -207,7 +207,12 @@ class DatasetLifecycleService:
             )
             if existing.status in {"Pass", "NoChange"}:
                 return existing
-            stage = self._repository.acquisition_status(acquisition.acquisition_id)
+            state = self._repository.acquisition_state(acquisition.acquisition_id)
+            if state is None:
+                return existing
+            stage, acquired_contract_id = state
+            if stage == "ACQUIRED" and acquired_contract_id != contract_id:
+                raise ValueError("source contract changed; cannot resume this acquisition")
             if stage != "ACQUIRED":
                 if stage != "VALIDATED":
                     return existing

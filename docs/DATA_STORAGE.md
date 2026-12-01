@@ -212,6 +212,11 @@ selects `MATCH_FAILED` rows by oldest `processed_at`, then `id`, so repeated
 failures do not permanently block later candidates. `RECEIVED` reconciliation
 keeps its existing `id` order.
 
+Rematching commits match evidence, normalized writes, and the terminal raw status
+in one transaction per item. If a later item fails, its changes roll back while
+previously completed items remain committed. The original `MATCH_FAILED` row
+stays available for retry.
+
 `JdbcNormalizedTradeRepository`의 source-key registry, fallback-identity lock,
 normalized `trade`, cancellation transaction은 finalizer transaction에 참여한다.
 Database uniqueness와 `insertIfAbsent`는 replay 시 normalized trade 중복을

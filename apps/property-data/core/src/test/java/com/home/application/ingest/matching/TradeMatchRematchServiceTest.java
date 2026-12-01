@@ -255,11 +255,13 @@ class TradeMatchRematchServiceTest {
             RawTradeItemParser rawTradeItemParser) {
         return new TradeMatchRematchService(
                 rawRepository,
-                normalizedTradeRepository,
-                complexMatcher,
-                complexMasterBootstrapper,
-                evidenceRepository,
-                rawTradeItemParser);
+                new TradeMatchRematchFinalizer(
+                        rawRepository,
+                        normalizedTradeRepository,
+                        complexMatcher,
+                        complexMasterBootstrapper,
+                        evidenceRepository,
+                        rawTradeItemParser));
     }
 
     private static RawTradeIngestRecord raw(Long id, String sourceKey) {

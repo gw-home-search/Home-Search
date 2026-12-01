@@ -10,22 +10,10 @@ export function feedbackForFailure(
   fallbackId: UserFeedbackId,
   options: Readonly<{
     notFoundId?: UserFeedbackId;
-    timeoutId?: UserFeedbackId;
-    rateLimitedId?: UserFeedbackId;
-    invalidResponseId?: UserFeedbackId;
   }> = {},
 ): UserFeedbackDefinition {
   if (failure?.kind === 'not-found' && options.notFoundId) {
     return getUserFeedback(options.notFoundId);
-  }
-  if (failure?.kind === 'timeout' && options.timeoutId) {
-    return getUserFeedback(options.timeoutId);
-  }
-  if (failure?.kind === 'rate-limited' && options.rateLimitedId) {
-    return getUserFeedback(options.rateLimitedId);
-  }
-  if (failure?.kind === 'invalid-response' && options.invalidResponseId) {
-    return getUserFeedback(options.invalidResponseId);
   }
   return getUserFeedback(fallbackId);
 }

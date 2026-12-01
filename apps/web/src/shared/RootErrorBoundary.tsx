@@ -40,8 +40,6 @@ export class RootErrorBoundary extends Component<
       <main aria-label="홈서치 표시 오류" className="root-error-boundary">
         <RequestStateNotice
           state="error"
-          loadingMessage=""
-          emptyMessage=""
           feedback={getUserFeedback('APP_RENDER_FAILED')}
           onRetry={this.props.onReload ?? reloadPage}
         />

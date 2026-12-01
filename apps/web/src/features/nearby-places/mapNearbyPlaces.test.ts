@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ViewportNearbyPlaces } from './api/fetchViewportNearbyPlaces';
-import type { NearbyPlaceCategory } from './api/fetchNearbyPlaces';
+import type { NearbyPlaceCategory } from './api/nearbyPlaces';
 import { createMapNearbyPlaces } from './mapNearbyPlaces';
 
 describe('지도 주변시설 조합', () => {

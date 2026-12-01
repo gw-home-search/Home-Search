@@ -6,7 +6,7 @@ import {
   NEARBY_PLACE_CATEGORIES,
   type NearbyPlace,
   type NearbyPlaceCategory,
-} from './fetchNearbyPlaces';
+} from './nearbyPlaces';
 
 export type ViewportNearbyPlaces = {
   bounds: MapViewport['bounds'];

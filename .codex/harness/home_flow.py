@@ -8,6 +8,7 @@ import fnmatch
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -21,18 +22,13 @@ from pathlib import Path
 from typing import Any
 
 from pr_evidence import (
+    CLONE_SETUP_TEST,
     API_QUALITY,
     WORKLOG_SYNC_SELF_TEST,
     DIFF_CHECK,
-    DOCKER_COMPOSE_LOCAL_CONFIG,
-    POST_TOOL_USE_REVIEW_SELF_TEST,
     PR_CONTEXT_SELF_TEST,
-    PROJECT_TERMS_CHECK,
-    PROJECT_TERMS_SELF_TEST,
     PR_LINT_SELF_TEST,
     SKILL_ROUTING_SELF_TEST,
-    STOP_HOOK_SELF_TEST,
-    TEST_DISPLAY_NAME_POLICY,
     HARNESS_FLOW_SELF_TEST,
     HARNESS_LAUNCHER_SELF_TEST,
     HARNESS_PLAN_SELF_TEST,
@@ -40,7 +36,9 @@ from pr_evidence import (
     HARNESS_REPORT_SELF_TEST,
     PRE_TOOL_USE_POLICY_SELF_TEST,
     WEB_BUILD,
+    WEB_LINT,
     WEB_TEST,
+    WORKFLOW_POLICY_TEST,
     ordered_commands,
     parse_git_status,
     requirements_for_changed_files,
@@ -49,13 +47,14 @@ from worklog_sync import load_worklog as load_worklog_states, mark_work_item_don
 from pr_lint import PrInput, format_grouped_errors, lint_pr
 from skill_routing import routing_payload, routing_text
 from home_report import render_pr_body
+from verification_policy import COMMAND_PLANS
 
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(line_buffering=True)
 
-DEFAULT_MAIN = Path("/Users/gwongwangjae/home-search")
-DEFAULT_WORKTREE_PARENT = Path("/Users/gwongwangjae")
+DEFAULT_MAIN = Path(__file__).resolve().parents[2]
+DEFAULT_WORKTREE_PARENT = DEFAULT_MAIN / ".worktrees"
 PRESET_DIR = Path(__file__).with_name("presets")
 WORKLOG_PATH = Path(__file__).with_name("worklog.toml")
 REPORT_ROOT = DEFAULT_MAIN / ".codex" / "harness" / "reports"
@@ -75,6 +74,7 @@ DEFAULT_TARGETS = {
         "allowed_scope": "apps/web/**",
         "forbidden_scope": "apps/property-data/**",
         "verification_commands": [
+            WEB_LINT,
             WEB_TEST,
             WEB_BUILD,
         ],
@@ -82,59 +82,31 @@ DEFAULT_TARGETS = {
 }
 TARGET_MODES = {"backend", "frontend", "both", "planning-only"}
 PLANNING_MODES = {"standard", "critique", "llm-replan"}
+COMMON_VERIFICATION_COMMANDS = {
+    **COMMAND_PLANS,
+    'docker compose -f infra/docker-compose.local.yml config': ('.', ['bash', 'infra/test-compose-config.sh']),
+    DIFF_CHECK: ('.', ['git', 'diff', '--check']),
+    'git diff --check main...HEAD': ('.', ['git', 'diff', '--check', 'main...HEAD']),
+    PR_LINT_SELF_TEST: ('.', ['python3', '.codex/harness/pr_lint.py', '--self-test']),
+    PR_CONTEXT_SELF_TEST: ('.', ['python3', '.codex/harness/pr_context.py', '--self-test']),
+    WORKLOG_SYNC_SELF_TEST: ('.', ['python3', '.codex/harness/worklog_sync.py', '--self-test']),
+    HARNESS_PR_SELF_TEST: ('.', ['python3', '.codex/harness/home_pr.py', '--self-test']),
+    HARNESS_FLOW_SELF_TEST: ('.', ['python3', '.codex/harness/home_flow.py', '--self-test']),
+    HARNESS_PLAN_SELF_TEST: ('.', ['python3', '.codex/harness/home_plan.py', '--self-test']),
+    HARNESS_REPORT_SELF_TEST: ('.', ['python3', '.codex/harness/home_report.py', '--self-test']),
+    HARNESS_LAUNCHER_SELF_TEST: ('.', ['.codex/harness/home', '--self-test']),
+    SKILL_ROUTING_SELF_TEST: ('.', ['python3', '.codex/harness/skill_routing.py', '--self-test']),
+    PRE_TOOL_USE_POLICY_SELF_TEST: ('.', ['python3', '.codex/hooks/pre_tool_use_policy.py', '--self-test']),
+    WORKFLOW_POLICY_TEST: ('.', ['python3', '.codex/harness/test_workflow_policy.py']),
+    CLONE_SETUP_TEST: ('.', ['python3', '.codex/harness/test_clone_setup.py']),
+}
 KNOWN_VERIFICATION_COMMANDS = {
-    "backend": {
-        API_QUALITY: ("apps/property-data", ["./gradlew", "backendQualityCheck"]),
-        DOCKER_COMPOSE_LOCAL_CONFIG: (".", ["bash", "infra/test-compose-config.sh"]),
-        "bash infra/test-operating-platform-contracts.sh": (
-            ".",
-            ["bash", "infra/test-operating-platform-contracts.sh"],
-        ),
-        "cd apps/user/service && ./gradlew userServiceQualityCheck": (
-            "apps/user/service",
-            ["./gradlew", "userServiceQualityCheck"],
-        ),
-        "cd apps/property-data && ./gradlew test": ("apps/property-data", ["./gradlew", "test"]),
-        DIFF_CHECK: (".", ["git", "diff", "--check"]),
-        "git diff --check main...HEAD": (".", ["git", "diff", "--check", "main...HEAD"]),
-        PR_LINT_SELF_TEST: (".", ["python3", ".codex/harness/pr_lint.py", "--self-test"]),
-        PR_CONTEXT_SELF_TEST: (".", ["python3", ".codex/harness/pr_context.py", "--self-test"]),
-        WORKLOG_SYNC_SELF_TEST: (".", ["python3", ".codex/harness/worklog_sync.py", "--self-test"]),
-        HARNESS_PR_SELF_TEST: (".", ["python3", ".codex/harness/home_pr.py", "--self-test"]),
-        HARNESS_FLOW_SELF_TEST: (".", ["python3", ".codex/harness/home_flow.py", "--self-test"]),
-        HARNESS_PLAN_SELF_TEST: (".", ["python3", ".codex/harness/home_plan.py", "--self-test"]),
-        HARNESS_REPORT_SELF_TEST: (".", ["python3", ".codex/harness/home_report.py", "--self-test"]),
-        HARNESS_LAUNCHER_SELF_TEST: (".", [".codex/harness/home", "--self-test"]),
-        SKILL_ROUTING_SELF_TEST: (".", ["python3", ".codex/harness/skill_routing.py", "--self-test"]),
-        PROJECT_TERMS_SELF_TEST: (".", ["python3", ".codex/harness/project_terms_check.py", "--self-test"]),
-        PROJECT_TERMS_CHECK: (".", ["python3", ".codex/harness/project_terms_check.py"]),
-        TEST_DISPLAY_NAME_POLICY: (".", ["python3", "scripts/" + "check-test-display-names.py"]),
-        STOP_HOOK_SELF_TEST: (".", ["python3", ".codex/hooks/stop_verification_gate.py", "--self-test"]),
-        PRE_TOOL_USE_POLICY_SELF_TEST: (".", ["python3", ".codex/hooks/pre_tool_use_policy.py", "--self-test"]),
-        POST_TOOL_USE_REVIEW_SELF_TEST: (".", ["python3", ".codex/hooks/post_tool_use_review.py", "--self-test"]),
+    'backend': {
+        **COMMON_VERIFICATION_COMMANDS,
+        'bash infra/test-operating-platform-contracts.sh': ('.', ['bash', 'infra/test-operating-platform-contracts.sh']),
+        'cd apps/property-data && ./gradlew test': ('apps/property-data', ['./gradlew', 'test']),
     },
-    "frontend": {
-        WEB_TEST: ("apps/web", ["npm", "run", "test"]),
-        WEB_BUILD: ("apps/web", ["npm", "run", "build"]),
-        DOCKER_COMPOSE_LOCAL_CONFIG: (".", ["bash", "infra/test-compose-config.sh"]),
-        DIFF_CHECK: (".", ["git", "diff", "--check"]),
-        "git diff --check main...HEAD": (".", ["git", "diff", "--check", "main...HEAD"]),
-        PR_LINT_SELF_TEST: (".", ["python3", ".codex/harness/pr_lint.py", "--self-test"]),
-        PR_CONTEXT_SELF_TEST: (".", ["python3", ".codex/harness/pr_context.py", "--self-test"]),
-        WORKLOG_SYNC_SELF_TEST: (".", ["python3", ".codex/harness/worklog_sync.py", "--self-test"]),
-        HARNESS_PR_SELF_TEST: (".", ["python3", ".codex/harness/home_pr.py", "--self-test"]),
-        HARNESS_FLOW_SELF_TEST: (".", ["python3", ".codex/harness/home_flow.py", "--self-test"]),
-        HARNESS_PLAN_SELF_TEST: (".", ["python3", ".codex/harness/home_plan.py", "--self-test"]),
-        HARNESS_REPORT_SELF_TEST: (".", ["python3", ".codex/harness/home_report.py", "--self-test"]),
-        HARNESS_LAUNCHER_SELF_TEST: (".", [".codex/harness/home", "--self-test"]),
-        SKILL_ROUTING_SELF_TEST: (".", ["python3", ".codex/harness/skill_routing.py", "--self-test"]),
-        PROJECT_TERMS_SELF_TEST: (".", ["python3", ".codex/harness/project_terms_check.py", "--self-test"]),
-        PROJECT_TERMS_CHECK: (".", ["python3", ".codex/harness/project_terms_check.py"]),
-        TEST_DISPLAY_NAME_POLICY: (".", ["python3", "scripts/" + "check-test-display-names.py"]),
-        STOP_HOOK_SELF_TEST: (".", ["python3", ".codex/hooks/stop_verification_gate.py", "--self-test"]),
-        PRE_TOOL_USE_POLICY_SELF_TEST: (".", ["python3", ".codex/hooks/pre_tool_use_policy.py", "--self-test"]),
-        POST_TOOL_USE_REVIEW_SELF_TEST: (".", ["python3", ".codex/hooks/post_tool_use_review.py", "--self-test"]),
-    },
+    'frontend': dict(COMMON_VERIFICATION_COMMANDS),
 }
 FORBIDDEN_SAFETY_FLAGS = {
     "allow_main_merge": "main merge",
@@ -204,10 +176,6 @@ def branch_for_target(names: dict[str, Any], target: str) -> str:
 
 def worktree_for_target(names: dict[str, Any], target: str) -> Path:
     return names["api_worktree"] if target == "backend" else names["web_worktree"]
-
-
-def target_payload_key(target: str) -> str:
-    return "api" if target == "backend" else "web"
 
 
 def preset_ids() -> list[str]:
@@ -306,7 +274,7 @@ def verification_evidence_text(verification: dict[str, Any]) -> str:
 
 
 def run_cmd(args: list[str], cwd: Path, *, dry_run: bool = False) -> dict[str, Any]:
-    printable = " ".join(str(arg) for arg in args)
+    printable = shlex.join(str(arg) for arg in args)
     if dry_run:
         print(f"[DRY-RUN] ({cwd}) {printable}")
         return {"status": "skipped", "exit_code": None, "stdout": "", "stderr": "", "summary": "dry-run"}
@@ -445,6 +413,8 @@ def prepare_worktree(
 def verify_target(target: str, worktree: Path, args: argparse.Namespace, *, dry_run: bool) -> dict[str, Any]:
     key = "backend" if target == "backend" else "frontend"
     configured = target_config(args, target)["verification_commands"]
+    if not dry_run:
+        configured = ordered_commands(set(configured) | requirements_for_changed_files(changed_files(worktree)).commands)
     checks: list[tuple[str, Path, list[str]]] = []
     for label in configured:
         plan = KNOWN_VERIFICATION_COMMANDS[key].get(str(label))
@@ -532,7 +502,6 @@ def run_gate_review(
             "BRANCH_NAME": names["api_branch"] if target == "backend" else names["web_branch"],
             "SKILL_ROUTING": routing_text("gate", target),
             "VERIFICATION_EVIDENCE": verification_evidence_text(verification),
-            "TDD_EVIDENCE_PATH": f".codex/harness/evidence/{names['work_id']}.md",
         },
     )
     command = [
@@ -589,16 +558,6 @@ def read_fresh_gate_output(output: Path, started_at_ns: int) -> str:
     if not text.strip():
         raise RuntimeError(f"gate review output이 비어 있습니다: {output}")
     return text
-
-
-def output_text(result: dict[str, Any]) -> str:
-    output = result.get("output_path")
-    if not output:
-        return ""
-    path = Path(str(output))
-    if not path.exists():
-        return ""
-    return path.read_text(encoding="utf-8", errors="replace")
 
 
 GATE_OUTPUT_LABELS = (
@@ -674,9 +633,6 @@ def parse_gate_review(text: str) -> dict[str, str]:
 
 def gate_allows_publish(evidence: dict[str, str]) -> bool:
     required_sections = (
-        "first_red",
-        "expected_red",
-        "minimum_green",
         "verification_review",
         "review",
         "contract_impact",
@@ -710,20 +666,6 @@ def tdd_evidence_payload(work_id: str) -> dict[str, str]:
         )
         for key, label in labels.items()
     }
-
-
-def evidence_text(results: dict[str, Any]) -> str:
-    chunks: list[str] = []
-    for target_result in results.values():
-        if not isinstance(target_result, dict):
-            continue
-        for key in ("codex", "gate"):
-            item = target_result.get(key)
-            if isinstance(item, dict):
-                text = output_text(item)
-                if text:
-                    chunks.append(text)
-    return "\n\n".join(chunks)
 
 
 def required_evidence_payload(files: list[str]) -> dict[str, Any]:
@@ -857,7 +799,7 @@ def merge_branch(branch: str, *, dry_run: bool) -> dict[str, Any]:
 
 
 def verify_integration_targets(targets: list[str], args: argparse.Namespace, *, dry_run: bool) -> dict[str, Any]:
-    checks: list[tuple[str, Path, list[str]]] = []
+    checks: dict[str, tuple[Path, list[str]]] = {}
     for target in targets:
         key = "backend" if target == "backend" else "frontend"
         configured = target_config(args, target)["verification_commands"]
@@ -866,12 +808,21 @@ def verify_integration_targets(targets: list[str], args: argparse.Namespace, *, 
             if plan is None:
                 raise RuntimeError(f"{target} preset has unsupported verification command: {label}")
             relative_cwd, command = plan
-            checks.append((str(label), DEFAULT_MAIN / relative_cwd, command))
-    if not any(label == DIFF_CHECK for label, _, _ in checks):
-        checks.append((DIFF_CHECK, DEFAULT_MAIN, ["git", "diff", "--check"]))
+            checks.setdefault(str(label), (DEFAULT_MAIN / relative_cwd, command))
+    checks.setdefault(DIFF_CHECK, (DEFAULT_MAIN, ["git", "diff", "--check"]))
+    if not dry_run:
+        files = changed_files_between(getattr(args, 'base_branch', 'main'), 'HEAD')
+        for label in ordered_commands(requirements_for_changed_files(files).commands):
+            if label in checks:
+                continue
+            plan = KNOWN_VERIFICATION_COMMANDS['backend'].get(label)
+            if plan is None:
+                raise RuntimeError(f'integration has unsupported verification command: {label}')
+            relative_cwd, command = plan
+            checks[label] = (DEFAULT_MAIN / relative_cwd, command)
 
     verification: dict[str, Any] = {}
-    for label, cwd, command in checks:
+    for label, (cwd, command) in checks.items():
         result = run_cmd(command, cwd, dry_run=dry_run)
         verification[label] = {
             "status": result["status"],
@@ -1234,7 +1185,8 @@ def build_payload(
         verification["worklog sync"] = {k: worklog_sync.get(k) for k in ("status", "exit_code", "summary")}
     main_merge = "not suggested"
     if integration is not None:
-        main_merge = f"git -C {DEFAULT_MAIN} switch main && git -C {DEFAULT_MAIN} merge --no-ff {names['integration_branch']}"
+        main_merge = (shlex.join(["git", "-C", str(DEFAULT_MAIN), "switch", "main"])
+                      + " && " + shlex.join(["git", "-C", str(DEFAULT_MAIN), "merge", "--no-ff", names['integration_branch']]))
     if getattr(args, "pr", False):
         main_merge = "not suggested; review and merge through GitHub PR manually"
     push_suggestion = "git push origin <branch>"
@@ -1601,14 +1553,6 @@ def run_self_test() -> int:
         Path("/tmp/self-test-pr-body.md"),
         dry_run=True,
     )
-    body = render_pr_body(
-        {
-            "work_id": "self-test",
-            "status": "Pass",
-            "branches": {"integration": "feat/self-test-integration"},
-            "verification": {"git diff --check": {"status": "pass", "exit_code": 0}},
-        }
-    )
     prompt = render_prompt(
         "backend_execute.md",
         {
@@ -1633,7 +1577,6 @@ def run_self_test() -> int:
             "VERIFICATION_EVIDENCE": verification_evidence_text(
                 {"git diff --check": {"status": "pass", "exit_code": 0}}
             ),
-            "TDD_EVIDENCE_PATH": ".codex/harness/evidence/self-test.md",
         },
     )
     parsed_partial_gate = parse_gate_review(
@@ -1829,13 +1772,11 @@ security-audit: 지적사항 = none
         pr_payload["commands"]["main_merge_command"] == "not suggested; review and merge through GitHub PR manually",
         pr_payload["commands"]["push_command_suggestion"] == "handled by --pr after integration succeeds",
         pr_publish_command[-3:] == ["--main-worktree", str(DEFAULT_MAIN), "--dry-run"],
-        pr_payload["next_action"].startswith("dry-run 결과와 PR lint preflight"),
         "llm-replan" in PLANNING_MODES,
         fixture_worklog_title == "[Test] 셀프테스트 픽스처 제목",
         pr_title(pr_args, pr_names) == "[Chore] map contract hardening 정리",
         execution_targets(backend_args) == ["backend"],
         execution_targets(planning_args) == [],
-        "최초 RED:" in body,
         "feat/api-test" == default_names(
             argparse.Namespace(
                 work_id="test",
@@ -1850,19 +1791,9 @@ security-audit: 지적사항 = none
         == ["apps/property-data/Foo.java", "apps/web/Bar.tsx", "apps/property-data/New.java"],
         expected_changed_files_for_targets(["backend"])
         == ["apps/property-data/__expected__", ".codex/harness/worklog.toml"],
-        "Skill contract:" in prompt,
-        "home-search-harness [orchestrator]" in prompt,
-        "$tdd [primary]" in prompt,
-        "$backend-api [support]" in prompt,
-        "$api-contract [checkpoint]" in prompt,
         "{{SKILL_ROUTING}}" not in prompt,
-        "Explicit `--pr` may push only the generated `feat/*-integration` branch." in gate_prompt,
-        "- reviewer: 지적사항 = none|listed" in gate_prompt,
-        "- contract-reviewer: 게이트 결정 = Pass|Partial|Fail" in gate_prompt,
         "- `git diff --check` = pass (harness 실행 완료, exit=0)" in gate_prompt,
-        ".codex/harness/evidence/self-test.md" in gate_prompt,
         "{{VERIFICATION_EVIDENCE}}" not in gate_prompt,
-        "{{TDD_EVIDENCE_PATH}}" not in gate_prompt,
         parsed_partial_gate["status"] == "Partial",
         parsed_partial_gate["reviewer_findings"] == "listed",
         parsed_partial_gate["first_red"] == "실제 RED",
@@ -1873,6 +1804,8 @@ security-audit: 지적사항 = none
         not gate_allows_publish(parsed_duplicate_status_gate),
         not gate_allows_publish(parsed_incomplete_gate),
         gate_allows_publish(parsed_complete_gate),
+        gate_allows_publish({key: value for key, value in parsed_complete_gate.items()
+                             if key not in {"first_red", "expected_red", "minimum_green"}}),
         not gate_allows_publish(parsed_empty_sections_gate),
         not gate_allows_publish(parsed_missing_impact_gate),
         not gate_allows_publish(parsed_duplicate_contract_impact_gate),

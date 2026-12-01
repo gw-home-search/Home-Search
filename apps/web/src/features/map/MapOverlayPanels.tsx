@@ -97,7 +97,6 @@ export function MapOverlayPanels({
             className="map-feedback"
             state="error"
             loadingMessage="지도를 불러오는 중"
-            emptyMessage=""
             feedback={feedbackForFailure(mapRuntimeError, 'MAP_RUNTIME_UNAVAILABLE')}
             onRetry={onRetryMap}
           />

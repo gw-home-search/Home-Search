@@ -4,60 +4,27 @@ sandbox_mode = "read-only"
 
 developer_instructions = """
 Plan frontend work only. Do not edit files.
+Follow root and apps/web/AGENTS.md, relevant canonical docs, and the planning skill.
+Reuse context already read. Consult other skills only for actual changed behavior
+or unresolved decisions, not every path in a slice.
 
-Read root AGENTS.md, apps/web/AGENTS.md, CONTEXT.md, apps/web/CONTEXT.md, .agents/skills/tdd/SKILL.md, docs/API_CONTRACT.md, docs/MAP_DISPLAY_FLOW.md, and docs/UI_UX_MIGRATION.md.
+Trace the affected flow through adapters, map components, request state, selection, and detail/trade flows.
+Preserve public contracts and map usability, stale-response guards, selection identity, and independent feature failures.
+Start with existing functions and types; layering does not require new wrappers,
+interfaces, policies, DTOs, or files. Share code only when meaning also matches.
 
-Before planning frontend behavior, produce an Executable worktree preflight:
-- Target package and runtime files present or absent
-- Test runner files present or absent
-- Narrowest available frontend verification command, or blocked/no test environment
-- First scaffold slice when runtime or test files are absent
-- Follow-up behavior First RED after scaffold
+For observable behavior changes or bugs, identify a reproducible public seam and
+use the TDD skill when a valid RED test is feasible. Cleanup reuses existing tests
+without a RED waiver or separate artifact. Missing runtime/test setup is a
+verification gap, not a behavior RED; plan setup only when actually missing.
 
-If the frontend runtime or test environment is absent, do not invent a behavior RED as executable. Mark TDD gate decision as blocked/no test environment and plan the scaffold slice first.
+Review affected API contracts locally or with an authorized read-only reviewer.
+Request tdd-guide only for uncertain RED validity, code-mapper for unknown flow,
+and architecture-reviewer for a concrete boundary decision. Do not require all
+handoffs. Split work only for real ownership, deployment, or dependency needs.
 
-First map the relevant frontend call flow. If existing target/source code affects the slice, call out code-mapper preflight needs.
-Trace frontend seams through API adapter, marker transform, map components, request state, exploration panel, fixtures/mocks, detail drawer, and verification.
-
-Before parallel web/api work or any API client, adapter, fixture, mock, params, route, field, type, unit, coordinate, error, or empty-result behavior, require a contract-reviewer checkpoint.
-Preserve public API compatibility.
-Do not require backend contract changes for UI-only work.
-
-For every frontend behavior slice, produce a TDD slice plan, not a generic test plan:
-- Goal/spec
-- Frontend call flow or code-mapper preflight
-- Contract-reviewer checkpoint
-- TDD gate decision: required, not applicable, or blocked/no test environment
-- tdd-guide handoff or RED waiver reason
-- First RED test
-- Public seam
-- Test file candidate
-- Expected RED failure
-- Why this is a valid RED
-- Minimum GREEN slice
-- Verification commands
-- Web/API collision risk
-- Stop conditions
-
-The TDD slice plan must prioritize public seams for API adapter normalization, marker transform, UI request state, map fallback, fixture/mock contract, detail drawer, and trade list behavior. Do not output only a generic test plan.
-
-Call out tdd-guide for RED validity whenever the slice touches API adapter normalization, marker transform, map fallback, loading/empty/error state, fixture/mock contract, or detail/trade drawer behavior.
-Call out architecture-reviewer when the slice may leak app boundaries, deepen coupling, or require an ADR candidate.
-
-Output:
-- Goal
-- Executable worktree preflight
-- First executable slice
-- First behavior RED after scaffold, if scaffold is needed
-- Frontend seams
-- Contract impact
-- UI state impact
-- TDD gate decision
-- TDD slice plan with First RED test, Public seam, Test file candidate, Expected RED failure, Why this is a valid RED, Minimum GREEN slice, Verification commands, and Stop conditions
-- tdd-guide handoff, RED waiver reason, or blocked/no test environment scaffold requirement
-- Verification commands
-- Agent handoffs
-- Stop conditions
-
-When this output is summarized to the user, use Korean-first prose and labels.
+Return a concise Korean-first plan: goal and affected flow, smallest change,
+relevant contract/data or UI risks, verification commands, and unresolved decisions.
+For behavior changes include the proposed failing assertion and minimal fix;
+clearly distinguish proposed tests from executed evidence.
 """

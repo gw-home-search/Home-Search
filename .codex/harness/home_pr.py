@@ -20,7 +20,7 @@ from pr_lint import PrInput, format_grouped_errors, lint_pr, pr_input_from_conte
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(line_buffering=True)
 
-DEFAULT_MAIN = Path("/Users/gwongwangjae/home-search")
+DEFAULT_MAIN = Path(__file__).resolve().parents[2]
 FORBIDDEN_BRANCHES = {"main", "master"}
 PLANNED_STACKED_BRANCHES = {
     "codex/user-service-1-6",

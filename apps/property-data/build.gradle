@@ -153,21 +153,6 @@ tasks.register('coverageCheck') {
     dependsOn tasks.named('jacocoRootCoverageVerification')
 }
 
-def coverageTestTaskPaths = [
-    ':core:test',
-    ':core:persistenceTest',
-    ':api:test',
-    ':api:apiContractTest',
-    ':batch:test'
-] as Set
-gradle.taskGraph.whenReady { graph ->
-    if (graph.hasTask(tasks.named('coverageCheck').get())) {
-        graph.allTasks.findAll { task -> coverageTestTaskPaths.contains(task.path) }.each { task ->
-            task.outputs.upToDateWhen { false }
-        }
-    }
-}
-
 tasks.register('verifyArchitectureBoundaries') {
     description = 'Verify domain, application, web, and transactional service boundaries.'
     group = 'verification'

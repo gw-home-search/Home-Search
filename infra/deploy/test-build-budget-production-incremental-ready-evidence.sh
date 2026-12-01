@@ -22,7 +22,7 @@ done
 platform='{"budget-postgres":{"digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","uri":"123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/home-search/budget-postgres@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"budget-valkey":{"digest":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","uri":"123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/home-search/budget-valkey@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}'
 jq -n --arg tag "${tag}" --arg sha "${sha}" --argjson images "${images}" --argjson platform "${platform}" '{format_version:2,tag:$tag,commit_sha:$sha,images:$images,platform_images:$platform,build_flags:{market_news_enabled:true},sbom_set_sha256:("b"*64),vulnerability_set_sha256:("c"*64),vulnerability_critical_gate_passed:true,vulnerability_policy_gate_passed:true}' >"${evidence}/release-manifest.json"
 
-for artifact in source-baseline live-audit diagnosis first-red terraform-bootstrap-plan terraform-prep-plan; do
+for artifact in source-baseline live-audit diagnosis terraform-bootstrap-plan terraform-prep-plan; do
   printf '%s\n' "${common}" >"${evidence}/${artifact}.json"
 done
 jq --argjson base "${common}" '$base + {current_phase:"public",dns_unchanged:true,platform_healthy:true,application_services_stable:true,backup_age_seconds:3600,data_free_bytes:22000000000,root_free_bytes:9000000000,platform_digest_preserved:true,release_exact_match:true,secrets_ready:true,model_checksums_match:true}' <<<null >"${evidence}/rollout-preflight.json"
@@ -53,7 +53,7 @@ jq --argjson base "${common}" '$base + {duration_minutes:15,statement_timeouts:0
 
 SECURITY_AUDIT_RESULT=none bash "${script}" "${evidence}" "${evidence}/BUDGET_PRODUCTION_INCREMENTAL_READY.json" >/dev/null
 jq -e '.status == "BUDGET_PRODUCTION_INCREMENTAL_READY" and .property_migration_target == 40 and .contract_impact == "compatible"
-  and .security_audit == "security-audit: 지적사항 = none" and (.artifacts | length) == 24' "${evidence}/BUDGET_PRODUCTION_INCREMENTAL_READY.json" >/dev/null
+  and .security_audit == "security-audit: 지적사항 = none" and (.artifacts | length) == 23' "${evidence}/BUDGET_PRODUCTION_INCREMENTAL_READY.json" >/dev/null
 
 jq '.commit_sha = ("b" * 40)' "${evidence}/news-bootstrap.json" >"${evidence}/news-bootstrap.next" && mv "${evidence}/news-bootstrap.next" "${evidence}/news-bootstrap.json"
 if SECURITY_AUDIT_RESULT=none bash "${script}" "${evidence}" "${tmp_dir}/wrong-news-sha.json" >/dev/null 2>&1; then

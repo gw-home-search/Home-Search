@@ -174,9 +174,7 @@ export function useComplexSearch({
     isSearchPanelActive:
       queryGuidance != null
       || suggestionState !== 'idle'
-      || searchState !== 'idle'
-      || searchResults.length > 0
-      || complexSuggestions.length > 0,
+      || searchState !== 'idle',
     queryGuidance,
     retrySearch: () => runComplexSearch(lastSearchQuery.current),
     searchError,

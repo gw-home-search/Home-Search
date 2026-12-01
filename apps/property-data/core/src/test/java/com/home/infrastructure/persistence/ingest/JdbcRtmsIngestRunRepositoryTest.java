@@ -45,13 +45,16 @@ class JdbcRtmsIngestRunRepositoryTest extends JdbcPostgresTestSupport {
     @DisplayName("RTMS 수집 실행 summary는 raw payload나 source key 없이 count evidence로 저장된다")
     void savesRtmsIngestRunSummaryWithoutRawPayloadOrSourceKey() {
         JdbcRtmsIngestRunRepository repository = new JdbcRtmsIngestRunRepository(jdbcClient);
-        RtmsIngestRunRecord record = RtmsIngestRunRecord.completed(
+        RtmsIngestRunRecord record = RtmsIngestRunRecord.of(
                 "11680",
                 "202512",
                 2,
                 new IngestResult(4, 4, 1, 1, 1, 1, 0),
+                "COMPLETED",
+                null,
                 Instant.parse("2026-05-29T00:00:00Z"),
-                Instant.parse("2026-05-29T00:00:05Z"));
+                Instant.parse("2026-05-29T00:00:05Z"),
+                null);
 
         RtmsIngestRunRecord saved = repository.save(record);
 
@@ -76,18 +79,12 @@ class JdbcRtmsIngestRunRepositoryTest extends JdbcPostgresTestSupport {
     @DisplayName("RTMS 수집 실행 실패는 FAILED status와 failure reason으로 저장된다")
     void savesFailedRtmsIngestRunSummaryWithFailureReason() {
         JdbcRtmsIngestRunRepository repository = new JdbcRtmsIngestRunRepository(jdbcClient);
-        RtmsIngestRunRecord record = new RtmsIngestRunRecord(
-                null,
+        RtmsIngestRunRecord record = RtmsIngestRunRecord.of(
                 "11680",
                 "202512",
+                0,
+                new IngestResult(0, 0, 0, 0, 0, 0),
                 "FAILED",
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
                 "IllegalStateException: fetch failed",
                 Instant.parse("2026-05-29T00:00:00Z"),
                 Instant.parse("2026-05-29T00:00:05Z"),
@@ -106,14 +103,16 @@ class JdbcRtmsIngestRunRepositoryTest extends JdbcPostgresTestSupport {
     @DisplayName("RTMS 수집 실행 일부 성공 후 실패는 PARTIAL status와 누적 count로 저장된다")
     void savesPartialRtmsIngestRunSummaryWithAccumulatedCounts() {
         JdbcRtmsIngestRunRepository repository = new JdbcRtmsIngestRunRepository(jdbcClient);
-        RtmsIngestRunRecord record = RtmsIngestRunRecord.partiallyFailed(
+        RtmsIngestRunRecord record = RtmsIngestRunRecord.of(
                 "11680",
                 "202512",
                 1,
                 new IngestResult(3, 3, 2, 1, 0, 0),
+                "PARTIAL",
                 "IllegalStateException: temporary 503",
                 Instant.parse("2026-05-29T00:00:00Z"),
-                Instant.parse("2026-05-29T00:00:05Z"));
+                Instant.parse("2026-05-29T00:00:05Z"),
+                null);
 
         RtmsIngestRunRecord saved = repository.save(record);
 

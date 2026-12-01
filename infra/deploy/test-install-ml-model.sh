@@ -9,7 +9,6 @@ tmp_dir="$(mktemp -d)"
 cleanup() { find "${tmp_dir}" -depth -delete 2>/dev/null || true; }
 trap cleanup EXIT
 
-[[ -x "${installer}" ]] || { echo '상태: Fail - F37 model installer가 없습니다.' >&2; exit 1; }
 if grep -Fq 'runuser -u "#${owner_uid}"' "${installer}"; then
   echo '상태: Fail - model installer가 host passwd에 없는 numeric UID를 runuser로 실행합니다.' >&2; exit 1
 fi
@@ -41,10 +40,6 @@ mkdir "${source_dir}" "${install_root}"
 for name in _SUCCESS eval_metrics.csv feature_schema.json keras_model.keras metadata.json numeric_medians.json sample_input.json; do
   printf '%s' "fixture-${name}" >"${source_dir}/${name}"
 done
-jq -n --arg version 'deployment__F37_monthly_anchor_prev3_rolling_huber_010' \
-  --arg dir "${source_dir}" '{model_version:$version,files:(["_SUCCESS","eval_metrics.csv","feature_schema.json","keras_model.keras","metadata.json","numeric_medians.json","sample_input.json"] | map({key:.,value:(input_filename)}) | from_entries)}' \
-  >/dev/null 2>&1 || true
-
 fixture_manifest="${tmp_dir}/fixture-manifest.json"
 files='{}'
 for path in "${source_dir}"/* "${source_dir}/_SUCCESS"; do

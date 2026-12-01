@@ -9,6 +9,5 @@ max_depth = 1
 [features]
 goals = true
 
-[workflow]
-canonical_docs = "docs/README.md"
-hooks_enabled = true
+# Canonical docs and workflow policy live in AGENTS.md and docs/AGENT_WORKFLOW.md.
+# Codex discovers hooks.json beside this file; each user reviews hook trust.

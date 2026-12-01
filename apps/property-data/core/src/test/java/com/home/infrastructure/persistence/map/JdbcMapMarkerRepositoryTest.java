@@ -124,8 +124,8 @@ class JdbcMapMarkerRepositoryTest extends JdbcPostgresTestSupport {
 
         List<String> plan = transactionTemplate.execute(status -> {
             jdbcClient.sql("SET LOCAL enable_seqscan = off").update();
-            return ComplexMarkerJdbcParameters.from(request(null, null))
-                    .bindTradeFirst(jdbcClient.sql("EXPLAIN (COSTS OFF) " + ComplexMarkerSql.tradeFirst()))
+            return LegacyJdbcMapMarkerRepository.bindLegacyParameters(
+                            jdbcClient.sql("EXPLAIN (COSTS OFF) " + ComplexMarkerSql.tradeFirst()), request(null, null))
                     .query(String.class)
                     .list();
         });

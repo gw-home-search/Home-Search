@@ -159,15 +159,11 @@ first_red_candidates = [
   "회귀 검증은 apps/property-data 기준 backendQualityCheck, compose config, harness/hook self-test, project terms, 경로 잔여 grep으로 수행한다.",
 ]
 verification_commands = [
-  "docker compose -f infra/docker-compose.local.yml config",
+  "bash infra/test-compose-config.sh",
   "cd apps/property-data && ./gradlew test --no-daemon",
   "cd apps/property-data && ./gradlew persistenceTest --no-daemon",
   "cd apps/property-data && ./gradlew backendQualityCheck --no-daemon",
-  "python3 scripts/check-test-display-names.py --self-test && python3 scripts/check-test-display-names.py",
-  "python3 .codex/harness/project_terms_check.py",
-  "python3 .codex/hooks/stop_verification_gate.py --self-test",
   "python3 .codex/hooks/pre_tool_use_policy.py --self-test",
-  "python3 .codex/hooks/post_tool_use_review.py --self-test",
   "python3 .codex/harness/pr_lint.py --self-test",
   "python3 .codex/harness/home_flow.py --self-test",
   "python3 .codex/harness/home_plan.py --self-test",
@@ -219,7 +215,7 @@ first_red_candidates = [
   "duplicate/cancel이 source-key registry 또는 fallback identity를 잘못 연결하면 storage quality integration RED를 만든다.",
 ]
 verification_commands = [
-  "docker compose -f infra/docker-compose.local.yml config",
+  "bash infra/test-compose-config.sh",
   "cd apps/property-data && ./gradlew backendQualityCheck",
   "git diff --check",
 ]
@@ -267,7 +263,6 @@ first_red_candidates = [
 verification_commands = [
   "python3 .codex/harness/worklog_sync.py --self-test",
   "python3 .codex/harness/home_plan.py --self-test",
-  "python3 .codex/harness/project_terms_check.py",
   "git diff --check",
 ]
 stop_conditions = [
@@ -449,7 +444,7 @@ verification_commands = [
   "cd apps/property-data && ./gradlew backendQualityCheck",
   "cd apps/web && npm run test",
   "cd apps/web && npm run build",
-  "docker compose -f infra/docker-compose.local.yml config",
+  "bash infra/test-compose-config.sh",
   "git diff --check",
 ]
 stop_conditions = [
@@ -493,7 +488,6 @@ first_red_candidates = [
 verification_commands = [
   "python3 .codex/harness/worklog_sync.py --self-test",
   "python3 .codex/harness/home_plan.py --self-test",
-  "python3 .codex/harness/project_terms_check.py",
   "git diff --check",
 ]
 stop_conditions = [

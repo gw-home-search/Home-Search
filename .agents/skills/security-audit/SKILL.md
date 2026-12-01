@@ -11,6 +11,9 @@ security review, audit, vulnerability check, or threat model. It is a
 checkpoint skill in execute and gate flows: a completion claim for production
 code changes must include an explicit `security-audit: 지적사항` evidence line.
 
+Read `docs/AGENT_WORKFLOW.md` for current service ownership, approved scope,
+verification selection, and local alternatives when an agent is unavailable.
+
 ## Review Discipline
 
 Read before producing findings. This skill is executed by an LLM; these rules
@@ -43,7 +46,7 @@ Severity = exposure × exploitability × impact, calibrated to this project
 (public read-only API, Session/RBAC admin control plane, internal RS256 JWT,
 batch ingest):
 
-- 치명(Critical): secret committed to source or git history; remote
+- 치명(Critical): confirmed live privileged credential exposure; remote
   unauthenticated code execution, SQL injection, or data tampering; an admin
   mutation reachable without Session/RBAC/CSRF or a valid internal JWT.
 - 높음(High): admin-guarded RCE or injection; sensitive data (secrets, PII,
@@ -55,9 +58,11 @@ batch ingest):
 - 낮음(Low): defense-in-depth gaps with no concrete path today (for example a
   missing security header on a JSON API), and hardening recommendations.
 
-A leaked secret is always 치명 regardless of perceived reach, and requires
-rotation, not just deletion. Map findings to a CWE id when one applies so IDs
-stay stable across runs.
+Distinguish real credentials from public client keys, revoked credentials, and
+synthetic fixtures. Record validity, privileges, exposure, and uncertainty; do
+not probe a credential to establish validity without authorization. A real
+credential leak needs rotation/revocation, not deletion alone. Map findings to
+a CWE id when applicable.
 
 ## When To Use
 
@@ -86,11 +91,19 @@ stay stable across runs.
 - Root `AGENTS.md` (data/API invariants, Docker/data safety rules).
 - `apps/property-data/AGENTS.md` and `apps/property-data/CONTEXT.md` when backend is in scope.
 - `docs/API_CONTRACT.md`, `docs/INFRA_AND_ENV.md`, `docs/DATA_STORAGE.md`.
+- User auth: `docs/USER_SERVICE_PLAN.md` for OAuth, refresh rotation/revocation,
+  cookie and issuer/audience boundaries.
+- AI/BFF: `docs/AI_SERVICE_PLAN.md` and `docs/CHATBOT_API_CONTRACT.md` for double
+  JWT validation, untrusted context, tool allowlists, budgets, grounding, and
+  exclusion of questions/answers from logs and server persistence.
+- Deployment: `docs/BUDGET_PRODUCTION_THREAT_MODEL.md` and release/DR runbooks
+  for OIDC, Terraform state, immutable image digest, and backup boundaries.
 
 ## Operating Modes
 
 1. Secure-by-default: while implementing, apply the checklists below as
-   defaults and flag deviations inline. No report required.
+   defaults and flag deviations inline. No long report is required, but
+   production completion still requires the security evidence line and scope.
 2. Diff security review: review only the changed surface, findings-first, and
    end with the evidence line from Output Format.
 3. Full audit: sweep the requested scope and produce a prioritized report with

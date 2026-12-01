@@ -64,15 +64,16 @@ class ComplexMasterBootstrapPolicyTest {
     @Test
     @DisplayName("신규 bootstrap input은 aptName과 PNU가 모두 있어야 한다")
     void validatesNewBootstrapInput() {
-        assertThat(policy.validateNewInput("APT-501", null, Optional.of("1168010300107770001")))
+        assertThat(policy.validateNewAptName("APT-501", null))
                 .get()
                 .extracting(ComplexMasterBootstrapResult::failureReason)
                 .isEqualTo("master bootstrap skipped: aptName unavailable aptSeq=APT-501");
-        assertThat(policy.validateNewInput("APT-501", "Sample Apartment", Optional.empty()))
+        assertThat(policy.validateNewPnu("APT-501", Optional.empty()))
                 .get()
                 .extracting(ComplexMasterBootstrapResult::failureReason)
                 .isEqualTo("master bootstrap skipped: pnu unavailable aptSeq=APT-501");
-        assertThat(policy.validateNewInput("APT-501", "Sample Apartment", Optional.of("1168010300107770001")))
+        assertThat(policy.validateNewAptName("APT-501", "Sample Apartment")).isEmpty();
+        assertThat(policy.validateNewPnu("APT-501", Optional.of("1168010300107770001")))
                 .isEmpty();
     }
 

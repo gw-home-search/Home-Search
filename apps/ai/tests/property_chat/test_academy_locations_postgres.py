@@ -143,7 +143,7 @@ def academy_location_postgres_dsn():
                 );
                 INSERT INTO reference_read.active_source_metadata VALUES (
                     'place.sbiz-academy', '00000000-0000-0000-0000-000000000001',
-                    'sbiz-v1', '2026-07-20T00:00:00Z', 45
+                    'sbiz-v1', CURRENT_TIMESTAMP, 45
                 );
                 INSERT INTO reference_read.source_coverage VALUES (
                     '00000000-0000-0000-0000-000000000001', '1171056600', 100, 100

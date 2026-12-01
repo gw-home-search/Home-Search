@@ -17,24 +17,21 @@ from pr_evidence import (
     PRE_TOOL_USE_POLICY_SELF_TEST,
     WORKLOG_SYNC_SELF_TEST,
     DIFF_CHECK,
-    POST_TOOL_USE_REVIEW_SELF_TEST,
     PR_CONTEXT_SELF_TEST,
-    PROJECT_TERMS_CHECK,
-    PROJECT_TERMS_SELF_TEST,
     PR_LINT_SELF_TEST,
     SKILL_ROUTING_SELF_TEST,
-    STOP_HOOK_SELF_TEST,
-    TEST_DISPLAY_NAME_POLICY,
     HARNESS_FLOW_SELF_TEST,
     HARNESS_LAUNCHER_SELF_TEST,
     HARNESS_PLAN_SELF_TEST,
     HARNESS_PR_SELF_TEST,
     HARNESS_REPORT_SELF_TEST,
     WEB_BUILD,
+    WEB_LINT,
     WEB_TEST,
     is_removed_companion_doc,
     requirements_for_changed_files,
 )
+from verification_policy import SURFACES, surfaces_for_paths
 
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -53,18 +50,12 @@ GROUP_LABELS = {
 REQUIRED_SECTIONS = [
     ("요약", ("요약",)),
     ("작업 범위", ("작업 범위",)),
-    ("TDD 근거", ("TDD 근거", "TDD Evidence")),
     ("검증", ("검증",)),
     ("계약 영향", ("계약 영향", "Contract 영향")),
     ("보안 영향", ("보안 영향",)),
     ("주요 위험", ("주요 위험",)),
     ("다음 행동", ("다음 행동",)),
     ("체크리스트", ("체크리스트",)),
-]
-EVIDENCE_LABELS = [
-    ("최초 RED:", ("최초 RED:", "First RED:")),
-    ("예상 RED 실패:", ("예상 RED 실패:", "Expected RED failure:")),
-    ("최소 GREEN:", ("최소 GREEN:", "Minimum GREEN:")),
 ]
 CHECKLIST_ITEMS = [
     "main merge 자동화 없음",
@@ -344,10 +335,6 @@ def check_body_structure(body: str, errors: list[LintMessage], *, template: bool
         if not has_any_section(body, aliases):
             add(errors, "body", f"필수 section이 없습니다: {canonical}")
 
-    for canonical, aliases in EVIDENCE_LABELS:
-        if not any(label in body for label in aliases):
-            add(errors, "body", f"검증 근거 label이 없습니다: {canonical}")
-
     if "검증:" not in body:
         add(errors, "body", "검증 label이 필요합니다")
     if not re.search(r"영향\s+없음|영향\s+있음\s*:", body):
@@ -396,10 +383,14 @@ def required_skill_triggers_for_files(changed_files: Iterable[str]) -> set[str]:
     if not changed:
         return set()
     required = {"home-search-harness"}
+    for name in surfaces_for_paths(changed):
+        required.update({'$code-review', '$security-audit'})
+        if SURFACES[name].contract:
+            required.add('$api-contract')
     if any(path.startswith("apps/property-data/") and not is_removed_companion_doc(path) for path in changed):
-        required.update({"$backend-api", "$tdd", "$api-contract", "$code-review", "$security-audit"})
+        required.update({"$backend-api", "$api-contract", "$code-review", "$security-audit"})
     if any(path.startswith("apps/web/") and not is_removed_companion_doc(path) for path in changed):
-        required.update({"$frontend-web", "$tdd", "$api-contract", "$code-review", "$security-audit"})
+        required.update({"$frontend-web", "$api-contract", "$code-review", "$security-audit"})
     if any(path.startswith(".codex/harness/") for path in changed):
         required.update({"$code-review"})
     if any(path.startswith(".codex/hooks/") for path in changed):
@@ -550,9 +541,9 @@ def valid_body(
 검증:
 - `{DIFF_CHECK}` = pass (정상)
 - `{API_TEST}` = not run (api 변경 없음)
+- `{WEB_LINT}` = not run (web 변경 없음)
 - `{WEB_TEST}` = not run (web 변경 없음)
 - `{WEB_BUILD}` = not run (web 변경 없음)
-- `{TEST_DISPLAY_NAME_POLICY}` = not run (테스트 표시 이름 변경 없음)
 - `{PR_LINT_SELF_TEST}` = pass (자체 테스트)
 - `{PR_CONTEXT_SELF_TEST}` = pass (PR context 공용 helper 자체 테스트)
 - `{WORKLOG_SYNC_SELF_TEST}` = pass (worklog sync 자체 테스트)
@@ -562,11 +553,7 @@ def valid_body(
 - `{HARNESS_REPORT_SELF_TEST}` = pass (harness report 자체 테스트)
 - `{HARNESS_LAUNCHER_SELF_TEST}` = pass (harness launcher 자체 테스트)
 - `{SKILL_ROUTING_SELF_TEST}` = pass (skill routing 자체 테스트)
-- `{PROJECT_TERMS_SELF_TEST}` = pass (용어 점검 자체 테스트)
-- `{PROJECT_TERMS_CHECK}` = pass (프로젝트 용어 점검)
-- `{STOP_HOOK_SELF_TEST}` = pass (stop hook fixture)
 - `{PRE_TOOL_USE_POLICY_SELF_TEST}` = pass (pre-tool hook fixture)
-- `{POST_TOOL_USE_REVIEW_SELF_TEST}` = pass (post-tool hook fixture)
 
 Coverage: >=90%
 Docs/OpenAPI: generated + verified
@@ -691,25 +678,14 @@ def run_self_test() -> int:
     )
     hook_missing_skill = valid_input(
         body=valid_body().replace("$systematic-debugging", "$debugging-missing"),
-        changed_files=(".codex/hooks/stop_verification_gate.py",),
+        changed_files=(".codex/hooks/pre_tool_use_policy.py",),
     )
     hook_missing_self_test = valid_input(
         body=valid_body().replace(
-            f"- `{STOP_HOOK_SELF_TEST}` = pass (stop hook fixture)",
-            f"- `{STOP_HOOK_SELF_TEST}` = not run (확인 안 함)",
+            f"- `{PRE_TOOL_USE_POLICY_SELF_TEST}` = pass (pre-tool hook fixture)",
+            f"- `{PRE_TOOL_USE_POLICY_SELF_TEST}` = not run (확인 안 함)",
         ),
-        changed_files=(".codex/hooks/stop_verification_gate.py",),
-    )
-    test_display_name_missing = valid_input(
-        body=valid_body()
-        .replace(f"- `{WEB_TEST}` = not run (web 변경 없음)", f"- `{WEB_TEST}` = pass (frontend tests)")
-        .replace(f"- `{WEB_BUILD}` = not run (web 변경 없음)", f"- `{WEB_BUILD}` = pass (frontend build)")
-        .replace(f"- `{TEST_DISPLAY_NAME_POLICY}` = not run (테스트 표시 이름 변경 없음)\n", ""),
-        changed_files=("apps/web/src/app/App.test.tsx",),
-    )
-    markdown_missing_terms_check = valid_input(
-        body=valid_body().replace(f"- `{PROJECT_TERMS_CHECK}` = pass (프로젝트 용어 점검)\n", ""),
-        changed_files=("docs/README.md",),
+        changed_files=(".codex/hooks/pre_tool_use_policy.py",),
     )
     missing_security_section = valid_input(
         body=valid_body().replace(
@@ -761,8 +737,18 @@ def run_self_test() -> int:
     forbidden_credential_file = valid_input(changed_files=("tools/provider-credentials.json",))
     placeholder_summary = valid_input(title="feat(api): summary")
 
+    cleanup_body = re.sub(r"## TDD 근거\n.*?(?=## 검증)", "", valid_body(), flags=re.S)
+    cleanup_body = "\n".join(line for line in cleanup_body.splitlines() if "| $tdd |" not in line)
+    for command in (WEB_LINT, WEB_TEST, WEB_BUILD):
+        cleanup_body = cleanup_body.replace(
+            f"`{command}` = not run (web 변경 없음)", f"`{command}` = pass (정리 후 검증)"
+        )
+    cleanup_pr = valid_input(body=cleanup_body, changed_files=("apps/web/src/main.tsx",))
+
     checks = [
         valid.ok,
+        lint_pr(cleanup_pr).ok,
+        lint_pr(cleanup_pr, evidence_policy="feasibility").ok,
         legacy.ok,
         template.ok,
         expect_case("unchecked checklist", old_style_unchecked, "body", "checklist item"),
@@ -770,20 +756,14 @@ def run_self_test() -> int:
         expect_case("backend quality evidence missing", backend_missing_quality, "evidence", API_TEST),
         expect_case("backend test only is insufficient", backend_test_only, "evidence", API_TEST),
         expect_case("backend coverage evidence missing", backend_missing_coverage, "evidence", "Coverage"),
-        lint_pr(web_without_lint).ok,
+        expect_case('web lint evidence missing', web_without_lint, 'evidence', WEB_LINT),
+        lint_pr(valid_input(body=web_without_lint.body.replace(f'- `{WEB_LINT}` = not run (web 변경 없음)', f'- `{WEB_LINT}` = pass (lint 통과)'), changed_files=web_without_lint.changed_files)).ok,
         lint_pr(web_feasibility, evidence_policy="feasibility").ok,
         not lint_pr(web_feasibility_missing_build, evidence_policy="feasibility").ok,
         not lint_pr(web_feasibility_fail, evidence_policy="feasibility").ok,
         expect_case("web skill evidence missing", web_missing_skill, "evidence", "$frontend-web"),
-        expect_case("hook self-test evidence missing", hook_missing_self_test, "evidence", STOP_HOOK_SELF_TEST),
+        expect_case("hook self-test evidence missing", hook_missing_self_test, "evidence", PRE_TOOL_USE_POLICY_SELF_TEST),
         expect_case("hook skill evidence missing", hook_missing_skill, "evidence", "$systematic-debugging"),
-        expect_case(
-            "test display name evidence missing",
-            test_display_name_missing,
-            "evidence",
-            TEST_DISPLAY_NAME_POLICY,
-        ),
-        expect_case("markdown project terms evidence missing", markdown_missing_terms_check, "evidence", PROJECT_TERMS_CHECK),
         expect_case("security section missing", missing_security_section, "body", "보안 영향"),
         expect_case("security evidence missing", missing_security_evidence, "body", "security-audit"),
         expect_case("backend security skill evidence missing", backend_missing_security_skill, "evidence", "$security-audit"),

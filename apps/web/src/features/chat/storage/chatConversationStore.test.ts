@@ -27,7 +27,6 @@ describe('IndexedDB 챗봇 대화 저장소', () => {
 
     const reloadedStore = new IndexedDbChatConversationStore(indexedDB, 'chat-test-persist');
     await expect(reloadedStore.list()).resolves.toEqual([second, first]);
-    await expect(reloadedStore.get(first.id)).resolves.toEqual(first);
   });
 
   it('선택한 대화 하나 또는 전체 대화를 삭제한다', async () => {
@@ -71,27 +70,13 @@ describe('IndexedDB 챗봇 대화 저장소', () => {
     await source.save(first);
 
     const archive = await source.exportArchive('2026-07-17T02:00:00.000Z');
-    await target.importArchive(archive, 'merge');
+    await target.importArchive(archive);
     await expect(target.list()).resolves.toEqual([first]);
 
     const beforeInvalidImport = await target.list();
-    await expect(target.importArchive('{"version":1,"conversations":[{"id":"broken"}]}', 'replace'))
+    await expect(target.importArchive('{"version":1,"conversations":[{"id":"broken"}]}'))
       .rejects.toThrow('Invalid chat archive');
     await expect(target.list()).resolves.toEqual(beforeInvalidImport);
-  });
-
-  it('replace 가져오기는 archive에 없는 기존 대화를 제거한다', async () => {
-    const store = new IndexedDbChatConversationStore(new IDBFactory(), 'chat-test-replace');
-    await store.save(conversation('old', '2026-07-17T00:00:00.000Z'));
-    const replacement = conversation('replacement', '2026-07-17T03:00:00.000Z');
-
-    await store.importArchive(JSON.stringify({
-      version: 1,
-      exportedAt: '2026-07-17T04:00:00.000Z',
-      conversations: [replacement],
-    }), 'replace');
-
-    await expect(store.list()).resolves.toEqual([replacement]);
   });
 
   it('legacy archive의 빈 대화는 가져오기와 내보내기에서 제외한다', async () => {
@@ -102,7 +87,7 @@ describe('IndexedDB 챗봇 대화 저장소', () => {
       version: 1,
       exportedAt: '2026-07-17T04:00:00.000Z',
       conversations: [createChatDraft({ id: 'empty' }), meaningful],
-    }), 'merge');
+    }));
 
     await expect(store.list()).resolves.toEqual([meaningful]);
     expect(JSON.parse(await store.exportArchive()).conversations).toEqual([meaningful]);
@@ -117,7 +102,7 @@ describe('IndexedDB 챗봇 대화 저장소', () => {
       padding: 'x'.repeat(10 * 1024 * 1024),
     });
 
-    await expect(store.importArchive(oversized, 'merge')).rejects.toThrow('Invalid chat archive');
+    await expect(store.importArchive(oversized)).rejects.toThrow('Invalid chat archive');
     await expect(store.list()).resolves.toEqual([]);
   });
 
@@ -134,7 +119,7 @@ describe('IndexedDB 챗봇 대화 저장소', () => {
       version: 1,
       exportedAt: '2026-07-17T05:00:00.000Z',
       conversations: [imported],
-    }), 'merge')).rejects.toThrow('Invalid chat archive');
+    }))).rejects.toThrow('Invalid chat archive');
     await expect(store.list()).resolves.toEqual([]);
   });
 });

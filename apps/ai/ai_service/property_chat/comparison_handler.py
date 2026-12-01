@@ -7,8 +7,7 @@ from datetime import date, timedelta
 from typing import Protocol
 
 from .academy_locations import AcademyLocationSearchResult
-from .candidate_selection import CandidateMatch, DeterministicCandidateSelector
-from .capability_handlers import CapabilityResult, EvidenceFactBuilders
+from .capability_handlers import CapabilityResult
 from .childcare_centers import ChildcareSearchResult
 from .comparison import (
     CandidatePoint,
@@ -19,6 +18,11 @@ from .comparison import (
     RecentThreeTradeBasis,
 )
 from .lifestyle_metrics import childcare_observation_fact, student_observation_fact
+from .fact_builders import (
+    _complex_fact,
+    _rail_station_fact,
+    _retail_fact,
+)
 from .models import (
     ComplexRecord,
     EvidenceFact,
@@ -97,7 +101,6 @@ class ComparisonHandler:
         school_repository: ComparisonSchoolRepository | None,
         academy_repository: ComparisonAcademyRepository | None,
         childcare_repository: ComparisonChildcareRepository | None,
-        builders: EvidenceFactBuilders,
         today: Callable[[], date],
         answer_first_enabled: bool = False,
     ) -> None:
@@ -107,7 +110,6 @@ class ComparisonHandler:
         self._school_repository = school_repository
         self._academy_repository = academy_repository
         self._childcare_repository = childcare_repository
-        self._builders = builders
         self._today = today
         self._answer_first_enabled = answer_first_enabled
 
@@ -130,7 +132,7 @@ class ComparisonHandler:
         ]
         if unresolved:
             candidate_facts = [
-                self._builders.complex_fact(record)
+                _complex_fact(record)
                 for name in plan.complex_names
                 for record in matches.get(name, ())
             ]
@@ -143,15 +145,13 @@ class ComparisonHandler:
                 "partial" if candidate_facts else "unavailable",
             )
         selected = tuple(
-            DeterministicCandidateSelector().select(tuple(
-                CandidateMatch(
-                    complex=record,
-                    search_ordinal=index,
-                    match_tier=record.match_tier,
-                    explicit_region_match=bool(plan.region_name),
-                )
-                for index, record in enumerate(matches[name])
-            )).primary.complex
+            min(matches[name], key=lambda record: (
+                record.match_tier,
+                not record.marker_safe,
+                record.unit_count is None,
+                -(record.unit_count or 0),
+                record.complex_id,
+            ))
             for name in plan.complex_names
         )
         complexes = (
@@ -170,7 +170,7 @@ class ComparisonHandler:
         if len({record.complex_id for record in complexes}) != len(complexes):
             return CapabilityResult(
                 _deduplicate_facts([
-                    self._builders.complex_fact(record) for record in complexes
+                    _complex_fact(record) for record in complexes
                 ]),
                 ["같은 단지가 둘 이상의 비교 이름으로 식별되어 다른 단지명을 입력해야 합니다."],
                 "partial",
@@ -183,7 +183,7 @@ class ComparisonHandler:
             cutoff = plan.end_date or await asyncio.to_thread(self._repository.latest_trade_date)
             if cutoff is None:
                 return CapabilityResult(
-                    [self._builders.complex_fact(record) for record in complexes],
+                    [_complex_fact(record) for record in complexes],
                     ["비교에 사용할 전역 최신 거래일을 확인하지 못했습니다."],
                     "unavailable",
                 )
@@ -214,7 +214,7 @@ class ComparisonHandler:
             self._rail(points),
             self._retail(points),
         )
-        complex_facts = {record.complex_id: self._builders.complex_fact(record) for record in complexes}
+        complex_facts = {record.complex_id: _complex_fact(record) for record in complexes}
         basis_facts = {key: _trade_basis_fact(value) for key, value in bases.items()}
         rail_facts: dict[int, EvidenceFact] = {}
         retail_facts: dict[int, EvidenceFact] = {}
@@ -224,7 +224,7 @@ class ComparisonHandler:
             rail_result = rail_results.get(record.complex_id) if rail_results is not None else None
             if rail_result is not None and rail_result.stations:
                 rail_facts[record.complex_id] = _for_complex(
-                    self._builders.rail_station_fact(
+                    _rail_station_fact(
                         rail_result.stations[0], rail_result
                     ),
                     record.complex_id,
@@ -234,7 +234,7 @@ class ComparisonHandler:
             )
             if retail_result is not None and retail_result.facilities:
                 retail_facts[record.complex_id] = _for_complex(
-                    self._builders.retail_fact(retail_result.facilities[0]),
+                    _retail_fact(retail_result.facilities[0]),
                     record.complex_id,
                 )
         student_ready = False
@@ -331,7 +331,7 @@ class ComparisonHandler:
             if record.complex_id not in selected_ids
         }.values())[:5]
         excluded_facts = _deduplicate_facts([
-            self._builders.complex_fact(record) for record in excluded_records
+            _complex_fact(record) for record in excluded_records
         ])
         alternative_artifact = _excluded_candidate_artifact(excluded_facts)
         all_facts = _deduplicate_facts([

@@ -13,7 +13,7 @@ verification_commands = ["cd apps/property-data && ./gradlew backendQualityCheck
 prompt = "frontend_execute.md"
 allowed_scope = "apps/web/**"
 forbidden_scope = "apps/property-data/**"
-verification_commands = ["cd apps/web && npm run test", "cd apps/web && npm run build"]
+verification_commands = ["cd apps/web && npm run lint", "cd apps/web && npm run test", "cd apps/web && npm run build"]
 
 [safety]
 allow_main_merge = false

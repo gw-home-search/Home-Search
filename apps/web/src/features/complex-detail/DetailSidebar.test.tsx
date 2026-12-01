@@ -53,7 +53,6 @@ describe('DetailSidebar 모바일 탭', () => {
           onLoadMoreTrades={vi.fn()}
           parcelComplexes={[]}
           parcelTrades={null}
-          selection={{ parcelId: 1001, complexId: 501 }}
           tradeRows={[]}
           tradeTrend={[]}
         />,
@@ -132,7 +131,6 @@ describe('DetailSidebar 모바일 탭', () => {
             aptDong: '101',
             floor: 12,
           }]}
-          selection={{ parcelId: 1001, complexId: 501 }}
         />,
       );
     });
@@ -212,7 +210,6 @@ describe('DetailSidebar 모바일 탭', () => {
           onRetryDetail={vi.fn()}
           parcelComplexes={[]}
           parcelTrades={null}
-          selection={{ parcelId: 1001, complexId: 501 }}
           tradeRows={[]}
           tradeTrend={[]}
         />,
@@ -263,7 +260,7 @@ describe('DetailSidebar 모바일 탭', () => {
       complexDetail={detail}
       detailError={null} detailState="ready" onBack={vi.fn()} onComplexSelect={vi.fn()}
       onRetryDetail={vi.fn()} onLoadMoreTrades={vi.fn()} parcelComplexes={[]}
-      parcelTrades={null} selection={{ parcelId: 1001, complexId: 501 }} tradeRows={[]}
+      parcelTrades={null} tradeRows={[]}
       tradeTrend={[]} tradeAreas={tradeAreas} selectedExclArea={84.94}
       onExclAreaChange={onExclAreaChange} onRetryTradeAreas={onRetryTradeAreas}
     />));
@@ -293,7 +290,7 @@ describe('DetailSidebar 모바일 탭', () => {
     await act(async () => root?.render(<DetailSidebar
       complexDetail={detail} detailError={null} detailState="ready" onBack={vi.fn()}
       onComplexSelect={vi.fn()} onRetryDetail={vi.fn()} onLoadMoreTrades={vi.fn()}
-      parcelComplexes={[]} parcelTrades={null} selection={{ parcelId: 1001, complexId: 501 }}
+      parcelComplexes={[]} parcelTrades={null}
       tradeRows={[]} tradeTrend={[]} tradeAreas={null} selectedExclArea={null}
       areaState="error" areaError={{ kind: 'service-unavailable', service: 'property-data',
         operation: 'trade-areas', status: 503, code: 'C503' }}
@@ -309,7 +306,7 @@ describe('DetailSidebar 모바일 탭', () => {
     await act(async () => root?.render(<DetailSidebar
         complexDetail={detail} detailError={null} detailState="ready" onBack={vi.fn()}
         onComplexSelect={vi.fn()} onRetryDetail={vi.fn()} onLoadMoreTrades={vi.fn()}
-        parcelComplexes={[]} parcelTrades={null} selection={{ parcelId: 1001, complexId: 501 }}
+        parcelComplexes={[]} parcelTrades={null}
         tradeRows={[]} tradeTrend={[]} tradeAreas={null} selectedExclArea={null}
         areaState="loading" onRetryTradeAreas={onRetryTradeAreas}
       />));
@@ -373,7 +370,6 @@ describe('DetailSidebar 모바일 탭', () => {
           }]}
           tradeTrend={[]}
           tradeMoreState="error"
-          selection={{ parcelId: 1001, complexId: 501 }}
         />,
       );
     });
@@ -435,7 +431,6 @@ describe('DetailSidebar 모바일 탭', () => {
           onLoadMoreTrades={vi.fn()}
           parcelComplexes={[]}
           parcelTrades={null}
-          selection={{ parcelId: 1001, complexId: 501 }}
           tradeRows={[]}
           tradeTrend={[]}
         />,

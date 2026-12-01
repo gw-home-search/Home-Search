@@ -3,6 +3,8 @@ package com.home.infrastructure.persistence.map;
 import com.home.application.map.ComplexMarkerQuery;
 import com.home.application.map.ComplexMarkerRepository;
 import com.home.application.map.ComplexMarkerResult;
+import com.home.domain.coordinate.CoordinateDisplayPolicy;
+import com.home.domain.coordinate.CoordinateSource;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,17 +24,19 @@ final class LegacyJdbcMapMarkerRepository implements ComplexMarkerRepository {
 
     @Override
     public List<ComplexMarkerResult> findComplexMarkers(ComplexMarkerQuery query) {
-        ComplexMarkerJdbcParameters parameters = ComplexMarkerJdbcParameters.from(query);
-        if (hasMarkerShapeFilter(query)) {
-            return parameters
-                    .bindMarkerShapeFilter(jdbcClient.sql(markerShapeFilterSql))
-                    .query(rowMapper::map)
-                    .list();
-        }
-        return parameters
-                .bindTradeFirst(jdbcClient.sql(tradeFirstSql))
+        String sql = hasMarkerShapeFilter(query) ? markerShapeFilterSql : tradeFirstSql;
+        return bindLegacyParameters(jdbcClient.sql(sql), query)
                 .query(rowMapper::map)
                 .list();
+    }
+
+    static JdbcClient.StatementSpec bindLegacyParameters(JdbcClient.StatementSpec statement, ComplexMarkerQuery query) {
+        return ComplexMarkerJdbcParameters.from(query)
+                .bindProjection(statement)
+                .param(
+                        "trustedBuildingCoordinateConfidence",
+                        CoordinateDisplayPolicy.TRUSTED_BUILDING_FOOTPRINT_CONFIDENCE)
+                .param("buildingFootprintSource", CoordinateSource.BUILDING_FOOTPRINT.storedValue());
     }
 
     private boolean hasMarkerShapeFilter(ComplexMarkerQuery query) {

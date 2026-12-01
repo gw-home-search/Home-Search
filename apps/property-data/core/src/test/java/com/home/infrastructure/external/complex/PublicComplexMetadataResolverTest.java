@@ -14,6 +14,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -22,9 +24,10 @@ class PublicComplexMetadataResolverTest {
 
     private static final String ODC_APT_PATH = "/api/AptIdInfoSvc/" + "v" + "1/getAptInfo";
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
     @DisplayName("public complex metadata resolver는 ODC + building API 응답을 합쳐 metadata를 반환한다")
-    void resolvesCombinedMetadataFromOdcloudAndBuildingApis() {
+    void resolvesCombinedMetadataFromOdcloudAndBuildingApis(boolean singleItem) {
         RestClient.Builder odcloudBuilder = RestClient.builder().baseUrl("https://odcloud.example.test");
         MockRestServiceServer odcloudServer =
                 MockRestServiceServer.bindTo(odcloudBuilder).build();
@@ -66,28 +69,30 @@ class PublicComplexMetadataResolverTest {
                 .expect(requestTo(
                         startsWith("https://apis.example.test/1613000/BldRgstHubService/getBrRecapTitleInfo")))
                 .andExpect(queryParam("serviceKey", "BLD-KEY"))
-                .andRespond(withSuccess("""
+                .andRespond(withSuccess(
+                        """
 				{
 				  "response": {
 				    "header": {"resultCode": "00", "resultMsg": "NORMAL SERVICE"},
 				    "body": {
 				      "items": {
-				        "item": [
+				        "item": %s
 				          {
 				            "mainPurpsCd": "02000",
-				            "platArea": 12345.67,
+				            "platArea": "12345.67",
 				            "archArea": 2345.67,
 				            "bcRat": 22.5,
 				            "totArea": 98765.43,
 				            "vlRat": 199.8,
-				            "hhldCnt": 740
+				            "hhldCnt": "740",
+				            "externalField": true
 				          }
-				        ]
+				        %s
 				      }
 				    }
 				  }
 				}
-				""", MediaType.APPLICATION_JSON));
+				""".formatted(singleItem ? "" : "[", singleItem ? "" : "]"), MediaType.APPLICATION_JSON));
 
         ComplexMetadataResolution resolution =
                 resolver.resolve(new ComplexMetadataLookup(null, null, null, "1168010300107770001", "Sample address"));

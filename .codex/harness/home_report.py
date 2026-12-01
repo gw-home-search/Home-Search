@@ -324,9 +324,12 @@ def render_pr_body(payload: dict[str, Any]) -> str:
     security_findings = "listed" if security_risks else gate_evidence.get("security_findings") or "listed"
     reviewer_findings = gate_evidence.get("reviewer_findings") or "listed"
     contract_decision = gate_evidence.get("contract_decision") or "Partial"
-    first_red = tdd_evidence.get("first_red") or gate_evidence.get("first_red") or "확인된 RED 근거 없음"
-    expected_red = tdd_evidence.get("expected_red") or gate_evidence.get("expected_red") or "확인된 RED 근거 없음"
-    minimum_green = tdd_evidence.get("minimum_green") or gate_evidence.get("minimum_green") or "확인된 GREEN 근거 없음"
+    tdd_lines = [
+        f"{label}: {value}"
+        for key, label in (("first_red", "최초 RED"), ("expected_red", "예상 RED 실패"), ("minimum_green", "최소 GREEN"))
+        if (value := tdd_evidence.get(key) or gate_evidence.get(key))
+    ]
+    tdd_section = "## TDD 근거\n\n" + "\n".join(tdd_lines) + "\n\n" if tdd_lines else ""
     next_action = payload.get("next_action") or "GitHub PR diff와 checks를 확인한 뒤 수동 merge 결정"
     report_link = links.get("markdown_report") or "생성 안 됨"
     lines = "\n".join(verification_line(command, verification) for command in pr_body_commands(payload))
@@ -353,13 +356,7 @@ def render_pr_body(payload: dict[str, Any]) -> str:
 ## 사용 skill
 
 {render_skill_routing(payload)}
-## TDD 근거
-
-최초 RED: {first_red}
-예상 RED 실패: {expected_red}
-최소 GREEN: {minimum_green}
-
-## 검증
+{tdd_section}## 검증
 
 검증:
 {lines}
@@ -602,9 +599,9 @@ def run_self_test() -> int:
             SKILL_ROUTING_SELF_TEST: {"status": "pass", "exit_code": 0},
         },
         "tdd_evidence": {
-            "first_red": "domain enum 부재 compile 실패",
-            "expected_red": "문자열 영속 사유가 domain 규칙을 위반",
-            "minimum_green": "typed enum과 adapter integration test",
+            "first_red": "중복 수집 시 normalized row가 두 개 생성됨",
+            "expected_red": "같은 source key는 한 행이어야 함",
+            "minimum_green": "중복 판정 경로 수정과 기존 저장소 검증",
         },
         "gate_reviews": {
             "backend": {
@@ -619,7 +616,7 @@ def run_self_test() -> int:
     }
     rendered = render_report(payload)
     pr_body = render_pr_body(payload)
-    missing_gate_body = render_pr_body({**payload, "gate_reviews": {}})
+    missing_gate_body = render_pr_body({**payload, "gate_reviews": {}, "tdd_evidence": {}})
     security_listed_body = render_pr_body({**payload, "security_risks": ["unescaped news title reaches Slack sink"]})
     linted_pr_body = lint_pr(
         PrInput(
@@ -649,7 +646,8 @@ def run_self_test() -> int:
         "## 요약" in pr_body,
         "`self-test` work item의 변경 범위" in pr_body,
         "최초 RED:" in pr_body,
-        "최초 RED: domain enum 부재 compile 실패" in pr_body,
+        "## TDD 근거" not in missing_gate_body,
+        "최초 RED: 중복 수집 시 normalized row가 두 개 생성됨" in pr_body,
         "reviewer: 지적사항 = none" in pr_body,
         "contract-reviewer: 게이트 결정 = Pass" in pr_body,
         "public API URL과 response shape 변경 없음" in pr_body,

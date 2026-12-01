@@ -132,6 +132,11 @@ class JdbcSeoReaderTest extends JdbcPostgresTestSupport {
     }
 
     private void refreshPilotCatalog() {
+        // Replacing fixtures in the shared database leaves planner statistics from earlier tests.
+        jdbcClient.sql("""
+                ANALYZE complex, parcel, trade, complex_coordinate_case,
+                        complex_building_register_profile_summary, building_register_profile_publication
+                """).update();
         jdbcClient
                 .sql("SELECT refresh_seo_pilot_complex_catalog()")
                 .query(Integer.class)

@@ -8,7 +8,7 @@ prompt = "backend_runtime_execute.txt"
 allowed_scope = "apps/property-data/**, docs/**, .codex/harness/**"
 forbidden_scope = "apps/web/**"
 verification_commands = [
-  "docker compose -f infra/docker-compose.local.yml config",
+  "bash infra/test-compose-config.sh",
   "cd apps/property-data && ./gradlew backendQualityCheck",
   "git diff --check",
 ]

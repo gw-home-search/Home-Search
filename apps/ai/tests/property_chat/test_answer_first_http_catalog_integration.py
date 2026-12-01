@@ -6,6 +6,7 @@ import re
 from collections import Counter
 from collections.abc import Iterator
 from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
 
 import psycopg
@@ -24,6 +25,7 @@ from ai_service.property_chat.answer_first_eval import (
     evaluate_rollout_catalog,
     load_answer_first_catalog,
 )
+from ai_service.property_chat.engine import GroundedChatbotEngine
 from ai_service.property_chat.models import QueryPlan, QueryPlanBundle
 from ai_service.property_chat.postgres import PostgresPropertyFactRepository
 from ai_service.property_chat.rail_stations import PostgresRailStationRepository
@@ -250,6 +252,10 @@ def test_seeded_http_engine_executes_all_120_cases_in_legacy_and_graph(
     answer_first_catalog_dsn: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(
+        "ai_service.property_chat.engine.GroundedChatbotEngine",
+        partial(GroundedChatbotEngine, today=lambda: date(2026, 7, 20)),
+    )
     boundary = {"expected_database": "test", "expected_username": "test"}
     property_repository = PostgresPropertyFactRepository(
         answer_first_catalog_dsn, **boundary

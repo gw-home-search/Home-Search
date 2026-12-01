@@ -43,12 +43,12 @@ public class OdcloudComplexIdentityResolver implements ComplexIdentityResolver {
     }
 
     private List<ComplexIdentityCandidate> candidates(OdcloudAptResponse response) {
-        if (response == null || response.getData() == null) {
+        if (response == null || response.data() == null) {
             return List.of();
         }
-        return response.getData().stream()
+        return response.data().stream()
                 .filter(Objects::nonNull)
-                .map(item -> new ComplexIdentityCandidate(item.getComplexPk(), item.getPnu()))
+                .map(item -> new ComplexIdentityCandidate(item.complexPk(), item.pnu()))
                 .toList();
     }
 

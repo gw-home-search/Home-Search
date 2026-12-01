@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useComplexDetail } from '../features/complex-detail/hooks/useComplexDetail';
-import { ExplorationPanel } from '../features/exploration/ExplorationPanel';
+import { DetailSidebar } from '../features/complex-detail/DetailSidebar';
+import { SearchToolbar } from '../features/exploration/SearchToolbar';
+import { SearchResultsSection } from '../features/exploration/SearchResultsSection';
+import { RegionExplorerSection } from '../features/exploration/RegionExplorerSection';
 import { FilterPanel } from '../features/filters/FilterPanel';
 import { MapWorkspace } from '../features/map/MapWorkspace';
 import { useMapMarkers } from '../features/map/hooks/useMapMarkers';
@@ -76,9 +79,8 @@ export function MapApp({
   const viewport = useMapViewport(initialMapLevel);
   const markerData = useMapMarkers(viewport.viewport);
   const detail = useComplexDetail();
-  const selectInsightComplex = detail.selectComplex;
+  const selectComplex = detail.selectComplex;
   const closeComplexDetail = detail.closeDetail;
-  const selectFavoriteComplex = detail.selectComplex;
   useEffect(() => {
     const previousPathname = previousPathnameRef.current;
     previousPathnameRef.current = location.pathname;
@@ -99,7 +101,7 @@ export function MapApp({
   const region = useRegionExplorer({
     focusMap: viewport.focusMap,
     initialRegionLoad,
-    onComplexSelect: detail.selectComplexSummary,
+    onComplexSelect: detail.selectComplex,
   });
   const handleMapRegionSelect = region.handleMapRegionSelect;
   const sidebarMode: SidebarMode = detail.selectedComplex == null
@@ -178,9 +180,9 @@ export function MapApp({
     favoriteFallbackFocusRef.current = trigger.closest('.my-page-panel')
       ?.querySelector<HTMLElement>('.my-page-route-nav a[aria-current="page"]') ?? null;
     favoriteFocusIdRef.current = complexId;
-    selectFavoriteComplex({ parcelId: null, complexId });
+    selectComplex({ parcelId: null, complexId });
     setIsExplorationOpen(true);
-  }, [selectFavoriteComplex]);
+  }, [selectComplex]);
 
   const focusMap = viewport.focusMap;
   useEffect(() => {
@@ -215,8 +217,8 @@ export function MapApp({
 
   const handleInsightSelect = useCallback((selection: ComplexSelection) => {
     insightFocusIdRef.current = selection.complexId;
-    selectInsightComplex(selection);
-  }, [selectInsightComplex]);
+    selectComplex(selection);
+  }, [selectComplex]);
 
   const closeMyPage = useCallback(() => {
     navigate('/');
@@ -274,6 +276,8 @@ export function MapApp({
     || (sidebarMode === 'region' && region.regionState === 'error')
   );
 
+  const isExplorationPanelOpen = isWorkspacePanelOpen && (!isMyPageRoute || detail.selectedComplex != null);
+
   return (
     <main
       className="app-shell"
@@ -296,15 +300,93 @@ export function MapApp({
         data-sidebar-mode={workspacePanelMode}
       >
         <FeatureErrorBoundary feature="exploration">
-          <ExplorationPanel
-          complexDetail={detail.complexDetail}
-          complexSuggestions={search.complexSuggestions}
-          detailError={detail.detailError}
-          detailState={detail.detailState}
-          favoriteError={favorite.favoriteError}
-          favoriteState={favorite.favoriteState}
-          favoriteLiveMessage={favorite.liveMessage}
-          insightContent={(
+          <section
+            id="exploration-panel"
+            aria-label="탐색 패널"
+            aria-hidden={!isExplorationPanelOpen}
+            className="exploration-panel"
+            data-collapsed={isExplorationPanelOpen ? 'false' : 'true'}
+            data-sidebar-mode={sidebarMode}
+            data-ui-layer="exploration-panel"
+            hidden={!isExplorationPanelOpen}
+          >
+            <SearchToolbar
+              hidden={sidebarMode === 'detail'}
+              inputRef={searchInputRef}
+              onClose={closeMobileExploration}
+              onInputChange={search.handleSearchInputChange}
+              onSubmit={search.handleSearchSubmit}
+            />
+            <div hidden={sidebarMode === 'detail'}>
+              <MapModeNavigation
+                activeMetric={sidebarMode === 'insight' ? insightMetric : null}
+                insightSearch={isInsightsRoute || isNewsRoute ? location.search : ''}
+                isNewsActive={sidebarMode === 'news'}
+                isRegionActive={sidebarMode === 'region'}
+              />
+            </div>
+            {detail.selectedComplex == null ? null : (
+              <FeatureErrorBoundary feature="complex-detail">
+                <DetailSidebar
+                  complexDetail={detail.complexDetail}
+                  detailError={detail.detailError}
+                  detailState={detail.detailState}
+                  favoriteError={favorite.favoriteError}
+                  favoriteLiveMessage={favorite.liveMessage}
+                  favoriteState={favorite.favoriteState}
+                  onBack={closeDetail}
+                  onClose={dismissMobileDetail}
+                  onComplexSelect={detail.selectComplex}
+                  onRetryDetail={retryDetailAndMarkers}
+                  onRetryTrades={detail.retryTrades}
+                  onRetryTrend={detail.retryTrend}
+                  onFavoriteToggle={favorite.onFavoriteToggle}
+                  onRetryFavorite={favorite.onRetryFavorite}
+                  onLoadMoreTrades={detail.loadMoreTrades}
+                  parcelComplexes={detail.parcelComplexes}
+                  parcelTrades={detail.parcelTrades}
+                  tradeTrend={detail.tradeTrend}
+                  tradeAreas={detail.tradeAreas}
+                  selectedExclArea={detail.selectedExclArea}
+                  areaError={detail.areaError}
+                  areaState={detail.areaState}
+                  tradeRows={detail.tradeRows}
+                  tradeError={detail.tradeError}
+                  tradeMoreState={detail.tradeMoreState}
+                  tradeState={detail.tradeState}
+                  trendError={detail.trendError}
+                  trendState={detail.trendState}
+                  onRetryTradeAreas={detail.retryTradeAreas}
+                  onExclAreaChange={detail.selectExclArea}
+                />
+              </FeatureErrorBoundary>
+            )}
+            <SearchResultsSection
+              complexSuggestions={search.complexSuggestions}
+              hidden={sidebarMode !== 'search'}
+              onResultSelect={search.handleSearchResultSelect}
+              onRetry={retrySearchAndMarkers}
+              onSuggestionSelect={search.handleSuggestionSelect}
+              queryGuidance={search.queryGuidance}
+              searchError={search.searchError}
+              searchResults={search.searchResults}
+              searchState={search.searchState}
+              suggestionState={search.suggestionState}
+            />
+            <RegionExplorerSection
+              hidden={sidebarMode !== 'region'}
+              onComplexSelect={region.handleRegionComplexSelect}
+              onLoadRootRegions={region.loadRootRegions}
+              onRegionSelect={region.handleRegionSelect}
+              onRegionTrailSelect={region.handleRegionTrailSelect}
+              onRetry={retryRegionAndMarkers}
+              regionComplexes={region.regionComplexes}
+              regionDetail={region.regionDetail}
+              regionError={region.regionError}
+              regionState={region.regionState}
+              regionTrail={region.regionTrail}
+              rootRegions={region.rootRegions}
+            />
             <InsightRailContent
               active={sidebarMode === 'insight'}
               detailOpen={detail.selectedComplex != null}
@@ -312,67 +394,8 @@ export function MapApp({
               onFocusRegion={(latitude, longitude) => viewport.focusMap(latitude, longitude, 9, 0.2)}
               onSelectComplex={handleInsightSelect}
             />
-          )}
-          newsContent={<NewsRailContent active={sidebarMode === 'news'} />}
-          isOpen={isWorkspacePanelOpen && (!isMyPageRoute || detail.selectedComplex != null)}
-          modeNavigation={(
-            <MapModeNavigation
-              activeMetric={sidebarMode === 'insight' ? insightMetric : null}
-              insightSearch={isInsightsRoute || isNewsRoute ? location.search : ''}
-              isNewsActive={sidebarMode === 'news'}
-              isRegionActive={sidebarMode === 'region'}
-            />
-          )}
-          onCloseExploration={closeMobileExploration}
-          onCloseDetail={closeDetail}
-          onDismissDetail={dismissMobileDetail}
-          onComplexSelect={detail.selectComplexSummary}
-          onLoadMoreTrades={detail.loadMoreTrades}
-          onLoadRootRegions={region.loadRootRegions}
-          onRegionComplexSelect={region.handleRegionComplexSelect}
-          onRegionSelect={region.handleRegionSelect}
-          onRegionTrailSelect={region.handleRegionTrailSelect}
-          onRetryDetail={retryDetailAndMarkers}
-          onRetryTrades={detail.retryTrades}
-          onRetryTrend={detail.retryTrend}
-          onRetryTradeAreas={detail.retryTradeAreas}
-          onExclAreaChange={detail.selectExclArea}
-          onFavoriteToggle={favorite.onFavoriteToggle}
-          onRetryFavorite={favorite.onRetryFavorite}
-          onRetryRegion={retryRegionAndMarkers}
-          onRetrySearch={retrySearchAndMarkers}
-          onSearchInputChange={search.handleSearchInputChange}
-          onSearchResultSelect={search.handleSearchResultSelect}
-          onSearchSubmit={search.handleSearchSubmit}
-          onSuggestionSelect={search.handleSuggestionSelect}
-          searchInputRef={searchInputRef}
-          parcelComplexes={detail.parcelComplexes}
-          parcelTrades={detail.parcelTrades}
-          regionComplexes={region.regionComplexes}
-          regionDetail={region.regionDetail}
-          regionError={region.regionError}
-          regionState={region.regionState}
-          regionTrail={region.regionTrail}
-          rootRegions={region.rootRegions}
-          searchError={search.searchError}
-          queryGuidance={search.queryGuidance}
-          searchResults={search.searchResults}
-          searchState={search.searchState}
-          suggestionState={search.suggestionState}
-          selectedComplex={detail.selectedComplex}
-          sidebarMode={sidebarMode}
-          tradeRows={detail.tradeRows}
-          tradeError={detail.tradeError}
-          tradeMoreState={detail.tradeMoreState}
-          tradeState={detail.tradeState}
-          tradeTrend={detail.tradeTrend}
-          tradeAreas={detail.tradeAreas}
-          selectedExclArea={detail.selectedExclArea}
-          areaError={detail.areaError}
-          areaState={detail.areaState}
-          trendError={detail.trendError}
-          trendState={detail.trendState}
-          />
+            <NewsRailContent active={sidebarMode === 'news'} />
+          </section>
         </FeatureErrorBoundary>
 
         {isMyPageRoute ? (
@@ -409,7 +432,7 @@ export function MapApp({
             selectedComplex={detail.selectedComplex}
             viewport={viewport.viewport}
             uiCommand={mapUiCommand}
-            onComplexMarkerSelect={detail.selectComplexMarker}
+            onComplexMarkerSelect={detail.selectComplex}
             activeFilterCount={markerData.activeFilterCount}
             onFilterReset={markerData.resetMarkerFilters}
             onRegionMarkerSelect={handleRegionMarkerSelect}

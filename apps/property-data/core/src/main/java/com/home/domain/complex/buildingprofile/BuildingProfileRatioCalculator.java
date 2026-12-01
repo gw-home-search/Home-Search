@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 public final class BuildingProfileRatioCalculator {
+    public static final BigDecimal RATIO_TOLERANCE = new BigDecimal("0.01");
     private static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
 
     public BuildingProfileCalculatedRatios calculate(

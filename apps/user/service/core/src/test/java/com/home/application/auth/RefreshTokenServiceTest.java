@@ -8,8 +8,10 @@ import com.home.application.auth.port.RefreshTokenRepository;
 import com.home.domain.user.token.ActiveRefreshToken;
 import com.home.domain.user.token.InvalidRefreshTokenException;
 import com.home.domain.user.token.RefreshTokenHash;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +23,7 @@ class RefreshTokenServiceTest {
         var service = new RefreshTokenService(
                 repository,
                 new SequenceGenerator(),
-                () -> Instant.parse("2026-07-13T00:00:00Z"),
+                Clock.fixed(Instant.parse("2026-07-13T00:00:00Z"), ZoneOffset.UTC),
                 new RefreshTokenSettings(Duration.ofDays(30)));
 
         IssuedRefreshToken issued = service.issue(42L);
@@ -39,7 +41,7 @@ class RefreshTokenServiceTest {
         var service = new RefreshTokenService(
                 repository,
                 new SequenceGenerator(),
-                () -> Instant.parse("2026-07-13T00:00:00Z"),
+                Clock.fixed(Instant.parse("2026-07-13T00:00:00Z"), ZoneOffset.UTC),
                 new RefreshTokenSettings(Duration.ofDays(30)));
 
         IssuedRefreshToken issued = service.issue(7L);
@@ -57,7 +59,10 @@ class RefreshTokenServiceTest {
         var repository = new MemoryRepository();
         Instant now = Instant.parse("2026-07-13T00:00:00Z");
         var service = new RefreshTokenService(
-                repository, new SequenceGenerator(), () -> now, new RefreshTokenSettings(Duration.ofDays(30)));
+                repository,
+                new SequenceGenerator(),
+                Clock.fixed(now, ZoneOffset.UTC),
+                new RefreshTokenSettings(Duration.ofDays(30)));
         repository.active = new ActiveRefreshToken(7L, RefreshTokenHash.sha256("expired"), now.minusSeconds(10), now);
         assertThatThrownBy(() -> service.rotate("expired")).isInstanceOf(InvalidRefreshTokenException.class);
 

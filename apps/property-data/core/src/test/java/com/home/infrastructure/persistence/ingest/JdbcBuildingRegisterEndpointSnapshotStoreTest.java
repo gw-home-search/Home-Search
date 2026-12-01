@@ -11,7 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class JdbcBuildingRegisterEndpointSnapshotStoreTest extends JdbcMigrationTestSupport {
+class JdbcBuildingRegisterEndpointSnapshotStoreTest extends JdbcPostgresTestSupport {
     private static final UUID COLLECTION_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174130");
     private static final UUID REPAIR_COLLECTION_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174131");
     private static final String PNU = "1168010300101400001";
@@ -20,8 +20,6 @@ class JdbcBuildingRegisterEndpointSnapshotStoreTest extends JdbcMigrationTestSup
 
     @BeforeEach
     void setUp() {
-        flyway(null).clean();
-        flyway(null).migrate();
         jdbcClient.sql("""
                     INSERT INTO building_register_collection_campaign
                     (collection_id,mode,strategy,to_complex_id,status)

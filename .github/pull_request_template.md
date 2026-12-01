@@ -12,26 +12,15 @@
 - harness:
 - docs/infra:
 
-## TDD 근거
-
-최초 RED:
-예상 RED 실패:
-최소 GREEN:
-
 ## 검증
 
 검증:
+<!-- 동작 변경·버그 수정에 사용한 RED/GREEN 근거가 있으면 여기에 적습니다. 단순 정리는 별도 RED 문서나 면제 사유가 필요하지 않습니다. -->
 - `git diff --check` = not run (사유)
-- `cd apps/property-data && ./gradlew backendQualityCheck` = not run (사유)
-- `cd apps/web && npm run test` = not run (사유)
-- `cd apps/web && npm run build` = not run (사유)
-- `python3 .codex/harness/pr_lint.py --self-test` = not run (사유)
-- `python3 .codex/harness/project_terms_check.py --self-test` = not run (사유)
-- `python3 .codex/hooks/stop_verification_gate.py --self-test` = not run (사유)
-- `python3 .codex/hooks/post_tool_use_review.py --self-test` = not run (사유)
 
-Coverage: >=90%
-Docs/OpenAPI: generated + verified
+<!-- .codex/harness/verification_policy.py와 해당 CI/runbook에서 변경 범위의 검사만 선택하여 `명령` = pass|fail|not run (근거/사유)로 기록합니다. -->
+
+<!-- property-data 변경 시 실제 통과를 확인한 뒤 Coverage: >=90%, Docs/OpenAPI: generated + verified를 기록합니다. -->
 
 ## 계약 영향
 

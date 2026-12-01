@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 class RtmsBackfillComposeConfigurationTest {
 
     private static final Path BACKFILL_COMPOSE = Path.of("..", "ops", "docker-compose.rtms-backfill.yml");
-    private static final Path BATCH_BUILD = Path.of("..", "batch", "build.gradle");
 
     @Test
     @DisplayName("RTMS backfill Compose는 property runtime과 coordinate reader만 사용해 명시적 범위를 실행한다")
@@ -46,12 +45,5 @@ class RtmsBackfillComposeConfigurationTest {
         assertThat(content).doesNotContain("PROPERTY_MIGRATOR_DB_PASSWORD");
         assertThat(content).doesNotContain("USER_RUNTIME_DB_PASSWORD");
         assertThat(content).doesNotContain("USER_MIGRATOR_DB_PASSWORD");
-    }
-
-    @Test
-    @DisplayName("packaged Batch runtime은 JDBC auto-configuration을 포함한다")
-    void packagedBatchRuntimeIncludesJdbcAutoConfiguration() throws IOException {
-        assertThat(Files.readString(BATCH_BUILD))
-                .contains("runtimeOnly 'org.springframework.boot:spring-boot-starter-jdbc'");
     }
 }

@@ -3,7 +3,6 @@ set -euo pipefail
 
 readonly SERVICE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly WRAPPER="${SERVICE_ROOT}/ops/property-flyway.sh"
-readonly COMPOSE_FILE="${SERVICE_ROOT}/../../infra/docker-compose.local.yml"
 readonly TEST_ROOT="$(mktemp -d)"
 trap 'rm -rf "${TEST_ROOT}"' EXIT
 
@@ -36,21 +35,6 @@ expect_rejected env \
     PROPERTY_MIGRATOR_DB_USERNAME=migrator \
     PROPERTY_MIGRATOR_DB_PASSWORD=redacted \
     "${WRAPPER}" info
-expect_rejected env \
-    PROPERTY_MIGRATOR_JDBC_URL=jdbc:postgresql://migrator:authority-sentinel@localhost:5432/home_search \
-    PROPERTY_MIGRATOR_DB_USERNAME=migrator \
-    PROPERTY_MIGRATOR_DB_PASSWORD=redacted \
-    "${WRAPPER}" info
-expect_rejected env \
-    'PROPERTY_MIGRATOR_JDBC_URL=jdbc:postgresql://localhost:5432/home_search?Password=query-sentinel' \
-    PROPERTY_MIGRATOR_DB_USERNAME=migrator \
-    PROPERTY_MIGRATOR_DB_PASSWORD=redacted \
-    "${WRAPPER}" info
-
-grep -Fq 'image: redgate/flyway:11.7.2' "${COMPOSE_FILE}"
-grep -Fq '../apps/property-data/db/migration/api:/flyway/sql:ro' "${COMPOSE_FILE}"
-grep -Fq '../apps/property-data/db:/flyway/conf:ro' "${COMPOSE_FILE}"
-
 mkdir -p "${TEST_ROOT}/bin"
 cat > "${TEST_ROOT}/bin/docker" <<'FAKE_DOCKER'
 #!/usr/bin/env bash

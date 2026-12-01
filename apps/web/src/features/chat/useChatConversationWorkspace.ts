@@ -73,7 +73,7 @@ export function useChatConversationWorkspace(providedStore?: IndexedDbChatConver
   const exportArchive = useCallback(() => requiredStore().exportArchive(), [requiredStore]);
 
   const importArchive = useCallback(async (serialized: string) => {
-    await requiredStore().importArchive(serialized, 'merge');
+    await requiredStore().importArchive(serialized);
     await load();
   }, [load, requiredStore]);
 

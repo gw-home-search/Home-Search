@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchComplexTrades, fetchParcelTrades } from './fetchParcelTrades';
+import { fetchComplexTrades } from './fetchComplexTrades';
 import { resolveApiUrl } from '../../map/api/resolveApiUrl';
 
-describe('fetchParcelTrades API 어댑터', () => {
+describe('fetchComplexTrades API 어댑터', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('선택한 parcel의 documented trade page를 가져온다', async () => {
+  it('선택한 단지의 거래 목록을 가져온다', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({
         parcelId: 1001,
@@ -31,7 +31,7 @@ describe('fetchParcelTrades API 어댑터', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(fetchParcelTrades(1001)).resolves.toEqual({
+    await expect(fetchComplexTrades(501)).resolves.toEqual({
       parcelId: 1001,
       complexId: 501,
       trades: [
@@ -51,7 +51,7 @@ describe('fetchParcelTrades API 어댑터', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      resolveApiUrl('/api/v1/trade/1001'),
+      resolveApiUrl('/api/v1/complex/501/trades'),
       expect.objectContaining({ method: 'GET' }),
     );
   });
@@ -62,7 +62,7 @@ describe('fetchParcelTrades API 어댑터', () => {
       vi.fn().mockResolvedValue(
         jsonResponse({
           parcelId: 1001,
-          complexId: null,
+          complexId: 501,
           content: [],
           page: 0,
           size: 20,
@@ -72,47 +72,15 @@ describe('fetchParcelTrades API 어댑터', () => {
       ),
     );
 
-    await expect(fetchParcelTrades(1001)).resolves.toEqual({
+    await expect(fetchComplexTrades(501)).resolves.toEqual({
       parcelId: 1001,
-      complexId: null,
+      complexId: 501,
       trades: [],
       page: 0,
       size: 20,
       totalElements: 0,
       totalPages: 0,
     });
-  });
-
-  it('complexId가 있으면 trade URL에 query parameter로 전달한다', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse(emptyTradePage(1001, 502)),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-
-    await expect(fetchParcelTrades(1001, 502)).resolves.toMatchObject({
-      parcelId: 1001,
-      complexId: 502,
-      trades: [],
-    });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      resolveApiUrl('/api/v1/trade/1001?complexId=502'),
-      expect.objectContaining({ method: 'GET' }),
-    );
-  });
-
-  it('page/size 옵션을 trade URL의 query parameter로 전달한다', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse(emptyTradePage(1001, 502)),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-
-    await fetchParcelTrades(1001, 502, { page: 2, size: 5 });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      resolveApiUrl('/api/v1/trade/1001?complexId=502&page=2&size=5'),
-      expect.objectContaining({ method: 'GET' }),
-    );
   });
 
   it('complexId 단독 trade URL을 page 옵션과 함께 호출한다', async () => {
@@ -133,16 +101,14 @@ describe('fetchParcelTrades API 어댑터', () => {
     );
   });
 
-  it('complexId 단독 trade URL에 exact exclArea를 전달하고 parcel URL에는 전달하지 않는다', async () => {
+  it('단지 거래 URL에 정확한 전용면적을 전달한다', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(emptyTradePage(1001, 502)));
     vi.stubGlobal('fetch', fetchMock);
 
     await fetchComplexTrades(502, { page: 1, size: 5, exclArea: 84.94 });
-    await fetchParcelTrades(1001, 502, { exclArea: 84.94 });
 
     const urls = fetchMock.mock.calls.map(([url]) => String(url));
     expect(urls[0]).toBe(resolveApiUrl('/api/v1/complex/502/trades?page=1&size=5&exclArea=84.94'));
-    expect(urls[1]).toBe(resolveApiUrl('/api/v1/trade/1001?complexId=502'));
   });
 
   it('invalid trade item object를 reject한다', async () => {
@@ -156,8 +122,8 @@ describe('fetchParcelTrades API 어댑터', () => {
       ),
     );
 
-    await expect(fetchParcelTrades(1001)).rejects.toMatchObject({
-      failure: { kind: 'invalid-response', operation: 'parcel-trades' },
+    await expect(fetchComplexTrades(501)).rejects.toMatchObject({
+      failure: { kind: 'invalid-response', operation: 'complex-trades' },
     });
   });
 
@@ -166,15 +132,15 @@ describe('fetchParcelTrades API 어댑터', () => {
       'fetch',
       vi.fn().mockResolvedValue(
         errorResponse(404, {
-          detail: 'Parcel not found.',
+          detail: 'Complex not found.',
         }),
       ),
     );
 
-    await expect(fetchParcelTrades(1001)).rejects.toMatchObject({
+    await expect(fetchComplexTrades(501)).rejects.toMatchObject({
       failure: {
         kind: 'not-found',
-        operation: 'parcel-trades',
+        operation: 'complex-trades',
         status: 404,
       },
     });

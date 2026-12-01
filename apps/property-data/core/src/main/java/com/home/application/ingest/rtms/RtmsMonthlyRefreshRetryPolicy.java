@@ -8,8 +8,4 @@ public record RtmsMonthlyRefreshRetryPolicy(int maxAttempts, long backoffMillis)
         maxAttempts = maxAttempts > 0 ? maxAttempts : DEFAULT_MAX_ATTEMPTS;
         backoffMillis = Math.max(backoffMillis, 0);
     }
-
-    public static RtmsMonthlyRefreshRetryPolicy noBackoffDefault() {
-        return new RtmsMonthlyRefreshRetryPolicy(DEFAULT_MAX_ATTEMPTS, 0);
-    }
 }

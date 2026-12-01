@@ -1406,7 +1406,6 @@ def test_criteria_observation_rejects_stale_incomplete_and_missing_batches() -> 
             repository=PropertyRepository(), rail_repository=stub,
             retail_repository=stub, school_repository=stub,
             academy_repository=stub, childcare_repository=None,
-            builders=None,  # type: ignore[arg-type]
             today=lambda: date(2026, 7, 20),
         )
         result = asyncio.run(handler._criteria_observations(  # noqa: SLF001
@@ -1425,7 +1424,6 @@ def test_criteria_observation_rejects_stale_incomplete_and_missing_batches() -> 
         repository=PropertyRepository(), rail_repository=None,
         retail_repository=approved_retail, school_repository=None,
         academy_repository=None, childcare_repository=None,
-        builders=None,  # type: ignore[arg-type]
         today=lambda: date(2026, 7, 20),
     )._criteria_observations(  # noqa: SLF001
         ("SHOPPING",), (point,), ("ELEMENTARY", "MIDDLE", "HIGH")
@@ -1438,7 +1436,6 @@ def test_criteria_observation_rejects_stale_incomplete_and_missing_batches() -> 
             repository=PropertyRepository(), rail_repository=None,
             retail_repository=None, school_repository=None,
             academy_repository=stub, childcare_repository=None,
-            builders=None,  # type: ignore[arg-type]
             today=lambda: date(2026, 7, 20),
         )
         result = asyncio.run(handler._criteria_observations(  # noqa: SLF001
@@ -1452,7 +1449,7 @@ def test_recommendation_handler_guards_invalid_and_unresolved_scopes() -> None:
     handler = RecommendationHandler(
         repository=PropertyRepository(), rail_repository=None,
         retail_repository=None, school_repository=None, academy_repository=None,
-        childcare_repository=None, builders=None,  # type: ignore[arg-type]
+        childcare_repository=None,
         today=lambda: date(2026, 7, 20),
     )
     with pytest.raises(ValueError, match="plan"):
@@ -1478,7 +1475,7 @@ def test_recommendation_handler_guards_invalid_and_unresolved_scopes() -> None:
     not_found_handler = RecommendationHandler(
         repository=PropertyRepository(), rail_repository=StationStub(None),
         retail_repository=None, school_repository=None, academy_repository=None,
-        childcare_repository=None, builders=None,  # type: ignore[arg-type]
+        childcare_repository=None,
         today=lambda: date(2026, 7, 20),
     )
     not_found = asyncio.run(not_found_handler.observe(base))
@@ -1496,7 +1493,6 @@ def test_recommendation_handler_guards_invalid_and_unresolved_scopes() -> None:
         repository=PropertyRepository(),
         rail_repository=StationStub(ambiguous_resolution), retail_repository=None,
         school_repository=None, academy_repository=None, childcare_repository=None,
-        builders=None,  # type: ignore[arg-type]
         today=lambda: date(2026, 7, 20),
     )
     ambiguous = asyncio.run(ambiguous_handler.observe(replace(base, station_name="중앙")))
@@ -1534,7 +1530,6 @@ def test_budget_recommendation_handler_guards_source_and_candidate_boundaries() 
             repository=repository, rail_repository=rail,
             retail_repository=retail, school_repository=None,
             academy_repository=None, childcare_repository=None,
-            builders=None,  # type: ignore[arg-type]
             today=lambda: date(2026, 7, 20),
         ).observe(plan))
 

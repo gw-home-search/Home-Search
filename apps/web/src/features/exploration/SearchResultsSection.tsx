@@ -53,7 +53,6 @@ export function SearchResultsSection({
       <RequestStateNotice
         state={suggestionState === 'loading' ? 'loading' : 'idle'}
         loadingMessage="검색 제안을 찾는 중"
-        emptyMessage=""
       />
       {searchResults.length > 0 ? (
         <ComplexList ariaLabel="검색 결과" items={searchResults.map((result) => ({

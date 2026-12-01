@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.home.HomeSearchApiApplication;
-import com.home.application.complex.ComplexRelationUseCase;
 import com.home.application.region.RegionRelationSynchronizationGateway;
 import com.home.application.region.RegionUnitCntSynchronizationService;
 import java.time.Duration;
@@ -131,7 +130,6 @@ class BaselineRuntimeSmokeTest {
                 .isTrue();
         assertThat(applicationContext.containsBean("tradePartitionMaintenanceRunner"))
                 .isFalse();
-        assertThat(applicationContext.getBean(ComplexRelationUseCase.class)).isNotNull();
         assertThat(missingRegionSeedCount()).isEqualTo(3L);
     }
 

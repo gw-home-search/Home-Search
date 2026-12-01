@@ -10,7 +10,7 @@ security_audit_result="${SECURITY_AUDIT_RESULT:?SECURITY_AUDIT_RESULT=none|liste
 [[ ! -e "${output}" && ! -L "${output}" && -d "$(dirname "${output}")" && ! -L "$(dirname "${output}")" ]]
 
 artifacts=(
-  source-baseline.json live-audit.json diagnosis.json first-red.json release-manifest.json
+  source-baseline.json live-audit.json diagnosis.json release-manifest.json
   rollout-preflight.json terraform-bootstrap-plan.json terraform-prep-plan.json
   pre-rollout-services.json pre-rollout-platform.json migration-before.json migration-after.json
   model-artifact.json model-install.json ml-smoke.json rtms-catchup.json rtms-schedule.json news-bootstrap.json
@@ -48,7 +48,7 @@ jq -e '
   and .build_flags.market_news_enabled == true
 ' "${release}" >/dev/null
 
-common_artifacts=(source-baseline live-audit diagnosis first-red rollout-preflight terraform-bootstrap-plan terraform-prep-plan model-artifact model-install ml-smoke rtms-catchup rtms-schedule ai-canary service-rollout feature-smoke observation)
+common_artifacts=(source-baseline live-audit diagnosis rollout-preflight terraform-bootstrap-plan terraform-prep-plan model-artifact model-install ml-smoke rtms-catchup rtms-schedule ai-canary service-rollout feature-smoke observation)
 for artifact in "${common_artifacts[@]}"; do
   jq -e --arg tag "${tag}" --arg sha "${sha}" '
     .status == "pass"

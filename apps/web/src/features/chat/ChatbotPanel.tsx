@@ -556,8 +556,6 @@ export function ChatbotPanel({ detailState, onOpenChange, onUiAction, store, uiC
               <RequestStateNotice
                 className="chatbot-error"
                 state="error"
-                loadingMessage=""
-                emptyMessage=""
                 feedback={getUserFeedback(error)}
                 onRetry={isRetryableChatFeedback(error)
                   ? () => void retryQuestion(failedRetryAssistantIdRef.current)

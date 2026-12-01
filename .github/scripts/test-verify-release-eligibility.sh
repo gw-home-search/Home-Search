@@ -22,7 +22,7 @@ git init -b main "${tmp_dir}/repo" >/dev/null
   sha="$(git rev-parse HEAD)"
 
   checks=(
-    changes test-display-name-policy event-contract-test backend-test source-data-test ai-service-test
+    changes event-contract-test backend-test source-data-test ai-service-test
     chat-bff-test frontend-test-build
     infra-contract-test ml-image-test property-image-test platform-image-test edge-image-test
     image-manifest-test terraform-test admin-service-test admin-web-test-build user-service-test diff-check

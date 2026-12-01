@@ -6,7 +6,7 @@ import {
   MAP_NEARBY_PLACE_CATEGORIES,
   NEARBY_PLACE_CATEGORY_LABELS,
   type NearbyPlaceCategory,
-} from '../../nearby-places/api/fetchNearbyPlaces';
+} from '../../nearby-places/api/nearbyPlaces';
 import { NearbyPlaceCategoryIcon } from '../../nearby-places/NearbyPlaceCategoryIcon';
 import { MAX_MAP_LEVEL, MIN_MAP_LEVEL } from '../markerViewModel';
 import type { MapToolMode, OpenMapControl } from '../tools/mapToolTypes';

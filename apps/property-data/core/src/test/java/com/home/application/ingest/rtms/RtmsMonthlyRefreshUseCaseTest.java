@@ -49,12 +49,23 @@ class RtmsMonthlyRefreshUseCaseTest {
         RtmsMonthlyRefreshRunSummary secondRun = runner.refresh("11680", "202512");
 
         assertThat(firstRun)
-                .isEqualTo(new RtmsMonthlyRefreshRunSummary(
-                        "11680", "202512", 1, 1, 1, 0, 0, 0, 1, RtmsMonthlyRefreshRunStatus.COMPLETED, null));
+                .isEqualTo(RtmsMonthlyRefreshRunSummary.of(
+                        "11680",
+                        "202512",
+                        1,
+                        new IngestResult(1, 1, 1, 0, 0, 0),
+                        RtmsMonthlyRefreshRunStatus.COMPLETED,
+                        null,
+                        null));
         assertThat(secondRun)
-                .isEqualTo(new RtmsMonthlyRefreshRunSummary(
-                        "11680", "202512", 2, 2, 1, 1, 0, 0, 2, RtmsMonthlyRefreshRunStatus.COMPLETED, null));
-        assertThat(secondRun.hasNewData()).isTrue();
+                .isEqualTo(RtmsMonthlyRefreshRunSummary.of(
+                        "11680",
+                        "202512",
+                        2,
+                        new IngestResult(2, 2, 1, 1, 0, 0),
+                        RtmsMonthlyRefreshRunStatus.COMPLETED,
+                        null,
+                        null));
         assertThat(runRepository.saved()).hasSize(2);
         assertThat(runRepository.saved().get(1)).satisfies(record -> {
             assertThat(record.lawdCd()).isEqualTo("11680");
@@ -70,70 +81,30 @@ class RtmsMonthlyRefreshUseCaseTest {
     }
 
     @Test
-    @DisplayName("monthly refresh runner는 plan의 여러 월을 순서대로 실행하고 aggregate report를 반환한다")
-    void monthlyRefreshRunnerExecutesPlanMonthsAndReturnsAggregateReport() {
-        RtmsApartmentTradeClient client = mock(RtmsApartmentTradeClient.class);
-        OpenApiTradeIngestService ingestService = mock(OpenApiTradeIngestService.class);
-        RtmsMonthlyRefreshUseCase runner = runner(client, ingestService);
-        RtmsApartmentTradeRequest currentMonth = new RtmsApartmentTradeRequest("11680", "202501", 1);
-        RtmsApartmentTradeRequest previousMonth = new RtmsApartmentTradeRequest("11680", "202412", 1);
-        when(client.fetchPage(currentMonth)).thenReturn(RtmsApartmentTradePage.single(batch("202501", 1)));
-        when(client.fetchPage(previousMonth)).thenReturn(RtmsApartmentTradePage.single(batch("202412", 1)));
-        when(ingestService.ingest(any(OpenApiTradeIngestBatch.class)))
-                .thenReturn(new IngestResult(1, 1, 1, 0, 0, 0))
-                .thenReturn(new IngestResult(2, 2, 0, 2, 0, 0));
-
-        RtmsMonthlyRefreshReport report = runner.refresh(new RtmsMonthlyRefreshPlan("11680", "202501", 1));
-
-        assertThat(report.runs()).hasSize(2);
-        assertThat(report.totalResult()).isEqualTo(new IngestResult(3, 3, 1, 2, 0, 0));
-        assertThat(report.totalPageCount()).isEqualTo(2);
-        assertThat(report.hasNewData()).isTrue();
-        verify(client).fetchPage(currentMonth);
-        verify(client).fetchPage(previousMonth);
-    }
-
-    @Test
-    @DisplayName("monthly refresh runner는 한 월의 fetch 실패를 FAILED run으로 저장하고 다음 월을 계속 실행한다")
-    void monthlyRefreshRunnerRecordsFailedMonthAndContinuesNextMonth() {
+    @DisplayName("첫 페이지 재시도 소진은 비밀값을 가린 FAILED run으로 저장한다")
+    void recordsFailedRunWhenFirstPageRetriesAreExhausted() {
         RtmsApartmentTradeClient client = mock(RtmsApartmentTradeClient.class);
         OpenApiTradeIngestService ingestService = mock(OpenApiTradeIngestService.class);
         RecordingRtmsIngestRunRepository runRepository = new RecordingRtmsIngestRunRepository();
         RtmsMonthlyRefreshUseCase runner = runner(client, ingestService, runRepository);
-        RtmsApartmentTradeRequest currentMonth = new RtmsApartmentTradeRequest("11680", "202501", 1);
-        RtmsApartmentTradeRequest previousMonth = new RtmsApartmentTradeRequest("11680", "202412", 1);
-        when(client.fetchPage(currentMonth))
-                .thenThrow(new IllegalStateException("fetch failed serviceKey=sample-value"));
-        when(client.fetchPage(previousMonth)).thenReturn(RtmsApartmentTradePage.single(batch("202412", 1)));
-        when(ingestService.ingest(any(OpenApiTradeIngestBatch.class))).thenReturn(new IngestResult(2, 2, 1, 1, 0, 0));
+        RtmsApartmentTradeRequest request = new RtmsApartmentTradeRequest("11680", "202501", 1);
+        when(client.fetchPage(request)).thenThrow(new IllegalStateException("fetch failed serviceKey=sample-value"));
 
-        RtmsMonthlyRefreshReport report = runner.refresh(new RtmsMonthlyRefreshPlan("11680", "202501", 1));
+        RtmsMonthlyRefreshRunSummary summary = runner.refresh("11680", "202501");
 
-        assertThat(report.runs()).hasSize(2);
-        assertThat(report.runs().get(0)).satisfies(run -> {
-            assertThat(run.dealYmd()).isEqualTo("202501");
-            assertThat(run.status()).isEqualTo(RtmsMonthlyRefreshRunStatus.FAILED);
-            assertThat(run.failureReason())
-                    .contains("IllegalStateException")
-                    .contains("serviceKey=[REDACTED]")
-                    .doesNotContain("sample-value");
-        });
-        assertThat(report.runs().get(1)).satisfies(run -> {
-            assertThat(run.dealYmd()).isEqualTo("202412");
-            assertThat(run.status()).isEqualTo(RtmsMonthlyRefreshRunStatus.COMPLETED);
-            assertThat(run.normalizedInserted()).isEqualTo(1);
-        });
-        assertThat(report.totalResult()).isEqualTo(new IngestResult(2, 2, 1, 1, 0, 0));
-        assertThat(runRepository.saved()).hasSize(2);
-        assertThat(runRepository.saved().get(0)).satisfies(record -> {
+        assertThat(summary.status()).isEqualTo(RtmsMonthlyRefreshRunStatus.FAILED);
+        assertThat(summary.pageCount()).isZero();
+        assertThat(summary.failureReason())
+                .contains("IllegalStateException", "serviceKey=[REDACTED]")
+                .doesNotContain("sample-value");
+        assertThat(runRepository.saved()).singleElement().satisfies(record -> {
             assertThat(record.status()).isEqualTo("FAILED");
             assertThat(record.dealYmd()).isEqualTo("202501");
             assertThat(record.pageCount()).isZero();
-            assertThat(record.failureReason()).contains("serviceKey=[REDACTED]");
+            assertThat(record.failureReason()).isEqualTo(summary.failureReason());
         });
-        assertThat(runRepository.saved().get(1).status()).isEqualTo("COMPLETED");
-        verify(client, times(3)).fetchPage(currentMonth);
-        verify(client).fetchPage(previousMonth);
+        verify(client, times(3)).fetchPage(request);
+        verifyNoInteractions(ingestService);
     }
 
     @Test
@@ -219,7 +190,7 @@ class RtmsMonthlyRefreshUseCaseTest {
                 ingestRunRepository,
                 new RtmsMonthlyRefreshExecution(
                         Clock.fixed(Instant.parse("2026-05-29T00:00:00Z"), ZoneOffset.UTC),
-                        RtmsMonthlyRefreshRetryPolicy.noBackoffDefault()));
+                        new RtmsMonthlyRefreshRetryPolicy(3, 0)));
     }
 
     private static final class RecordingRtmsIngestRunRepository

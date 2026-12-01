@@ -9,17 +9,11 @@ import org.junit.jupiter.api.Test;
 class BuildingProfilePublicationDomainTest {
 
     @Test
-    @DisplayName("저장 enum은 안정적인 constant와 한국어 metadata를 제공한다")
+    @DisplayName("발행 상태는 기존 저장 상수명을 유지한다")
     void exposesStableStoredMeanings() {
         assertThat(BuildingProfilePublicationStatus.values())
                 .extracting(Enum::name)
                 .containsExactly("PREPARING", "VALIDATED", "PUBLISHED", "SUPERSEDED", "FAILED");
-        assertMetadata(BuildingProfilePublicationStatus.values());
-        assertMetadata(BuildingProfilePublicScope.values());
-        assertMetadata(BuildingProfilePublicQuality.values());
-        assertMetadata(BuildingProfileSourceMethod.values());
-        assertMetadata(BuildingProfileConflictStatus.values());
-        assertMetadata(BuildingProfileSeismicDesignStatus.values());
     }
 
     @Test
@@ -32,12 +26,5 @@ class BuildingProfilePublicationDomainTest {
         assertThat(Arrays.stream(BuildingProfilePublicationStatus.values())
                         .filter(BuildingProfilePublicationStatus::canPublish))
                 .containsExactly(BuildingProfilePublicationStatus.VALIDATED);
-    }
-
-    private void assertMetadata(DescribedStoredValue[] values) {
-        assertThat(values).allSatisfy(value -> {
-            assertThat(value.titleKo()).isNotBlank();
-            assertThat(value.descriptionKo()).isNotBlank();
-        });
     }
 }

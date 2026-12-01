@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import shlex
 import json
 import re
 import subprocess
@@ -91,7 +92,6 @@ def normalize_work_item(raw: Any) -> dict[str, Any]:
         "targets",
         "preset",
         "acceptance_criteria",
-        "first_red_candidates",
         "verification_commands",
         "stop_conditions",
         "risk_notes",
@@ -243,7 +243,6 @@ def evidence_additions(evidence: dict[str, Any]) -> tuple[list[str], list[str]]:
         criteria.append(f"이전 gate risk를 재현 가능한 검증 또는 명시적 stop condition으로 닫는다: {risk}")
     for command in evidence.get("missing_tests", [])[:3]:
         criteria.append(f"누락되었거나 통과하지 못한 검증을 acceptance evidence에 포함한다: {command}")
-        red.append(f"검증 누락을 먼저 실패로 확인한다: {command}")
     for gap in evidence.get("contract_gaps", [])[:3]:
         criteria.append(f"public API URL/request/response/unit/error contract gap을 변경 전 테스트로 고정한다: {gap}")
         red.append("public API contract mismatch를 실패하는 public seam 테스트로 먼저 고정한다.")
@@ -340,7 +339,7 @@ def find_work_item(items: list[dict[str, Any]], work_id: str) -> dict[str, Any]:
 
 
 def printable(command: list[str]) -> str:
-    return " ".join(command)
+    return shlex.join(command)
 
 
 def first_lines(text: str, limit: int = 3) -> str:
@@ -494,14 +493,14 @@ def planning_iterations(
                     f"preset={view['preset']}",
                     f"recent evidence={evidence.get('summary', 'not found')}",
                 ],
-                "decision": "초안 plan의 인수 기준, 최초 RED, 검증, 중단 조건을 재정의한다.",
+                "decision": "초안 plan의 인수 기준, 검증, 중단 조건을 재정의한다.",
             },
             {
                 "pass": 2,
                 "name": "LLM 비판 재계획",
                 "purpose": "Codex exec read-only pass가 pass 1 output을 입력으로 받아 누락된 guardrail을 비판하고 보강한다.",
                 "additions": [
-                    "First RED, 예상 RED 실패, 최소 GREEN 재검토",
+                    "실제 동작 변경과 필요한 검증 재검토",
                     "public API URL/request/response/unit/error 영향 재검토",
                     "target별 검증 명령과 publish/readiness 중단 조건 재검토",
                 ],
@@ -534,9 +533,9 @@ def planning_iterations(
         {
             "pass": 2,
             "name": "검토",
-            "purpose": "planning/tdd/api-contract/target skill contract로 누락된 guardrail을 보강한다.",
+            "purpose": "관련 planning/api-contract/target skill contract로 누락된 guardrail을 보강한다.",
             "additions": [
-                "First RED, 예상 RED 실패, 최소 GREEN 확인",
+                "실제 동작 변경과 필요한 검증 확인",
                 "public API URL/request/response/unit/error 영향 확인",
                 "target별 검증 명령과 중단 조건 확인",
             ],
@@ -563,12 +562,10 @@ def critique_plan(view: dict[str, Any], profile: dict[str, Any], commands: dict[
     verification = set(view["verification_commands"])
     if not view["acceptance_criteria"]:
         findings.append("인수 기준이 비어 있습니다.")
-    if not view["first_red_candidates"]:
-        findings.append("최초 RED 후보가 비어 있습니다.")
     if not view["stop_conditions"]:
         findings.append("중단 조건이 비어 있습니다.")
     if target == "frontend":
-        expected = {"cd apps/web && npm run test", "cd apps/web && npm run build"}
+        expected = {"cd apps/web && npm run lint", "cd apps/web && npm run test", "cd apps/web && npm run build"}
         missing = sorted(expected - verification)
         if missing:
             findings.append("frontend 검증 명령이 누락되었습니다: " + ", ".join(missing))
@@ -588,7 +585,6 @@ def critique_plan(view: dict[str, Any], profile: dict[str, Any], commands: dict[
         "status": "pass" if not findings else "fail",
         "checked": [
             "인수 기준",
-            "최초 RED",
             "중단 조건",
             "target verification",
             "publish preflight sequence",
@@ -610,27 +606,24 @@ def llm_replan_prompt(seed_payload: dict[str, Any], pass_number: int, total_pass
 
 $home-search-harness mode=plan
 $planning
-$tdd
 $api-contract
 
 You are running pass {pass_number} of an exactly {total_passes}-pass recursive LLM replanning chain.
 
 Rules:
 - Read-only planning only. Do not edit files, create branches, create worktrees, commit, push, open PRs, or run product verification.
-- Do not read, search, summarize, quote, or use `/Users/gwongwangjae/saved-ai-exam`.
+- Do not read, search, summarize, quote, or use the saved-ai-exam reference repository.
 - Use the seed JSON and previous pass output below as the planning context.
 - Pass 1 must produce a revised execution plan from the seed plan.
 - Pass 2 must critique pass 1 and produce a revised plan.
 - The final pass must critique the previous pass and produce the final execution plan and next action.
+- Use $tdd only for an observable behavior change or bug with a valid RED test. Refactoring, dead-code deletion, and documentation reuse existing checks without a RED waiver or separate artifact.
 - Keep output Korean-first. Keep commands, paths, API fields, status values, and skill triggers exact.
 
 Required output labels:
 상태:
 재계획 pass:
 인수 기준:
-최초 RED:
-예상 RED 실패:
-최소 GREEN:
 검증:
 중단 조건:
 변경 사항:
@@ -758,8 +751,6 @@ def plan_for_work_item(
         "action_options": action_options(commands, view["targets"]),
         "acceptance_criteria": view["acceptance_criteria"],
         "first_red_candidates": view["first_red_candidates"],
-        "expected_red_failure": "최초 RED 후보가 현재 구현 또는 evidence 부족으로 실패해야 한다.",
-        "minimum_green": "acceptance criteria를 만족하는 최소 구현과 검증 evidence만 남긴다.",
         "skill_routing": routing_payload("plan", view["targets"]),
         "skill_routing_text": routing_text("plan", view["targets"]),
         "verification_commands": view["verification_commands"],
@@ -834,10 +825,9 @@ def render_plan_text(payload: dict[str, Any]) -> str:
             )
     lines.append("인수 기준:")
     lines.extend(f"- {criterion}" for criterion in plan["acceptance_criteria"])
-    lines.append("최초 RED:")
-    lines.extend(f"- {candidate}" for candidate in plan["first_red_candidates"])
-    lines.append(f"예상 RED 실패: {plan['expected_red_failure']}")
-    lines.append(f"최소 GREEN: {plan['minimum_green']}")
+    if plan["first_red_candidates"]:
+        lines.append("최초 RED 후보 (실행 결과 아님):")
+        lines.extend(f"- {candidate}" for candidate in plan["first_red_candidates"])
     lines.append("사용 skill:")
     lines.append(plan["skill_routing_text"])
     lines.append("검증:")
@@ -995,7 +985,6 @@ def run_self_test() -> int:
                 'targets = "backend"\n'
                 'preset = "runtime-smoke"\n'
                 'acceptance_criteria = ["fixture 인수 기준"]\n'
-                'first_red_candidates = ["fixture 최초 RED"]\n'
                 'verification_commands = ["cd apps/property-data && ./gradlew backendQualityCheck", "git diff --check"]\n'
                 'stop_conditions = ["fixture 중단 조건"]\n'
                 'risk_notes = ["fixture 위험 없음"]\n'
@@ -1119,7 +1108,7 @@ def run_self_test() -> int:
             "--preset map-ui-state" in explicit_preset_plan["commands"]["dry"],
             any(option["intent"] == "pr" for option in plan["action_options"]),
             "$planning" in plan["skill_routing_text"],
-            "$tdd" in plan["skill_routing_text"],
+            "$tdd" not in plan["skill_routing_text"],
             "$api-contract" in plan["skill_routing_text"],
             target_rejected,
         ]

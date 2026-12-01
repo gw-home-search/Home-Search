@@ -511,9 +511,6 @@ jobs:
             --arg plan_sha256 "${plan_sha}" '{status:"pass",release_tag:$tag,commit_sha:$sha,created_at:$created_at,
               checks:{saved_plan_sha256:$plan_sha256,application_service_changes:0,destroy_changes:0,platform_changes:0,dns_changes:0},redactions_applied:true}' \
             >deployment-evidence/terraform-prep-plan.json
-          jq -n --arg tag "${RELEASE_TAG_INPUT}" --arg sha "${RELEASE_SHA_INPUT}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --slurpfile red infra/deploy/first-red-contracts.json '{status:"pass",release_tag:$tag,commit_sha:$sha,created_at:$created_at,
-              checks:{first_red_count:($red[0].tests|length),contracts:$red[0].tests},redactions_applied:true}' >deployment-evidence/first-red.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

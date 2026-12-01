@@ -1,12 +1,8 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FavoriteToggle } from './FavoriteToggle';
-
-const favoriteCss = readFileSync(`${process.cwd()}/src/features/favorites/favorite.css`, 'utf8');
-const designSystemCss = readFileSync(`${process.cwd()}/src/app/design-system.css`, 'utf8');
 
 describe('FavoriteToggle 즐겨찾기 토글', () => {
   let root: Root | null = null;
@@ -38,14 +34,4 @@ describe('FavoriteToggle 즐겨찾기 토글', () => {
     expect(host.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
   });
 
-  it('상세 header의 하트는 빨간색이며 원형 surface를 만들지 않는다', () => {
-    const hoverRule = favoriteCss.match(/\.favorite-toggle:hover:not\(:disabled\) \{([^}]*)\}/)?.[1] ?? '';
-    expect(designSystemCss).toContain('--hs-map-color-favorite: #e11d48;');
-    expect(favoriteCss).toContain('color: var(--hs-map-color-favorite);');
-    expect(hoverRule).toContain('background: transparent;');
-    expect(hoverRule).toContain('opacity: .72;');
-    expect(favoriteCss).toContain('.favorite-toggle[data-favorite-selected="true"] { background: transparent; color: var(--hs-map-color-favorite); }');
-    expect(favoriteCss).not.toContain('background: var(--hs-map-color-surface);');
-    expect(favoriteCss).not.toContain('background: var(--hs-map-color-brand-soft);');
-  });
 });

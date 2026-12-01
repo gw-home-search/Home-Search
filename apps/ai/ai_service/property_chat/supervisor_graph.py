@@ -15,6 +15,7 @@ from langgraph.types import Send
 from ai_service.models import ChatbotQueryRequest
 from ai_service.terminal_response import (
     safe_final_response,
+    unavailable_response,
     terminal_outcome,
     with_terminal_outcome,
 )
@@ -380,36 +381,9 @@ def _insufficient_evidence_response(
     request_id: str, limitations: list[str],
 ) -> dict[str, object]:
     limitation = next((item for item in limitations if item.strip()), "필요한 근거가 준비되지 않았습니다.")
-    return {
-        "success": False,
-        "status": "failed",
-        "fragments": [],
-        "result": {},
-        "message": "",
-        "executionSummary": {"total": 0, "succeeded": 0, "failed": 0},
-        "answer": limitation,
-        "resolvedQuestion": "",
-        "conversationResolution": {
-            "version": 1, "answerMode": "NO_RESULT", "goals": [],
-            "assumptions": [], "omissions": [],
-        },
-        "conversationMemoryPatch": None,
-        "uiActions": [],
-        "uiArtifacts": [],
-        "uiSummary": None,
-        "uiReport": None,
-        "requestId": request_id,
-        "citations": [],
-        "dataAsOf": None,
-        "limitations": [limitation],
-        "evidenceSummary": {
-            "status": "unavailable", "capabilities": [],
-            "factCount": 0, "citationCount": 0,
-        },
-        "terminalOutcome": terminal_outcome(
-            "UNAVAILABLE", "INSUFFICIENT_EVIDENCE"
-        ),
-    }
+    return unavailable_response(
+        request_id, answer=limitation, reason="INSUFFICIENT_EVIDENCE"
+    )
 
 
 def _compile_graph() -> Any:

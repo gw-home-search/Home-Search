@@ -36,7 +36,7 @@
 | repository compose 검증 명령이 신규 AI/MinIO 필수 변수를 누락 | `AGENTS.md` 검증 명령에 비밀이 아닌 validation fixture 전체를 명시 | compose config First RED/Green |
 | event workload의 광범위 egress | DB/MSK/provider별 security group rule 분리 | staging egress Terraform test |
 | insight prefix route 충돌 가능성 | property/user exact route와 fallback 차단 | `test-public-gateway-routing.sh` |
-| Kafka local E2E 기반 부재 | opt-in Redpanda, topic bootstrap, relay/worker profile 추가 | `test-local-event-stack.sh`, 실제 topic 확인 |
+| Kafka local E2E 기반 부재 | opt-in Redpanda, topic bootstrap, relay/worker profile 추가 | `infra/test-compose-config.sh`, 실제 topic 확인 |
 | consumer retry/DLQ/idempotence 공백 | 1s/5s/30s retry, DLQ ack, 45일 inbox, aggregate version 처리 | `userServiceQualityCheck` |
 | runtime alarm action·coverage 공백 | ALB/ECS/RDS/Valkey/MSK/DLQ alarm과 SNS action 추가 | staging observability Terraform test |
 | 검증 전 신규 user API 노출 | default-off `home.insights.enabled` feature gate 추가 | API contract/integration/Terraform test |

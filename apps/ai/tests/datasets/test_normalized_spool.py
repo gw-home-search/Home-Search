@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from ai_service.datasets.models import StagedRow
-from ai_service.datasets.normalized_spool import NormalizedRowSpool
+from ai_service.datasets.normalized_spool import NormalizedRowSpool, iter_spooled_rows
 from ai_service.datasets.secure_temp import SecureTempWorkspace
 from ai_service.datasets.validation import validate_rows
 from tests.datasets.test_dataset_lifecycle import source_contract
@@ -28,7 +28,8 @@ def test_normalized_spool_round_trips_rows_without_retaining_row_dicts() -> None
 
         assert spool.row_count == 10_000
         assert len(spool.accepted_row_hashes) == 10_000
-        assert next(spool.iter_rows()).row_data == {"id": "row-0", "value": 0}
+        spool.close()
+        assert next(iter_spooled_rows(spool.path)).row_data == {"id": "row-0", "value": 0}
         with pytest.raises(RuntimeError, match="closed"):
             spool.append(
                 StagedRow(10_001, {"id": "late"}, True, (), "late")
@@ -77,9 +78,11 @@ def test_semantic_hash_can_exclude_observation_time_without_changing_spooled_row
         )
     )
 
+    first.close()
+    second.close()
     assert first.accepted_row_hashes == second.accepted_row_hashes
-    assert next(first.iter_rows()).row_data["observed_at"] == "2026-07-20T01:00:00Z"
-    assert next(second.iter_rows()).row_data["observed_at"] == "2026-07-20T23:00:00Z"
+    assert next(iter_spooled_rows(first.path)).row_data["observed_at"] == "2026-07-20T01:00:00Z"
+    assert next(iter_spooled_rows(second.path)).row_data["observed_at"] == "2026-07-20T23:00:00Z"
 
 
 def test_300k_normalized_candidates_spool_with_bounded_memory() -> None:

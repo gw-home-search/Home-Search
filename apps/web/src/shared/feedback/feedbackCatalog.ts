@@ -1,43 +1,3 @@
-export type UserFeedbackId =
-  | 'MAP_MARKERS_UNAVAILABLE'
-  | 'MAP_RUNTIME_UNAVAILABLE'
-  | 'REGION_UNAVAILABLE'
-  | 'REGION_REFRESH_UNAVAILABLE'
-  | 'REGION_NOT_FOUND'
-  | 'SEARCH_UNAVAILABLE'
-  | 'COMPLEX_UNAVAILABLE'
-  | 'COMPLEX_NOT_FOUND'
-  | 'TRADES_UNAVAILABLE'
-  | 'TRADES_MORE_UNAVAILABLE'
-  | 'TREND_UNAVAILABLE'
-  | 'PREDICTION_FAILED'
-  | 'PREDICTION_UNAVAILABLE'
-  | 'NEARBY_PARTIAL'
-  | 'NEARBY_UNAVAILABLE'
-  | 'AUTH_EXPIRED'
-  | 'AUTH_UNAVAILABLE'
-  | 'LOGOUT_FAILED'
-  | 'FAVORITE_LIMIT_REACHED'
-  | 'FAVORITE_STATUS_UNAVAILABLE'
-  | 'FAVORITES_UNAVAILABLE'
-  | 'FAVORITES_REFRESH_UNAVAILABLE'
-  | 'FAVORITES_MORE_UNAVAILABLE'
-  | 'FAVORITE_DETAIL_UNAVAILABLE'
-  | 'FAVORITE_SAVE_FAILED'
-  | 'FAVORITE_REMOVE_FAILED'
-  | 'CHAT_TIMEOUT'
-  | 'CHAT_RATE_LIMITED'
-  | 'CHAT_UNAVAILABLE'
-  | 'CHAT_INVALID_RESPONSE'
-  | 'CHAT_STORAGE_UNAVAILABLE'
-  | 'CHAT_HISTORY_UPDATE_FAILED'
-  | 'CHAT_ARCHIVE_INVALID'
-  | 'CHAT_EXPORT_FAILED'
-  | 'ROADVIEW_UNAVAILABLE'
-  | 'APP_RENDER_FAILED'
-  | 'FEATURE_RENDER_FAILED'
-  | 'UNEXPECTED_FAILURE';
-
 export type UserFeedbackDefinition = Readonly<{
   tone: 'error' | 'warning' | 'info';
   title: string;
@@ -46,7 +6,7 @@ export type UserFeedbackDefinition = Readonly<{
   announcement: 'alert' | 'status' | 'none';
 }>;
 
-export const USER_FEEDBACK_CATALOG: Readonly<Record<UserFeedbackId, UserFeedbackDefinition>> = {
+export const USER_FEEDBACK_CATALOG = {
   MAP_MARKERS_UNAVAILABLE: {
     tone: 'warning',
     title: '이 지역의 단지 정보를 새로 불러오지 못했어요',
@@ -305,7 +265,9 @@ export const USER_FEEDBACK_CATALOG: Readonly<Record<UserFeedbackId, UserFeedback
     actionLabel: '다시 불러오기',
     announcement: 'status',
   },
-};
+} as const satisfies Readonly<Record<string, UserFeedbackDefinition>>;
+
+export type UserFeedbackId = keyof typeof USER_FEEDBACK_CATALOG;
 
 export function getUserFeedback(id: UserFeedbackId): UserFeedbackDefinition {
   return USER_FEEDBACK_CATALOG[id];

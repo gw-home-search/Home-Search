@@ -26,7 +26,8 @@ Instructions:
 - Do not store secrets, service keys, .env* files, production data, or build output.
 - Treat local Docker/PostGIS work as repository-managed developer runtime only; do not run destructive DB operations.
 - Treat `cd apps/property-data && ./gradlew backendQualityCheck` as the backend canonical PR/CI gate when apps/property-data changes are present.
-- Use the minimum GREEN work item and leave a short Korean-first gate summary.
+- Implement the smallest authorized change and leave a short Korean-first gate summary.
+- Use $tdd for observable behavior changes or bugs when a valid RED test is feasible. Cleanup reuses existing checks without RED waiver files.
 
 Skill routing:
 {{SKILL_ROUTING}}
@@ -37,9 +38,6 @@ Required verification:
 
 Final user-facing evidence labels:
 - 상태:
-- 최초 RED:
-- 예상 RED 실패:
-- 최소 GREEN:
 - 검증:
 - 보안 영향:
 - security-audit: 지적사항 = none|listed

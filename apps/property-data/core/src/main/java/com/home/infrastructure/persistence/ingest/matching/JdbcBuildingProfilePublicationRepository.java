@@ -3,7 +3,6 @@ package com.home.infrastructure.persistence.ingest.matching;
 import com.home.application.ingest.buildingprofile.BuildingProfilePublicationCommand;
 import com.home.application.ingest.buildingprofile.BuildingProfilePublicationRepository;
 import com.home.application.ingest.buildingprofile.BuildingProfilePublicationSummary;
-import com.home.domain.complex.buildingprofile.BuildingProfileEffectiveValuePolicy;
 import com.home.domain.complex.buildingprofile.BuildingProfileField;
 import com.home.domain.complex.buildingprofile.BuildingProfilePublicationStatus;
 import com.home.domain.complex.buildingprofile.BuildingProfileRatioCalculator;
@@ -355,8 +354,7 @@ public class JdbcBuildingProfilePublicationRepository implements BuildingProfile
         private boolean differs(BigDecimal direct, BigDecimal calculated) {
             return direct != null
                     && calculated != null
-                    && direct.subtract(calculated).abs().compareTo(BuildingProfileEffectiveValuePolicy.RATIO_TOLERANCE)
-                            > 0;
+                    && direct.subtract(calculated).abs().compareTo(BuildingProfileRatioCalculator.RATIO_TOLERANCE) > 0;
         }
     }
 

@@ -15,7 +15,7 @@ import { DistanceMeasureBar } from './tools/DistanceMeasureBar';
 import type { MapPoint } from './tools/mapToolTypes';
 import { useMapToolState } from './tools/useMapToolState';
 import { NearbyPlaceInfoBar } from '../nearby-places/NearbyPlaceInfoBar';
-import type { NearbyPlaceCategory } from '../nearby-places/api/fetchNearbyPlaces';
+import type { NearbyPlaceCategory } from '../nearby-places/api/nearbyPlaces';
 import { createMapNearbyPlaces } from '../nearby-places/mapNearbyPlaces';
 import { useViewportNearbyPlaces } from '../nearby-places/useViewportNearbyPlaces';
 import type { RequestFailure } from '../../shared/http/requestFailure';

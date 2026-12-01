@@ -59,23 +59,7 @@ class NormalizedRowSpool:
                 hashlib.sha256(canonical_json_bytes(semantic_row)).hexdigest()
             )
 
-    def iter_rows(self) -> Iterator[StagedRow]:
-        self._finish_writes()
-        with self.path.open("rb") as stream:
-            for line in stream:
-                value = json.loads(line)
-                yield StagedRow(
-                    row_number=value["rowNumber"],
-                    row_data=value["rowData"],
-                    accepted=value["accepted"],
-                    rejection_codes=tuple(value["rejectionCodes"]),
-                    source_key=value["sourceKey"],
-                )
-
     def close(self) -> None:
-        self._finish_writes()
-
-    def _finish_writes(self) -> None:
         if self._stream is not None:
             self._stream.flush()
             self._stream.close()

@@ -16,14 +16,11 @@ Skill routing:
 Executed verification evidence:
 {{VERIFICATION_EVIDENCE}}
 
-TDD evidence:
-- Read `{{TDD_EVIDENCE_PATH}}` when it exists.
-- If it does not exist, report that gap without inventing evidence.
-
 Check:
 - Scope stayed inside the target preset's allowed edit scope.
 - public API contract and data invariants were preserved.
-- Required verification evidence is present.
+- Required verification evidence is present for every changed service and shared-library consumer, using .codex/harness/verification_policy.py and affected CI/runbooks.
+- If behavior RED is reported, it names an actually executed test and assertion, not an environment or no-tests failure. Cleanup and documentation do not require RED or waiver artifacts.
 - Verification evidence uses exact line format: ``- `command` = pass|fail|not run (Korean reason)``.
 - Changed-file PR lint evidence is present for backend, frontend, harness, hook,
   GitHub workflow, Markdown, and KO changes.
@@ -38,9 +35,6 @@ Check:
 
 Output a short Korean-first gate review with these user-facing labels:
 - 상태: Pass|Partial|Fail
-- 최초 RED:
-- 예상 RED 실패:
-- 최소 GREEN:
 - 검증:
 - 리뷰:
 - reviewer: 지적사항 = none|listed

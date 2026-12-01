@@ -13,7 +13,7 @@ Skill routing:
 - $code-review: review the merged api/web diff and completion evidence findings-first.
 - $api-contract: check public API URL, request, response, unit, and error compatibility across backend/frontend.
 - $security-audit: review the merged diff for secrets, admin access, SQL, external input, and output-sink security findings.
-- $tdd: verify First RED validity and Minimum GREEN evidence when behavior changed.
+- $tdd: check validity when behavior RED evidence is provided. Cleanup needs no RED or waiver artifact.
 
 Check the merged api/web work item together:
 - Main API URLs and response shapes remain public API compatible.

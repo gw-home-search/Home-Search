@@ -3,7 +3,6 @@ set -euo pipefail
 
 readonly SERVICE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly WRAPPER="${SERVICE_ROOT}/ops/user-flyway.sh"
-readonly COMPOSE_FILE="${SERVICE_ROOT}/../../../infra/docker-compose.local.yml"
 readonly TEST_ROOT="$(mktemp -d)"
 trap 'rm -rf "${TEST_ROOT}"' EXIT
 
@@ -37,9 +36,6 @@ expect_rejected env \
     USER_MIGRATOR_DB_PASSWORD=redacted \
     "${WRAPPER}" info
 
-grep -Fq 'image: redgate/flyway:12.4.0' "${COMPOSE_FILE}"
-grep -Fq '../apps/user/service/db/migration/user:/flyway/sql:ro' "${COMPOSE_FILE}"
-grep -Fq '../apps/user/service/db:/flyway/conf:ro' "${COMPOSE_FILE}"
 
 mkdir -p "${TEST_ROOT}/bin"
 cat > "${TEST_ROOT}/bin/docker" <<'FAKE_DOCKER'

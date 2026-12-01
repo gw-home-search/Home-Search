@@ -243,7 +243,7 @@ class JdbcReadCapabilityReadersTest extends JdbcPostgresTestSupport {
                     assertThat(point.avgAmount()).isEqualTo(90000L);
                     assertThat(point.count()).isEqualTo(1);
                 }));
-        assertThat(repository.findComplexTradeList(501L, 0, 25))
+        assertThat(repository.findComplexTradeList(501L, null, 0, 25))
                 .hasValueSatisfying(result -> assertThat(result.totalElements()).isEqualTo(5));
     }
 
@@ -285,7 +285,7 @@ class JdbcReadCapabilityReadersTest extends JdbcPostgresTestSupport {
             assertThat(trend.get(1).minAmount()).isEqualTo(125000L);
             assertThat(trend.get(1).maxAmount()).isEqualTo(130000L);
         });
-        assertThat(repository.findComplexTradeTrend(501L))
+        assertThat(repository.findComplexTradeTrend(501L, null))
                 .hasValueSatisfying(trend ->
                         assertThat(trend).extracting(TradeTrendPoint::month).containsExactly("2025-10", "2025-12"));
     }
@@ -303,7 +303,7 @@ class JdbcReadCapabilityReadersTest extends JdbcPostgresTestSupport {
                     assertThat(point.avgAmount()).isEqualTo(125000L);
                 }));
         assertThat(repository.findTradeTrend(404L, null)).isEmpty();
-        assertThat(repository.findComplexTradeTrend(999L)).isEmpty();
+        assertThat(repository.findComplexTradeTrend(999L, null)).isEmpty();
     }
 
     @Test
@@ -1077,10 +1077,6 @@ class JdbcReadCapabilityReadersTest extends JdbcPostgresTestSupport {
             return tradeReader.findTradeTrend(parcelId, complexId);
         }
 
-        private Optional<List<TradeTrendPoint>> findComplexTradeTrend(Long complexId) {
-            return tradeReader.findComplexTradeTrend(complexId);
-        }
-
         private Optional<TradeAreasResult> findTradeAreas(Long complexId) {
             return tradeReader.findTradeAreas(complexId);
         }
@@ -1088,10 +1084,6 @@ class JdbcReadCapabilityReadersTest extends JdbcPostgresTestSupport {
         private Optional<TradeListResult> findComplexTradeList(
                 Long complexId, BigDecimal exclArea, int page, int size) {
             return tradeReader.findComplexTradeList(complexId, exclArea, page, size);
-        }
-
-        private Optional<TradeListResult> findComplexTradeList(Long complexId, int page, int size) {
-            return tradeReader.findComplexTradeList(complexId, page, size);
         }
 
         private Optional<List<TradeTrendPoint>> findComplexTradeTrend(Long complexId, BigDecimal exclArea) {

@@ -22,7 +22,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class JdbcBuildingProfileAnalysisRepositoryTest extends JdbcMigrationTestSupport {
+class JdbcBuildingProfileAnalysisRepositoryTest extends JdbcPostgresTestSupport {
     private static final UUID COLLECTION = UUID.fromString("123e4567-e89b-12d3-a456-426614174240");
     private static final UUID PARSE = UUID.fromString("123e4567-e89b-12d3-a456-426614174241");
     private static final UUID ANALYSIS = UUID.fromString("123e4567-e89b-12d3-a456-426614174242");
@@ -32,8 +32,6 @@ class JdbcBuildingProfileAnalysisRepositoryTest extends JdbcMigrationTestSupport
 
     @BeforeEach
     void setUp() {
-        flyway(null).clean();
-        flyway(null).migrate();
         jdbcClient
                 .sql("INSERT INTO parcel(id,pnu,latitude,longitude) VALUES (9101,:pnu,37.5,127.0)")
                 .param("pnu", PNU)

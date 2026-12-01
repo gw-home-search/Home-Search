@@ -18,7 +18,7 @@ git merge-base --is-ancestor "${expected_sha}" origin/main \
   || { echo '상태: Fail - release commit이 origin/main에 포함되지 않았습니다.' >&2; exit 1; }
 
 required_checks=(
-  changes test-display-name-policy event-contract-test backend-test source-data-test ai-service-test
+  changes event-contract-test backend-test source-data-test ai-service-test
   chat-bff-test frontend-test-build
   infra-contract-test ml-image-test property-image-test platform-image-test edge-image-test
   image-manifest-test terraform-test admin-service-test admin-web-test-build user-service-test diff-check

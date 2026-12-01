@@ -16,15 +16,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class JdbcBuildingRegisterCampaignRepositoryTest extends JdbcMigrationTestSupport {
+class JdbcBuildingRegisterCampaignRepositoryTest extends JdbcPostgresTestSupport {
     private static final UUID COLLECTION_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174170");
     private static final UUID REQUEST_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174171");
     private JdbcBuildingRegisterCampaignRepository repository;
 
     @BeforeEach
     void setUp() {
-        flyway(null).clean();
-        flyway(null).migrate();
         jdbcClient
                 .sql("INSERT INTO parcel(id,pnu,address) VALUES (1001,'1168010300101400001','Sample')")
                 .update();

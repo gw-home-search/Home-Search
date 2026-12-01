@@ -7,15 +7,16 @@ This file gives agents the shortest shared vocabulary for Home Search. Canonical
 
 **Home Search** is the migration target for collecting real-estate apartment trade data, storing it safely, and displaying it on a map.
 
-**later-scope work** includes rankings, alarms, mail batches, recommendations,
-insights, and heavy analytics. Authenticated favorite storage is explicitly
-re-scoped to user-service; it must not enter property-data map queries.
+**later-scope work** means capabilities not yet approved in canonical service
+documents or ADRs. Approved user/auth, favorite, insight/news, digest, and chatbot
+work stays in its owning service and must not become a dependency of public
+property-data map queries. See `docs/AGENT_WORKFLOW.md` for ownership and checks.
 
 ## Repositories
 
-**Source backend** means `/Users/gwongwangjae/IdeaProjects/home-server`. It is read-only reference material.
+**Source backend** means the optional `home-server` checkout located by `HOME_SEARCH_SOURCE_BACKEND`. It is read-only reference material.
 
-**Source frontend** means `/Users/gwongwangjae/frontend/home-client`. It is read-only reference material.
+**Source frontend** means the optional `home-client` checkout located by `HOME_SEARCH_SOURCE_FRONTEND`. It is read-only reference material.
 
 **Target property-data** means `apps/property-data`, the backend service boundary that
 owns RTMS ingest, map/trade API runtime, domain logic, persistence, and the

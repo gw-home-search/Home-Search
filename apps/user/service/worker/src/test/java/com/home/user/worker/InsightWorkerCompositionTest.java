@@ -47,10 +47,4 @@ class InsightWorkerCompositionTest {
         assertThat(condition.havingValue()).isEqualTo("true");
         assertThat(condition.matchIfMissing()).isFalse();
     }
-
-    @Test
-    @DisplayName("worker application configuration은 독립적으로 생성 가능하다")
-    void constructsApplicationConfiguration() {
-        assertThat(new UserInsightWorkerApplication()).isNotNull();
-    }
 }

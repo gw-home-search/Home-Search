@@ -32,11 +32,6 @@ public class TradeHistoryService {
     }
 
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
-    public TradeListResult getComplexTradeList(Long complexId, Integer requestedPage, Integer requestedSize) {
-        return getComplexTradeList(complexId, null, requestedPage, requestedSize);
-    }
-
-    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public TradeListResult getComplexTradeList(
             Long complexId, BigDecimal exclArea, Integer requestedPage, Integer requestedSize) {
         int page = normalizePage(requestedPage);
@@ -55,11 +50,6 @@ public class TradeHistoryService {
     public List<TradeTrendPoint> getTradeTrend(Long parcelId, Long complexId) {
         return reader.findTradeTrend(parcelId, complexId)
                 .orElseThrow(() -> new ResourceNotFoundException("parcel trade parent not found: " + parcelId));
-    }
-
-    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
-    public List<TradeTrendPoint> getComplexTradeTrend(Long complexId) {
-        return getComplexTradeTrend(complexId, null);
     }
 
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)

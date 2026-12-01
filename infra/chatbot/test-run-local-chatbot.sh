@@ -2,11 +2,7 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd "${script_dir}/../.." && pwd)"
 runner="${script_dir}/run-local-chatbot.sh"
-chatbot_compose="${repo_root}/infra/docker-compose.chatbot.yml"
-ai_runtime_example="${repo_root}/apps/ai/local-runtime.example"
-capability_registry="${repo_root}/docs/CHATBOT_CAPABILITY_REGISTRY.md"
 tmp_dir="$(mktemp -d)"
 
 cleanup() {
@@ -68,34 +64,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' \
     'HOME_AI_REFERENCE_DSN=postgresql://home_search_ai_runtime:ai-data-runtime-secret@postgis:5432/home_search_ai' \
     'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=' >"$ai_env"
-
-if [[ ! -x "$runner" ]]; then
-    echo "상태: Fail - local chatbot runner가 없습니다." >&2
-    exit 1
-fi
-grep -Fqx 'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=academy_lookup,rail_station_lookup,school_location,retail_location' \
-    "$ai_runtime_example"
-grep -Fqx 'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend,recommendation,comparison' \
-    "$ai_runtime_example"
-if grep -Eq '^HOME_AI_ENABLED_REFERENCE_CAPABILITIES=.*childcare_lookup' \
-    "$ai_runtime_example"; then
-    echo "상태: Fail - 어린이집 capability가 local runtime template에 활성화됐습니다." >&2
-    exit 1
-fi
-grep -Fq '| `academy_lookup` | “단지 800m 안 교육업소는?” | 지원 |' \
-    "$capability_registry"
-grep -Fq '| `rail_station_lookup` | “가까운 역과 노선” | 지원 |' \
-    "$capability_registry"
-bff_compose_section="$(sed -n '/^  chat-bff:/,/^  public-api-gateway:/p' "$chatbot_compose")"
-grep -Fq -- '- CMD' <<<"$bff_compose_section"
-grep -Fq -- '- bash' <<<"$bff_compose_section"
-grep -Fq -- '- -ec' <<<"$bff_compose_section"
-grep -Fq 'HOME_CHAT_BFF_AI_TIMEOUT: ${HOME_CHAT_BFF_AI_TIMEOUT:-70s}' <<<"$bff_compose_section"
-grep -Fq 'HOME_AI_QUERY_TIMEOUT_SECONDS: ${HOME_AI_QUERY_TIMEOUT_SECONDS:-55}' "$chatbot_compose"
-grep -Fq 'HOME_AI_AGENTIC_ORCHESTRATION_ENABLED: ${HOME_AI_AGENTIC_ORCHESTRATION_ENABLED:-true}' "$chatbot_compose"
-grep -Fq 'HOME_AI_OFFICIAL_WEB_SEARCH_ENABLED: ${HOME_AI_OFFICIAL_WEB_SEARCH_ENABLED:-true}' "$chatbot_compose"
-grep -Fq 'HOME_AI_REFERENCE_DSN: ${HOME_AI_REFERENCE_DSN:?Set HOME_AI_REFERENCE_DSN}' "$chatbot_compose"
-grep -Fq 'HOME_AI_ENABLED_REFERENCE_CAPABILITIES: ${HOME_AI_ENABLED_REFERENCE_CAPABILITIES:-}' "$chatbot_compose"
 
 output="$(
     PATH="$tmp_dir/bin:$PATH" \

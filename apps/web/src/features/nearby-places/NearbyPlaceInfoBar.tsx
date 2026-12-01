@@ -1,4 +1,4 @@
-import type { NearbyPlace } from './api/fetchNearbyPlaces';
+import type { NearbyPlace } from './api/nearbyPlaces';
 import type { ViewportNearbyPlaceState } from './useViewportNearbyPlaces';
 import {
   getUserFeedback,

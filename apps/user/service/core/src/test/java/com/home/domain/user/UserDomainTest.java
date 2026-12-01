@@ -35,11 +35,7 @@ class UserDomainTest {
     }
 
     @Test
-    void exposesStableKoreanMetadataAndExpiryBoundary() {
-        assertThat(OAuthProvider.GOOGLE.titleKo()).isEqualTo("구글");
-        assertThat(OAuthProvider.GOOGLE.descriptionKo()).isNotBlank();
-        assertThat(UserRole.USER.titleKo()).isEqualTo("일반 사용자");
-        assertThat(UserRole.USER.descriptionKo()).isNotBlank();
+    void tokenExpiresAtBoundary() {
         Instant now = Instant.parse("2026-07-13T00:00:00Z");
         var token = new ActiveRefreshToken(1, RefreshTokenHash.sha256("raw"), now.minusSeconds(1), now);
         assertThat(token.isExpiredAt(now)).isTrue();

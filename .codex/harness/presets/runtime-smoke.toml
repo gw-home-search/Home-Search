@@ -13,7 +13,7 @@ prompt = "backend_runtime_execute.txt"
 allowed_scope = "infra/**, scripts/**, apps/property-data/**"
 forbidden_scope = "apps/web/**"
 verification_commands = [
-  "docker compose -f infra/docker-compose.local.yml config",
+  "bash infra/test-compose-config.sh",
   "cd apps/property-data && ./gradlew backendQualityCheck",
   "git diff --check",
 ]
@@ -23,7 +23,7 @@ prompt = "frontend_execute.md"
 allowed_scope = "apps/web/**"
 forbidden_scope = "apps/property-data/**"
 verification_commands = [
-  "cd apps/web && npm run test",
+  "cd apps/web && npm run lint", "cd apps/web && npm run test",
   "cd apps/web && npm run build",
   "git diff --check",
 ]

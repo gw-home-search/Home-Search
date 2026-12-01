@@ -1,5 +1,5 @@
 import type { ViewportNearbyPlaces } from './api/fetchViewportNearbyPlaces';
-import type { NearbyPlace, NearbyPlaceCategory } from './api/fetchNearbyPlaces';
+import type { NearbyPlace, NearbyPlaceCategory } from './api/nearbyPlaces';
 
 export type MapNearbyPlace = {
   category: NearbyPlaceCategory;

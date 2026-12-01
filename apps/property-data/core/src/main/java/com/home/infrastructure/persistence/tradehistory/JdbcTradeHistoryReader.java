@@ -69,11 +69,6 @@ public class JdbcTradeHistoryReader implements TradeHistoryReader {
     }
 
     @Override
-    public Optional<TradeListResult> findComplexTradeList(Long complexId, int page, int size) {
-        return findComplexTradeList(complexId, null, page, size);
-    }
-
-    @Override
     public Optional<TradeListResult> findComplexTradeList(Long complexId, BigDecimal exclArea, int page, int size) {
         Optional<Long> parcelId = findParcelId(complexId);
         if (parcelId.isEmpty()) {
@@ -124,11 +119,6 @@ public class JdbcTradeHistoryReader implements TradeHistoryReader {
         return hasComplexParent(parcelId, complexId)
                 ? Optional.of(findTrend(parcelId, complexId, null))
                 : Optional.empty();
-    }
-
-    @Override
-    public Optional<List<TradeTrendPoint>> findComplexTradeTrend(Long complexId) {
-        return findComplexTradeTrend(complexId, null);
     }
 
     @Override

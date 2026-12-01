@@ -2,12 +2,14 @@ package com.home.infrastructure.persistence.read;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.home.application.read.TradeAreasResult;
 import com.home.application.read.TradeListResult;
 import com.home.application.read.TradeResult;
 import com.home.application.read.TradeTrendPoint;
 import com.home.application.tradehistory.TradeHistoryReader;
 import com.home.application.tradehistory.TradeHistoryService;
 import com.home.infrastructure.persistence.ingest.JdbcPostgresTestSupport;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
@@ -161,7 +163,7 @@ class TradeHistorySnapshotConsistencyTest extends JdbcPostgresTestSupport {
         }
 
         @Override
-        public Optional<TradeListResult> findComplexTradeList(Long complexId, int page, int size) {
+        public Optional<TradeListResult> findComplexTradeList(Long complexId, BigDecimal exclArea, int page, int size) {
             return Optional.empty();
         }
 
@@ -171,7 +173,12 @@ class TradeHistorySnapshotConsistencyTest extends JdbcPostgresTestSupport {
         }
 
         @Override
-        public Optional<List<TradeTrendPoint>> findComplexTradeTrend(Long complexId) {
+        public Optional<List<TradeTrendPoint>> findComplexTradeTrend(Long complexId, BigDecimal exclArea) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<TradeAreasResult> findTradeAreas(Long complexId) {
             return Optional.empty();
         }
 

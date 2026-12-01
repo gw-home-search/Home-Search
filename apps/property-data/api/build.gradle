@@ -120,9 +120,11 @@ ext {
 tasks.named('test') {
     exclude '**/infrastructure/web/**/*ContractTest.class'
     exclude '**/*RestDocsTest.class'
+    inputs.file rootProject.layout.projectDirectory.file('ops/docker-compose.rtms-backfill.yml')
 }
 
 tasks.withType(Test).configureEach {
+    inputs.dir rootProject.layout.projectDirectory.dir('db/migration/api')
     systemProperty 'propertyDataMigrationLocation',
         "filesystem:${rootProject.layout.projectDirectory.dir('db/migration/api').asFile.absolutePath}"
 }

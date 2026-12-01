@@ -3,65 +3,39 @@ name: frontend-web
 description: Guide Home Search apps/web Vite React, Kakao map, API adapter normalization, marker rendering, detail/trade drawer, and map-first UI implementation. Use for "frontend", "React", "Vite", "Kakao map", "marker", "adapter", "drawer", "map UI", "프론트", "지도", "마커", "어댑터", "상세 패널". Do not use for design direction (use home-search-design), contract impact decisions (use api-contract), or failing-command debugging (use systematic-debugging).
 ---
 
-
 # Frontend Web Skill
 
-Use this skill for `apps/web` frontend planning, implementation, review, or debugging.
+Use for `apps/web` work. Follow root/app `AGENTS.md` and
+`docs/AGENT_WORKFLOW.md`. Consult the affected API contract, map flow, and UI
+migration guidance; reuse context already read in this task. Broader edits
+follow the user's authorized scope.
 
-## Required Inputs
+## Implementation
 
-- Root `AGENTS.md`.
-- `apps/web/AGENTS.md`.
-- Root `CONTEXT.md`.
-- `apps/web/CONTEXT.md`.
-- `docs/API_CONTRACT.md`.
-- `docs/MAP_DISPLAY_FLOW.md`.
-- `docs/UI_UX_MIGRATION.md`.
-
-## Writable Scope
-
-Only `apps/web/**`, unless the user explicitly approves a broader scope.
-
-## Frontend Guardrails
-
-- Preserve public API calls for map, search, region, detail, and trade flows.
-- Keep API normalization inside adapters.
-- Use the canonical marker field names owned by `docs/API_CONTRACT.md`; read
-  them from that document instead of restating the list here.
-- During migration, accept `id`, `latitude`, and `longitude` variants only in adapter code.
-- Keep map usable on marker API failure.
-- Show non-blocking error state for map fetch failures.
-- Do not redesign into a marketing page; the primary surface is map exploration.
-
-## Testing
-
-Prefer public seams:
-
-- API adapter normalization.
-- Marker transform.
-- Component state.
-- Map failure fallback.
-- Detail drawer and trade list behavior.
+- Keep the map workflow visible in the code. Prefer direct components and
+  functions; extract shared code only when callers share meaning and behavior.
+- Remove unused options, pass-through wrappers, and duplicate derived state.
+  Do not add state or a configurable component API to satisfy a checklist.
+- Keep API normalization inside adapters. Canonical fields and units belong to
+  `docs/API_CONTRACT.md`; source aliases stay inside adapters.
+- Preserve non-blocking map errors, retry behavior, accessible controls, and
+  existing loading/empty/ready states. Optional features fail independently.
+- Preserve selected `complexId` across same-parcel candidates and pagination;
+  retain abort/sequence guards against stale responses.
+- Resolve a required public contract change or unapproved capability before
+  implementation. Do not add tracking, secrets, or unrelated external scripts.
 
 ## Verification
 
-Inspect `apps/web/package.json` scripts and run existing commands only.
+Inspect `package.json` and use existing commands. For final application changes,
+run `cd apps/web && npm run lint`, `npm run test`, and `npm run build` once;
+reuse passing results until related edits invalidate them. The build includes
+the SEO renderer. Documentation/tooling-only changes use
+`.codex/harness/verification_policy.py`.
 
-- Canonical checks: `cd apps/web && npm run test` (vitest) and
-  `cd apps/web && npm run build`. There is no `lint` script.
-- PR evidence for any `apps/web/**` change requires both commands above
-  (see `.codex/harness/pr_evidence.py`).
-- Run the narrowest vitest target first when iterating, then the full
-  `npm run test` before completion claims.
-- `npm run test:live-api` is an optional live-backend smoke script; it needs a
-  running api and is not part of the PR gate.
-- Use browser smoke verification for meaningful map UI changes.
-
-## Stop Conditions
-
-Stop before:
-
-- Changing a public API URL, field name, type, or unit.
-- Requiring backend response changes for UI-only work.
-- Adding tracking, analytics, secrets, or unrelated external scripts.
-- Expanding into later-scope ranking, favorite, alarm, mail, recommendation, or auth flows.
+Test observable adapter, selection, async, and recovery behavior. Cleanup reuses
+existing tests without new snapshot/string assertions or RED waiver files.
+Use focused tests during iteration only when they resolve uncertainty. Meaningful
+visual or interaction changes need browser verification; unchanged prop defaults
+do not require a new screenshot artifact. `test:live-api` is optional and needs
+a running backend. Report failed or unrun checks and review security impact.

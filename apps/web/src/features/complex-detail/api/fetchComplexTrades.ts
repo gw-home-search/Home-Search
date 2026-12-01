@@ -46,32 +46,7 @@ type TradeItemResponse = {
   floor?: number | string | null;
 };
 
-const TRADE_PATH = '/api/v1/trade';
 const COMPLEX_PATH = '/api/v1/complex';
-
-export async function fetchParcelTrades(
-  parcelId: number,
-  complexId?: number | null,
-  options: TradePageOptions = {},
-  signal?: AbortSignal,
-): Promise<ParcelTrades> {
-  const response = await fetchWithTimeout(
-    resolveApiUrl(`${TRADE_PATH}/${parcelId}${tradeQuery(complexId, options)}`),
-    { method: 'GET', signal },
-  );
-
-  if (!response.ok) {
-    throw await requestFailureFromResponse(response, {
-      service: 'property-data',
-      operation: 'parcel-trades',
-    });
-  }
-
-  return readValidatedJson(response, {
-    service: 'property-data',
-    operation: 'parcel-trades',
-  }, normalizeParcelTradesPayload);
-}
 
 export async function fetchComplexTrades(
   complexId: number,
@@ -79,7 +54,7 @@ export async function fetchComplexTrades(
   signal?: AbortSignal,
 ): Promise<ParcelTrades> {
   const response = await fetchWithTimeout(
-    resolveApiUrl(`${COMPLEX_PATH}/${complexId}/trades${tradeQuery(null, options, true)}`),
+    resolveApiUrl(`${COMPLEX_PATH}/${complexId}/trades${tradeQuery(options)}`),
     { method: 'GET', signal },
   );
 
@@ -125,22 +100,15 @@ function normalizeParcelTrades(payload: ParcelTradesResponse): ParcelTrades {
   };
 }
 
-function tradeQuery(
-  complexId: number | null | undefined,
-  options: TradePageOptions,
-  includeExclArea = false,
-): string {
+function tradeQuery(options: TradePageOptions): string {
   const params = new URLSearchParams();
-  if (complexId != null) {
-    params.set('complexId', String(complexId));
-  }
   if (options.page != null) {
     params.set('page', String(options.page));
   }
   if (options.size != null) {
     params.set('size', String(options.size));
   }
-  if (includeExclArea && options.exclArea != null) {
+  if (options.exclArea != null) {
     params.set('exclArea', String(options.exclArea));
   }
   const query = params.toString();

@@ -29,9 +29,9 @@ This file defines frontend-specific Home Search terms. Canonical decisions remai
 
 **Filter controls** are map controls for unit, price, area, and age filters.
 
-**Detail drawer** opens from a complex marker and shows detail and trade data for a `parcelId`.
+**Detail drawer** resolves the selected complex from a marker or complex-only deep link, then shows its detail and area-scoped trades.
 
-**Trade list** is the frontend view of `/api/v1/trade/{parcelId}`.
+**Trade list** uses `/api/v1/complex/{complexId}/trades` with the selected `exclArea`. The parcel-scoped trade endpoint remains a public server contract.
 
 **Non-blocking map error** means marker API failure does not navigate away from the map or make the map unusable.
 

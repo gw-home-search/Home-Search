@@ -14,16 +14,14 @@ Inputs:
 
 Skill routing:
 - $planning: produce the decision-complete work item plan and acceptance criteria.
-- $vertical-slice-implementation: confirm the plan is a thin independently
-  verifiable work item before implementation starts.
-- $tdd: define First RED, Expected RED failure, and Minimum GREEN before execution.
+- $vertical-slice-implementation: use only for actual ordering/deployment dependencies.
+- $tdd: use for observable behavior changes or bugs when a valid RED is feasible. Cleanup reuses existing checks without waiver artifacts.
 - $api-contract: check public API URL, request, response, unit, and error compatibility when backend or frontend behavior can be affected.
 
 Instructions:
-- Render the work item goal, acceptance criteria, First RED candidates, expected RED
-  failure, minimum GREEN, verification, stop conditions, and next command.
+- Render the work item goal, acceptance criteria, verification, unresolved decisions, and next command. Add RED candidates only for applicable behavior changes; candidates are not executed evidence.
 - Convert recent gate risks, missing tests, contract gaps, and data-safety gaps
-  into additional acceptance criteria and First RED candidates.
+  into relevant acceptance criteria. A missing verification run is not a behavior RED.
 - Do not mutate files, create branches, create worktrees, commit, integrate,
   push, or open PRs.
 - If the worklog target is `planning-only`, do not suggest automatic
@@ -37,9 +35,6 @@ User-facing output labels:
 상태:
 목표:
 인수 기준:
-최초 RED:
-예상 RED 실패:
-최소 GREEN:
 검증:
 다음 행동:
 ```

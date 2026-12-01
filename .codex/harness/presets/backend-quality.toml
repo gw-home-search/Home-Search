@@ -8,10 +8,8 @@ prompt = "backend_execute.md"
 allowed_scope = "apps/property-data/**, infra/**, docs/**, .codex/harness/**, .codex/hooks/**, .github/**"
 forbidden_scope = "apps/web/**"
 verification_commands = [
-  "docker compose -f infra/docker-compose.local.yml config",
+  "bash infra/test-compose-config.sh",
   "cd apps/property-data && ./gradlew backendQualityCheck",
-  "python3 scripts/check-test-display-names.py",
-  "python3 .codex/harness/project_terms_check.py",
   "git diff --check",
 ]
 

@@ -6,37 +6,9 @@
 Redesign the frontend around map exploration while preserving the public API
 contract.
 
-Source frontend:
+구현 위치는 `apps/web`이며 현재 흐름은 [MAP_DISPLAY_FLOW.md](MAP_DISPLAY_FLOW.md)를 따른다.
 
-- `/Users/gwongwangjae/frontend/home-client`
-
-Target frontend:
-
-- `/Users/gwongwangjae/home-search/apps/web`
-
-## Current UX
-
-The current source app has:
-
-- A full-height page.
-- A top header.
-- A fixed left sidebar.
-- Filter bar above the map.
-- Kakao map as the main content.
-- Detail view inside the left sidebar.
-
-Important source files:
-
-- `src/App.jsx`
-- `src/components/Header.jsx`
-- `src/components/filters/FilterBar.jsx`
-- `src/components/sidebar/LeftSidebar.jsx`
-- `src/components/sidebar/SearchListSidebar.jsx`
-- `src/components/sidebar/region/RegionNavSidebar.jsx`
-- `src/components/sidebar/detail/DetailSidebar.jsx`
-- `src/components/sidebar/detail/TradeSidebar.jsx`
-
-## Project Target UX
+## 현재 화면
 
 Use a map-first layout:
 
@@ -56,10 +28,12 @@ Use a map-first layout:
 - Region navigation remains backed by `/api/v1/region` and
   `/api/v1/region/{regionId}`.
 - Complex markers remain backed by `/api/v1/map/complexes`.
-- Detail drawer uses `/api/v1/detail/{parcelId}` and
-  `/api/v1/trade/{parcelId}`. When a marker or search result includes
-  `complexId`, the drawer passes `?complexId={complexId}` to keep detail and
-  trade data scoped to the selected complex.
+- Detail drawer uses `/api/v1/detail/{parcelId}` when parcel identity is available,
+  adding `?complexId={complexId}` only when a complex is selected. A complex-only
+  selection uses `/api/v1/complex/{complexId}`.
+  It resolves the complex, loads `/trade-areas`, and chooses the default or user-selected
+  exclusive area before requesting `/trades` and `/trade-trend` with `exclArea`.
+  Existing parcel-scoped public API contracts remain available.
 - Favorite state uses user-service `/api/v1/favorites/{complexId}` with the
   memory-only access token. Anonymous users can still use every public map and
   detail flow and are prompted to log in only when activating the heart.
@@ -92,7 +66,7 @@ Use a map-first layout:
 
 ## Component Direction
 
-Target feature groups:
+Current feature groups:
 
 - `features/map`: Kakao map, marker layers, bounds state.
 - `features/search`: search input and results.
@@ -101,8 +75,8 @@ Target feature groups:
 - `features/complex-detail`: detail drawer, trade chart, trade table.
 - `shared`: common buttons, panel shell, formatters.
 
-Do not refactor into this structure before the copied app works. First migrate
-the source frontend, then redesign.
+`MapApp` 조립부에서 각 hook의 상태와 표시 컴포넌트의 연결이 드러나게 유지한다.
+패널 배치만을 위해 feature 상태와 이벤트 타입을 복제하지 않는다.
 
 ## Visual Direction
 

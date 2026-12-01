@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type {
-  ComplexMapMarker,
   ComplexSelection,
   DetailRequestState,
 } from '../../../app/mapAppTypes';
-import type { RegionComplexSummary } from '../../region/api/fetchRegions';
 import {
   fetchComplexDetail,
   fetchComplexDetailByComplexId,
@@ -19,7 +17,7 @@ import {
   fetchComplexTrades,
   type ParcelTrades,
   type TradeItem,
-} from '../api/fetchParcelTrades';
+} from '../api/fetchComplexTrades';
 import {
   fetchComplexTradeTrend,
   type TradeTrendPoint,
@@ -103,10 +101,7 @@ export function useComplexDetail() {
     detailRequestPending.current = true;
     setDetailError(null);
 
-    const isComplexScoped = selectedComplex.parcelId == null && selectedComplex.complexId != null;
-    const detailRequest = isComplexScoped
-      ? fetchComplexDetailByComplexId(selectedComplex.complexId as number, controller.signal)
-      : fetchComplexDetail(requiredParcelId(selectedComplex), selectedComplex.complexId, controller.signal);
+    const detailRequest = fetchSelectedComplexDetail(selectedComplex, controller.signal);
 
     detailRequest
       .then((nextDetail) => {
@@ -358,16 +353,8 @@ export function useComplexDetail() {
     setTradeState('idle');
     setTrendState('idle');
     setAreaState('idle');
-    setSelectedComplex(selection);
+    setSelectedComplex({ parcelId: selection.parcelId, complexId: selection.complexId });
   }, []);
-
-  const selectComplexMarker = useCallback((marker: ComplexMapMarker) => {
-    selectComplex({ parcelId: marker.parcelId, complexId: marker.complexId });
-  }, [selectComplex]);
-
-  const selectComplexSummary = useCallback((complex: ParcelComplexSummary | RegionComplexSummary) => {
-    selectComplex({ parcelId: complex.parcelId, complexId: complex.complexId });
-  }, [selectComplex]);
 
   const closeDetail = useCallback(() => setSelectedComplex(null), []);
   const retryDetail = useCallback(() => {
@@ -451,8 +438,6 @@ export function useComplexDetail() {
     retryTrend,
     retryTradeAreas,
     selectComplex,
-    selectComplexMarker,
-    selectComplexSummary,
     selectedComplex,
     selectedExclArea,
     selectExclArea,
@@ -474,10 +459,10 @@ function requiredParcelId(selection: ComplexSelection): number {
   return selection.parcelId;
 }
 
-function fetchSelectedComplexDetail(selection: ComplexSelection): Promise<ComplexDetail> {
+function fetchSelectedComplexDetail(selection: ComplexSelection, signal?: AbortSignal): Promise<ComplexDetail> {
   return selection.parcelId == null && selection.complexId != null
-    ? fetchComplexDetailByComplexId(selection.complexId)
-    : fetchComplexDetail(requiredParcelId(selection), selection.complexId);
+    ? fetchComplexDetailByComplexId(selection.complexId, signal)
+    : fetchComplexDetail(requiredParcelId(selection), selection.complexId, signal);
 }
 
 function selectedComplexKey(selection: ComplexSelection | null): string {

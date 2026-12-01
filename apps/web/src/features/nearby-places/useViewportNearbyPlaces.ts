@@ -6,7 +6,7 @@ import {
   fetchViewportNearbyPlaces,
   type ViewportNearbyPlaces,
 } from './api/fetchViewportNearbyPlaces';
-import { NEARBY_PLACE_CATEGORIES, type NearbyPlaceCategory } from './api/fetchNearbyPlaces';
+import { NEARBY_PLACE_CATEGORIES, type NearbyPlaceCategory } from './api/nearbyPlaces';
 import type { UserFeedbackId } from '../../shared/feedback/feedbackCatalog';
 
 export type ViewportNearbyPlaceState = 'idle' | 'zoom-required' | 'loading' | 'ready' | 'partial' | 'empty' | 'error';

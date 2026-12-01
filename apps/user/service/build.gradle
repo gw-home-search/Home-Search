@@ -80,6 +80,16 @@ tasks.register('userServiceDependencyBoundaryCheck') {
     }
 }
 
+// Bootstrap-only entrypoints; configuration and business behavior remain measured.
+def userServiceCoverageClasses = files(subprojects.collect { project ->
+    project.sourceSets.main.output.classesDirs.collect { directory ->
+        fileTree(dir: directory, exclude: [
+            'com/home/user/UserServiceApplication.class',
+            'com/home/user/worker/UserInsightWorkerApplication.class'
+        ])
+    }
+})
+
 tasks.register('userServiceCoverageCheck', JacocoCoverageVerification) {
     dependsOn ':core:test', ':app:test', ':worker:test'
     executionData.from(
@@ -92,11 +102,7 @@ tasks.register('userServiceCoverageCheck', JacocoCoverageVerification) {
         project(':app').sourceSets.main.allSource.srcDirs,
         project(':worker').sourceSets.main.allSource.srcDirs
     )
-    classDirectories.from(
-        project(':core').sourceSets.main.output.classesDirs,
-        project(':app').sourceSets.main.output.classesDirs,
-        project(':worker').sourceSets.main.output.classesDirs
-    )
+    classDirectories.from(userServiceCoverageClasses)
     violationRules {
         rule {
             element = 'BUNDLE'
@@ -119,11 +125,7 @@ tasks.register('userServiceCoverageReport', JacocoReport) {
         project(':app').sourceSets.main.allSource.srcDirs,
         project(':worker').sourceSets.main.allSource.srcDirs
     )
-    classDirectories.from(
-        project(':core').sourceSets.main.output.classesDirs,
-        project(':app').sourceSets.main.output.classesDirs,
-        project(':worker').sourceSets.main.output.classesDirs
-    )
+    classDirectories.from(userServiceCoverageClasses)
     reports {
         xml.required = true
         html.required = true

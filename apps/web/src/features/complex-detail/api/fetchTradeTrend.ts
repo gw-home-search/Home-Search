@@ -18,17 +18,7 @@ type TradeTrendPointResponse = {
   maxAmount?: number | string;
 };
 
-const TRADE_PATH = '/api/v1/trade';
 const COMPLEX_PATH = '/api/v1/complex';
-
-export async function fetchParcelTradeTrend(
-  parcelId: number,
-  complexId?: number | null,
-  signal?: AbortSignal,
-): Promise<TradeTrendPoint[]> {
-  const query = complexId == null ? '' : `?complexId=${encodeURIComponent(complexId)}`;
-  return fetchTrend(`${TRADE_PATH}/${parcelId}/trend${query}`, signal);
-}
 
 export async function fetchComplexTradeTrend(
   complexId: number,
@@ -36,11 +26,10 @@ export async function fetchComplexTradeTrend(
   signal?: AbortSignal,
 ): Promise<TradeTrendPoint[]> {
   const query = exclArea == null ? '' : `?exclArea=${encodeURIComponent(exclArea)}`;
-  return fetchTrend(`${COMPLEX_PATH}/${complexId}/trade-trend${query}`, signal);
-}
-
-async function fetchTrend(path: string, signal?: AbortSignal): Promise<TradeTrendPoint[]> {
-  const response = await fetchWithTimeout(resolveApiUrl(path), { method: 'GET', signal });
+  const response = await fetchWithTimeout(
+    resolveApiUrl(`${COMPLEX_PATH}/${complexId}/trade-trend${query}`),
+    { method: 'GET', signal },
+  );
 
   if (!response.ok) {
     throw await requestFailureFromResponse(response, {

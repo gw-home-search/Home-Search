@@ -21,6 +21,16 @@ for dockerfile in "${dockerfiles[@]}"; do
 
   while IFS= read -r from_line; do
     image="$(awk '{ for (i = 2; i <= NF; i++) if ($i !~ /^--/) { print $i; exit } }' <<<"${from_line}")"
+    if [[ "${image}" =~ ^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$ || "${image}" =~ ^\$([A-Za-z_][A-Za-z0-9_]*)$ ]]; then
+      # FROM can use ARG defaults declared before the first build stage.
+      image="$(awk -v name="${BASH_REMATCH[1]}" '
+        toupper($1) == "FROM" { exit }
+        toupper($1) == "ARG" && index($2, name "=") == 1 {
+          value = substr($2, length(name) + 2)
+        }
+        END { print value }
+      ' "${dockerfile}")"
+    fi
     is_stage=false
     for stage in "${stages[@]}"; do
       [[ "${image}" != "${stage}" ]] || is_stage=true

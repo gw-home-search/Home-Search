@@ -27,7 +27,6 @@ from hook_common import (
 )
 
 
-
 PROTECTED_MUTATION_PREFIXES = (
     "apps/property-data/AGENTS.md",
     "apps/web/AGENTS.md",
@@ -55,25 +54,6 @@ BUILD_OUTPUT_PARTS = {
     "target",
 }
 
-READ_ONLY_COMMANDS = {
-    "awk",
-    "cat",
-    "date",
-    "find",
-    "grep",
-    "head",
-    "jq",
-    "ls",
-    "nl",
-    "pwd",
-    "rg",
-    "sed",
-    "sort",
-    "tail",
-    "wc",
-    "which",
-}
-
 READ_ONLY_GIT_SUBCOMMANDS = {
     "branch",
     "diff",
@@ -83,10 +63,6 @@ READ_ONLY_GIT_SUBCOMMANDS = {
     "rev-parse",
     "show",
     "status",
-}
-
-READ_ONLY_PYTHON_SCRIPTS = {
-    "scripts/" + "check-test-display-names.py",
 }
 
 MUTATION_COMMANDS = {
@@ -115,8 +91,6 @@ SECRET_PATH_RE = re.compile(
 )
 SOURCE_CODE_SUFFIXES = {".java", ".kt", ".py", ".js", ".jsx", ".ts", ".tsx", ".gradle"}
 DIRECT_PR_CREATE_RE = re.compile(r"(^|\s)gh\s+pr\s+create(\s|$)", re.IGNORECASE)
-
-
 
 
 def deny(reason: str) -> None:
@@ -228,28 +202,6 @@ def command_name(words: list[str]) -> str:
     if not words:
         return ""
     return Path(words[0]).name
-
-
-def first_script_arg(words: list[str]) -> str:
-    for word in words[1:]:
-        if word.startswith("-"):
-            continue
-        return word.removeprefix("./")
-    return ""
-
-
-def is_read_only_command(command: str) -> bool:
-    words = shell_words(command)
-    if not words:
-        return True
-    name = command_name(words)
-    if name == "git":
-        return len(words) > 1 and words[1] in READ_ONLY_GIT_SUBCOMMANDS
-    if name == "sed" and any(word.startswith("-i") for word in words[1:]):
-        return False
-    return name in READ_ONLY_COMMANDS
-
-
 
 
 def current_branch(repo_root: Path) -> str:
@@ -390,11 +342,7 @@ def is_protected_mutation_path(path: str) -> bool:
         return True
     if any(path.startswith(prefix) for prefix in PROTECTED_MUTATION_PREFIXES):
         return True
-    if path.startswith("/Users/gwongwangjae/IdeaProjects/home-server/"):
-        return True
-    if path.startswith("/Users/gwongwangjae/frontend/home-client/"):
-        return True
-    if path.startswith("/Users/gwongwangjae/saved-ai-exam/"):
+    if is_external_reference_path(path):
         return True
     return is_build_output(path)
 
@@ -480,11 +428,19 @@ def protected_write_approval_text(payload: dict[str, Any]) -> str:
 
 
 def is_external_reference_path(path: str) -> bool:
-    return (
-        path.startswith("/Users/gwongwangjae/IdeaProjects/home-server/")
-        or path.startswith("/Users/gwongwangjae/frontend/home-client/")
-        or path.startswith("/Users/gwongwangjae/saved-ai-exam/")
-    )
+    candidate = Path(path)
+    if not candidate.is_absolute():
+        return False
+    # Known reference names remain read-only regardless of the local username.
+    if {"home-server", "home-client", "saved-ai-exam"}.intersection(candidate.parts):
+        return True
+    for key in ("HOME_SEARCH_SOURCE_BACKEND", "HOME_SEARCH_SOURCE_FRONTEND", "HOME_SEARCH_AI_REFERENCE"):
+        configured = os.environ.get(key)
+        if configured:
+            root = Path(configured).expanduser().resolve(strict=False)
+            if candidate.resolve(strict=False).is_relative_to(root):
+                return True
+    return False
 
 
 def command_is_mutation(command: str) -> bool:
@@ -496,8 +452,6 @@ def command_is_mutation(command: str) -> bool:
         words = shell_words(cmd)
         name = command_name(words)
         if name in MUTATION_COMMANDS:
-            if name in {"python", "python3"} and first_script_arg(words) in READ_ONLY_PYTHON_SCRIPTS:
-                continue
             if name == "sed" and not any(word.startswith("-i") for word in words[1:]):
                 continue
             return True
@@ -661,17 +615,6 @@ def run_self_test() -> int:
             "dangerous rm -rf is denied",
             lambda: "rm -rf 차단" in denied_output(
                 {"cwd": str(FALLBACK_REPO_ROOT), "tool_input": {"cmd": "rm -rf apps/property-data/build"}},
-                repo_root=FALLBACK_REPO_ROOT,
-                branch_name="feat/root",
-            ),
-        ),
-        (
-            "read-only Python validator is allowed",
-            lambda: not denied_output(
-                {
-                    "cwd": str(FALLBACK_REPO_ROOT),
-                    "tool_input": {"cmd": "python3 " + "scripts/" + "check-test-display-names.py"},
-                },
                 repo_root=FALLBACK_REPO_ROOT,
                 branch_name="feat/root",
             ),

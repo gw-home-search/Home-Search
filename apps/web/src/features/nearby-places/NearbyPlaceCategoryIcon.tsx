@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 
-import type { NearbyPlaceCategory } from './api/fetchNearbyPlaces';
+import type { NearbyPlaceCategory } from './api/nearbyPlaces';
 
 type Shape = { tag: 'circle' | 'line' | 'path' | 'polyline' | 'rect'; attrs: Record<string, string> };
 

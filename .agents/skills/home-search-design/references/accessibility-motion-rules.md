@@ -15,7 +15,11 @@ animation.
   surfaces.
 - Focus order should follow the visible workflow: app bar, exploration panel,
   filters, map controls, selected drawer/sheet.
-- Drawer and sheet close controls must be keyboard reachable.
+- Drawer and sheet close controls must be keyboard reachable. Distinguish
+  non-modal map panels from modal dialogs; trap focus only for a true modal,
+  support Escape where appropriate, and restore focus to the opener.
+- Measure text/control contrast against the product accessibility target;
+  record the measured ratio and target instead of judging by appearance alone.
 - Status and error messages should use appropriate live-region semantics when
   they update without navigation.
 - Do not communicate state with color alone. Add text, icon shape, border,

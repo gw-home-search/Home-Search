@@ -59,6 +59,19 @@ home-search/
 └── infra/         # 로컬 Docker, PostGIS, Redis, 모니터링
 ```
 
+## Clone 후 Codex 사용
+
+Git과 Python 3.11 이상을 준비한 뒤 clone한 저장소 루트에서 점검합니다.
+
+```bash
+python3 .codex/harness/home doctor
+```
+
+Codex에서 이 폴더를 열고 프로젝트와 훅의 신뢰 설정을 확인하면 프로젝트
+스킬을 사용할 수 있습니다. 자동 작업 명령은 `doctor --cli`로 추가 점검합니다.
+운영체제별 준비 사항, 인증, 서비스 실행 도구와 작업 예시는
+[에이전트 작업 기준](docs/AGENT_WORKFLOW.md#clone-후-최초-설정)을 따릅니다.
+
 ## 품질 검증
 
 ```bash

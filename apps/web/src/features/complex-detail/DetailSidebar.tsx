@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 
 import type { ComplexDetail, PricePrediction } from './api/fetchComplexDetail';
 import type { ParcelComplexSummary } from './api/fetchParcelComplexes';
-import type { ParcelTrades, TradeItem } from './api/fetchParcelTrades';
+import type { ParcelTrades, TradeItem } from './api/fetchComplexTrades';
 import type { TradeTrendPoint } from './api/fetchTradeTrend';
 import type { TradeAreas } from './api/fetchTradeAreas';
 import type { RegionComplexSummary } from '../region/api/fetchRegions';
@@ -29,11 +29,6 @@ import {
 
 type DetailRequestState = 'idle' | 'loading' | 'ready' | 'error';
 type TradeMoreState = 'idle' | 'loading' | 'error';
-
-type ComplexSelection = {
-  parcelId: number | null;
-  complexId: number | null;
-};
 
 type DetailSidebarProps = {
   complexDetail: ComplexDetail | null;
@@ -64,7 +59,6 @@ type DetailSidebarProps = {
   tradeState?: DetailRequestState;
   trendError?: RequestFailure | null;
   trendState?: DetailRequestState;
-  selection: ComplexSelection;
   newsEnabled?: boolean;
   onExclAreaChange?: (exclArea: number) => void;
   onRetryTradeAreas?: () => void;
@@ -462,8 +456,6 @@ function AreaSelector({
     return (
       <RequestStateNotice
         state="error"
-        loadingMessage=""
-        emptyMessage=""
         feedback={feedbackForFailure(error, 'TRADES_UNAVAILABLE')}
         onRetry={onRetry}
       />
@@ -716,8 +708,6 @@ function TradeList({
             moreState === 'error' ? (
               <RequestStateNotice
                 state="error"
-                loadingMessage=""
-                emptyMessage=""
                 feedback={getUserFeedback('TRADES_MORE_UNAVAILABLE')}
                 onRetry={onLoadMore}
               />

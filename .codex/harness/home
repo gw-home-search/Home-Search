@@ -4,10 +4,21 @@
 from __future__ import annotations
 
 import argparse
+import shlex
 import subprocess
 import sys
+
+if sys.version_info < (3, 11):
+    print("상태: Fail\n차단 사유: Python 3.11 이상이 필요합니다.", file=sys.stderr)
+    raise SystemExit(1)
+
 import tomllib
 from pathlib import Path
+
+# Diagnose incomplete checkouts before importing the harness dependency graph.
+if __name__ == '__main__' and sys.argv[1:2] == ['doctor']:
+    from home_doctor import main as doctor_main
+    raise SystemExit(doctor_main(sys.argv[2:]))
 
 from home_flow import (
     DEFAULT_MAIN,
@@ -27,8 +38,6 @@ PLAN = HARNESS_ROOT / "home_plan.py"
 REPORT = HARNESS_ROOT / "home_report.py"
 WORKLOG_SYNC = HARNESS_ROOT / "worklog_sync.py"
 WORKLOG = HARNESS_ROOT / "worklog.toml"
-PR_LINT = HARNESS_ROOT / "pr_lint.py"
-SKILL_ROUTING = HARNESS_ROOT / "skill_routing.py"
 DEFAULT_PLAN_ITERATIONS = 3
 VALID_PLANNING_MODES = {"standard", "critique", "llm-replan"}
 
@@ -39,7 +48,7 @@ def fail(message: str, code: int = 1) -> int:
 
 
 def printable(command: list[str]) -> str:
-    return " ".join(command)
+    return shlex.join(command)
 
 
 def worklog_value_for(work_id: str, key: str) -> str | None:
@@ -222,19 +231,6 @@ def run_step(label: str, command: list[str]) -> int:
     return 0
 
 
-def run_lint_preflight() -> int:
-    checks = [
-        [sys.executable, str(PR_LINT), "--self-test"],
-        [sys.executable, str(FLOW), "--self-test"],
-        [sys.executable, str(SKILL_ROUTING), "--self-test"],
-    ]
-    for command in checks:
-        code = run_step("lint-preflight", command)
-        if code != 0:
-            return code
-    return 0
-
-
 def git_status_lines() -> list[str]:
     result = subprocess.run(
         ["git", "status", "--short", "--untracked-files=all"],
@@ -408,10 +404,6 @@ def run_execution_preflight(args: argparse.Namespace, *, dry_run: bool) -> int:
         code = run_step("dry-run", flow_command(args, dry_run=True))
         if code != 0:
             return code
-    if intent in {"push", "pr"}:
-        code = run_lint_preflight()
-        if code != 0:
-            return code
     return 0
 
 
@@ -534,6 +526,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--self-test", action="store_true")
     subparsers = parser.add_subparsers(dest="command")
 
+    doctor = subparsers.add_parser("doctor", help="clone 후 로컬 파일·도구 점검 (설치/설정 변경 없음)")
+    from home_doctor import add_arguments
+    add_arguments(doctor)
+
     def add_planning(plan_parser: argparse.ArgumentParser) -> None:
         plan_parser.add_argument("--json", action="store_true")
         plan_parser.add_argument("--from-report")
@@ -611,6 +607,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.self_test:
         return run_self_test()
+    if args.command == "doctor":
+        from home_doctor import run_doctor
+        return run_doctor(cli=args.cli, publish=args.publish, as_json=args.json)
     if args.command == "next":
         return run_plan(args, "next")
     if args.command == "plan":

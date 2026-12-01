@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
+from verification_policy import SURFACES
+
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SKILL_ROOT = REPO_ROOT / ".agents" / "skills"
@@ -36,11 +38,9 @@ class SkillRoute:
 
 HARNESS_EVIDENCE = ("상태", "검증", "다음 행동")
 PLAN_EVIDENCE = ("인수 기준", "중단 조건", "다음 행동")
-WORK_ITEM_EVIDENCE = ("Work id", "App ownership", "Public seam", "Tests", "Verification", "Parallelism")
-TDD_EVIDENCE = ("최초 RED", "예상 RED 실패", "최소 GREEN")
 CONTRACT_EVIDENCE = ("계약 영향", "contract-reviewer: 게이트 결정")
 BACKEND_EVIDENCE = ("backendQualityCheck", "Coverage: >=90%", "Docs/OpenAPI")
-FRONTEND_EVIDENCE = ("cd apps/web && npm run test", "cd apps/web && npm run build")
+FRONTEND_EVIDENCE = tuple(check.command for check in SURFACES['frontend'].checks)
 DEBUG_EVIDENCE = ("차단 사유", "복구 순서", "검증")
 REVIEW_EVIDENCE = ("reviewer: 지적사항", "검증 공백", "잔여 위험")
 SECURITY_EVIDENCE = ("security-audit: 지적사항", "보안 잔여 위험")
@@ -153,6 +153,7 @@ def has_frontend(targets: tuple[str, ...]) -> bool:
 def routes_for(mode: str, targets: str | Iterable[str] | None = None) -> tuple[SkillRoute, ...]:
     target_set = normalize_targets(targets)
     routes: list[SkillRoute] = []
+    contract = any(SURFACES[name].contract for name in target_set if name in SURFACES)
 
     if mode == "next":
         routes.append(harness_route("next", "resolve worklog, report evidence, target filters, and next command boundaries."))
@@ -163,23 +164,19 @@ def routes_for(mode: str, targets: str | Iterable[str] | None = None) -> tuple[S
     if mode == "plan":
         routes.append(harness_route("plan", "render a non-mutating work-item execution brief and next dry-run command."))
         routes.append(route("planning", "plan", "primary", "produce the decision-complete work plan and acceptance criteria.", PLAN_EVIDENCE))
-        if has_backend(target_set) or has_frontend(target_set):
-            routes.append(route("vertical-slice-implementation", "plan", "support", "break the work into independently verifiable increments before implementation starts.", WORK_ITEM_EVIDENCE))
-        routes.append(route("tdd", "plan", "checkpoint", "define First RED, Expected RED failure, and Minimum GREEN before execution.", TDD_EVIDENCE))
-        if has_backend(target_set) or has_frontend(target_set):
+        if contract:
             routes.append(route("api-contract", "plan", "checkpoint", "check public API URL, request, response, unit, and error compatibility before implementation.", CONTRACT_EVIDENCE))
             routes.append(route("security-audit", "plan", "checkpoint", "surface security impact, secrets handling, and abuse paths before implementation.", SECURITY_EVIDENCE))
         return dedupe(routes)
 
     if mode == "execute":
         routes.append(harness_route("execute", "prepare target worktrees, inject skill contracts, collect verification, gate, commit, integration, and optional PR evidence."))
-        routes.append(route("tdd", "execute", "primary", "drive behavior changes through First RED, Expected RED failure, Minimum GREEN, and regression evidence.", TDD_EVIDENCE))
         if has_backend(target_set):
             routes.append(route("backend-api", "execute", "support", "apply apps/property-data Spring Boot, persistence, ingest, Flyway, and backendQualityCheck rules.", BACKEND_EVIDENCE))
-            routes.append(route("api-contract", "execute", "checkpoint", "preserve public API request, response, unit, and error contracts.", CONTRACT_EVIDENCE))
         if has_frontend(target_set):
             routes.append(route("frontend-web", "execute", "support", "apply apps/web Vite React, Kakao map, adapter, and map-first UI rules.", FRONTEND_EVIDENCE))
-            routes.append(route("api-contract", "execute", "checkpoint", "preserve frontend compatibility with public API URLs, fields, units, and error behavior.", CONTRACT_EVIDENCE))
+        if contract:
+            routes.append(route("api-contract", "execute", "checkpoint", "select the owning service contract using verification_policy.py; use CHATBOT_API_CONTRACT.md for AI/BFF.", CONTRACT_EVIDENCE))
         routes.append(route("systematic-debugging", "execute", "recovery", "use only when lint/test/build/hook/CI/runtime evidence fails and a reproducible loop is needed.", DEBUG_EVIDENCE, "not used when all verification passes."))
         routes.append(route("security-audit", "execute", "checkpoint", "apply secure-by-default rules and record security findings before completion evidence.", SECURITY_EVIDENCE))
         routes.append(route("code-review", "execute", "review", "perform findings-first local review before completion or PR evidence.", REVIEW_EVIDENCE))
@@ -189,15 +186,13 @@ def routes_for(mode: str, targets: str | Iterable[str] | None = None) -> tuple[S
         routes.append(harness_route("gate", "run read-only gate review against completed target diff and recorded evidence."))
         routes.append(route("code-review", "gate", "primary", "review completed diffs and evidence findings-first before completion or PR.", REVIEW_EVIDENCE))
         routes.append(route("security-audit", "gate", "checkpoint", "review the completed diff for security findings and record the security evidence line.", SECURITY_EVIDENCE))
-        routes.append(route("tdd", "gate", "checkpoint", "verify First RED validity and Minimum GREEN evidence when behavior changed.", TDD_EVIDENCE))
-        if has_backend(target_set) or has_frontend(target_set):
+        if contract:
             routes.append(route("api-contract", "gate", "checkpoint", "check contract-adjacent changes before gate Pass.", CONTRACT_EVIDENCE))
         return dedupe(routes)
 
     if mode == "recover":
         routes.append(harness_route("recover", "turn hook blocks and failed commands into a non-mutating recovery plan unless execution is explicitly requested."))
         routes.append(route("systematic-debugging", "recover", "primary", "reproduce the failing command or hook block, isolate root cause, and collect recovery evidence.", DEBUG_EVIDENCE))
-        routes.append(route("tdd", "recover", "checkpoint", "add or repair regression evidence when the root cause is behavior-related.", TDD_EVIDENCE, "not needed for evidence-only reruns."))
         routes.append(route("code-review", "recover", "review", "review the recovered diff and remaining verification gaps.", REVIEW_EVIDENCE))
         return dedupe(routes)
 
@@ -277,7 +272,7 @@ def run_self_test() -> int:
     all_routes = routes_for("execute", "both") + routes_for("plan", "backend") + routes_for("gate", "frontend")
     checks = [
         "home-search-harness" in execute,
-        "$tdd" in execute,
+        "$tdd" not in execute,
         "$backend-api" in execute,
         "$frontend-web" in execute,
         "$api-contract" in execute,
@@ -290,7 +285,9 @@ def run_self_test() -> int:
         "home-search-harness" in plan,
         "$planning" in plan,
         "$security-audit" in plan,
-        "$vertical-slice-implementation" in plan,
+        "$vertical-slice-implementation" not in plan,
+        "$vertical-slice-implementation" not in route_names('plan', 'both'),
+        "$tdd" not in planning_only,
         "$vertical-slice-implementation" not in planning_only,
         "$security-audit" not in planning_only,
         "$systematic-debugging" in recover,

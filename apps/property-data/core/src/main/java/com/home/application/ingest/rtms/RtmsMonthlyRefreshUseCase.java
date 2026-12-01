@@ -9,8 +9,6 @@ import com.home.domain.ingest.run.ExecutionCorrelationId;
 import com.home.domain.ingest.run.RtmsMonthlyRefreshRunStatus;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 
@@ -45,33 +43,19 @@ public class RtmsMonthlyRefreshUseCase {
     public RtmsMonthlyRefreshRunSummary refresh(
             String lawdCd, String dealYmd, ExecutionCorrelationId executionCorrelationId) {
         RtmsApartmentTradeRequest currentRequest = new RtmsApartmentTradeRequest(lawdCd, dealYmd, 1);
-        return refreshMonth(ingestService, currentRequest, executionCorrelationId);
-    }
-
-    public RtmsMonthlyRefreshReport refresh(RtmsMonthlyRefreshPlan plan) {
-        Objects.requireNonNull(plan, "plan is required");
-        List<RtmsMonthlyRefreshRunSummary> summaries = new ArrayList<>();
-        for (RtmsApartmentTradeRequest request : plan.monthlyRequests()) {
-            summaries.add(refreshMonth(ingestService, request, null));
-        }
-        return new RtmsMonthlyRefreshReport(summaries);
+        return refreshMonth(currentRequest, executionCorrelationId);
     }
 
     private RtmsMonthlyRefreshRunSummary refreshMonth(
-            OpenApiTradeIngestService ingestService,
-            RtmsApartmentTradeRequest firstRequest,
-            ExecutionCorrelationId executionCorrelationId) {
+            RtmsApartmentTradeRequest firstRequest, ExecutionCorrelationId executionCorrelationId) {
         Instant startedAt = clock.instant();
-        MonthlyRefreshOutcome outcome = executeMonth(ingestService, firstRequest, startedAt, executionCorrelationId);
+        MonthlyRefreshOutcome outcome = executeMonth(firstRequest, startedAt, executionCorrelationId);
         RtmsIngestRunRecord saved = ingestRunRepository.save(outcome.toRecord(executionCorrelationId));
         return outcome.toSummary(saved.id());
     }
 
     private MonthlyRefreshOutcome executeMonth(
-            OpenApiTradeIngestService ingestService,
-            RtmsApartmentTradeRequest firstRequest,
-            Instant startedAt,
-            ExecutionCorrelationId executionCorrelationId) {
+            RtmsApartmentTradeRequest firstRequest, Instant startedAt, ExecutionCorrelationId executionCorrelationId) {
         RtmsApartmentTradeRequest currentRequest = firstRequest;
         IngestResult total = IngestResult.empty();
         int pageCount = 0;

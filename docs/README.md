@@ -1,15 +1,17 @@
 # Home Search Migration Docs
 
 
-## Fixed Paths
+## Checkout Paths
 
-- Source backend: `/Users/gwongwangjae/IdeaProjects/home-server`
-- Source frontend: `/Users/gwongwangjae/frontend/home-client`
-- Migration target: `/Users/gwongwangjae/home-search`
+- Source backend: optional `home-server` checkout (`HOME_SEARCH_SOURCE_BACKEND`).
+- Source frontend: optional `home-client` checkout (`HOME_SEARCH_SOURCE_FRONTEND`).
+- Migration target: the current Home Search Git checkout.
 
-These paths are the anchors for every migration document. If a document
-mentions "source backend", "source frontend", or "target repository", it means
-the paths above.
+These names are the anchors for migration documents. Absolute developer paths
+in earlier migration documents record the original migration environment; they
+are not installation prerequisites. Resolve target paths against the current
+checkout and source paths through the optional references above. See
+[AGENT_WORKFLOW.md](AGENT_WORKFLOW.md) for fresh-clone setup.
 
 ## Project Goal
 
@@ -49,7 +51,7 @@ disabled by default until its per-feature rollout gates pass.
 ## Target Repository Shape
 
 ```text
-/Users/gwongwangjae/home-search
+home-search/
 ├── docs/
 ├── apps/
 │   ├── admin/
@@ -141,6 +143,10 @@ chatbot overlay에서만 연결된다. 두 서비스는
 37. [ADR 0011](adr/0011-budget-production-single-node-profile.md)
 
 ## Non-Negotiable Decisions
+
+Agent workflow, service-to-check routing, and approved-scope lookup are documented
+in [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md). This operational guide does not replace
+the product/API/data authorities listed above.
 
 - Main API URLs stay stable.
 - Backend behavior outside the map and trade-data surface is not migrated

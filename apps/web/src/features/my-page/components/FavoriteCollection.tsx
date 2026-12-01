@@ -26,8 +26,6 @@ export function FavoriteCollection({
     return (
       <RequestStateNotice
         state="error"
-        loadingMessage=""
-        emptyMessage=""
         feedback={getUserFeedback('FAVORITES_UNAVAILABLE')}
         onRetry={collection.retry}
       />
@@ -47,8 +45,6 @@ export function FavoriteCollection({
       {collection.refreshFeedback == null ? null : (
         <RequestStateNotice
           state="error"
-          loadingMessage=""
-          emptyMessage=""
           feedback={getUserFeedback(collection.refreshFeedback)}
           onRetry={collection.retry}
         />

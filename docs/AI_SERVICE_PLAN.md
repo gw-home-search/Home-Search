@@ -227,7 +227,7 @@ cd apps/ai && uv sync --frozen --group test && uv run pytest
 cd apps/chat-bff && ./gradlew chatBffQualityCheck --no-daemon --stacktrace
 cd apps/property-data && ./gradlew backendQualityCheck --no-daemon --stacktrace
 cd apps/web && npm run lint && npm run test && npm run build
-.github/scripts/test-classify-changes.sh
+python3 .codex/harness/test_workflow_policy.py ChangeClassificationTests
 infra/nginx/test-property-public.sh
 infra/postgres/verify-service-boundaries.sh
 ```

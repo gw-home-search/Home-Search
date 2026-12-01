@@ -7,6 +7,7 @@ tmp_dir="$(mktemp -d)"
 cleanup() { find "${tmp_dir}" -depth -delete 2>/dev/null || true; }
 trap cleanup EXIT
 mkdir -p "${tmp_dir}/bin" "${tmp_dir}/staging"
+printf keep >"${tmp_dir}/staging/sibling"
 
 cat >"${tmp_dir}/bin/home-search-db-backup" <<'FAKE'
 #!/usr/bin/env bash
@@ -26,8 +27,6 @@ chmod +x "${patched}"
 PATH="${tmp_dir}/bin:${PATH}" HOME_BACKUP_TIMESTAMP=20260729T010203Z "${patched}" >"${tmp_dir}/out"
 [[ ! -e "${tmp_dir}/staging/20260729T010203Z" ]]
 grep -Fq '"metric":"backup_run_success"' "${tmp_dir}/out"
-grep -Fq "[[ \"\${STAGING_ROOT}\" == '/backup-staging' ]]" "${script}"
-grep -Fq 'find "${resolved_run}" -depth -delete' "${script}"
-! grep -Eq 'find .*STAGING_ROOT.*-delete|rm -rf' "${script}"
+[[ -d "${tmp_dir}/staging" && "$(cat "${tmp_dir}/staging/sibling")" == keep ]]
 
 echo '상태: Pass - budget backup은 검증된 run 디렉터리만 정리합니다.'

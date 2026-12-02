@@ -7,9 +7,6 @@ import argparse
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
-
-ROOT = Path(__file__).resolve().parents[2]
 
 
 def forbidden_path(path: str) -> str | None:
@@ -42,16 +39,13 @@ def run_self_test() -> int:
         not check_paths(['apps/property-data/EnvPasswordSource.java', 'apps/property-data/ExternalApiCredentialProperties.java']),
         all(check_paths([path]) for path in ('.env.local', 'apps/web/dist/app.js', 'client-credential.json', 'id_rsa')),
     ]
-    cache = ROOT / '.cache'
-    cache.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='pr-lint-', dir=cache) as directory:
-        changed = Path(directory) / 'changed.nul'
-        for paths, expected in ((['docs/AGENT_WORKFLOW.md'], 0), (['.env.local'], 1)):
-            changed.write_bytes(b'\0'.join(path.encode() for path in paths))
-            result = subprocess.run([
-                sys.executable, str(Path(__file__).resolve()), '--changed-files-nul', str(changed),
-            ], capture_output=True, text=True, check=False)
-            checks.append(result.returncode == expected and 'Traceback' not in result.stderr)
+    for paths, expected in ((['docs/AGENT_WORKFLOW.md'], 0), (['.env.local'], 1)):
+        result = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve())],
+            input=b'\0'.join(path.encode() for path in paths),
+            capture_output=True, check=False,
+        )
+        checks.append(result.returncode == expected and b'Traceback' not in result.stderr)
     if all(checks):
         print('self-test passed: pr_lint')
         return 0
@@ -61,15 +55,14 @@ def run_self_test() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description='변경 파일의 민감정보·생성물 경로 점검')
-    parser.add_argument('--changed-files-nul')
     parser.add_argument('--self-test', action='store_true')
     args = parser.parse_args()
     if args.self_test:
         return run_self_test()
-    if not args.changed_files_nul:
-        parser.error('--changed-files-nul을 지정하세요.')
+    if sys.stdin.isatty():
+        parser.error('NUL로 구분한 변경 파일 목록을 표준입력으로 전달하세요.')
     try:
-        paths = [path.decode() for path in Path(args.changed_files_nul).read_bytes().split(b'\0') if path]
+        paths = [path.decode() for path in sys.stdin.buffer.read().split(b'\0') if path]
         errors = check_paths(paths)
     except (OSError, ValueError) as exc:
         print(f'pr-lint 입력 읽기 실패: {exc}', file=sys.stderr)

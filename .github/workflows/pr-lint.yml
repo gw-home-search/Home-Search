@@ -17,18 +17,13 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Collect changed files
+      - name: Check unsafe changed paths
         shell: bash
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=1 origin \
             "${{ github.event.pull_request.base.sha }}"
-          git diff --name-only -z FETCH_HEAD HEAD > changed-files.nul
-
-      - name: Check unsafe changed paths
-        run: |
-          python3 .codex/harness/pr_lint.py \
-            --changed-files-nul changed-files.nul
+          git diff --name-only -z FETCH_HEAD HEAD | python3 .codex/harness/pr_lint.py
 
   workflow-policy-test:
     name: workflow-policy-test

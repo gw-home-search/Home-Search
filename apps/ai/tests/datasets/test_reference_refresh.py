@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from ai_service.datasets import reference_refresh
 from ai_service.datasets.reference_refresh import _SOURCE_DEFINITIONS, run
-from ai_service.datasets.school_location_ingest import SchoolLocationIngestReport
+from ai_service.datasets.models import IngestReport
 from tests.datasets.test_school_location_ingest import _result
 
 
@@ -31,7 +31,7 @@ def test_school_source_uses_wrapper_and_prints_bounded_report(capsys) -> None:
     exit_code = run(
         ["--source", "edu.school-location"],
         {},
-        school_refresh=lambda _environment: SchoolLocationIngestReport(
+        school_refresh=lambda _environment: IngestReport(
             result=_result(), page_count=17, raw_row_count=17
         ),
     )
@@ -50,7 +50,7 @@ def test_priority_family_continues_after_each_unready_source(capsys) -> None:
     exit_code = run(
         ["--family", "priority"],
         {},
-        school_refresh=lambda _environment: SchoolLocationIngestReport(
+        school_refresh=lambda _environment: IngestReport(
             result=_result(), page_count=17, raw_row_count=17
         ),
     )
@@ -68,7 +68,7 @@ def test_school_refresher_receives_only_its_required_secret_and_shared_runtime(c
 
     def school_refresh(environment):
         received.update(environment)
-        return SchoolLocationIngestReport(result=_result(), page_count=17, raw_row_count=17)
+        return IngestReport(result=_result(), page_count=17, raw_row_count=17)
 
     exit_code = run(
         ["--source", "edu.school-location"],
@@ -143,7 +143,7 @@ def test_approved_neis_source_uses_static_override_and_only_neis_secret(monkeypa
 
     def refresh(environment):
         received.update(environment)
-        return SchoolLocationIngestReport(
+        return IngestReport(
             result=replace(
                 _result(), source_id="edu.academy-registry", source_date=None,
                 observed_at=_result().collected_at, temporal_basis="OBSERVED_AT",

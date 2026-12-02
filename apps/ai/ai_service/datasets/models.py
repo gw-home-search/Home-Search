@@ -176,6 +176,13 @@ class LifecycleResult:
 
 
 @dataclass(frozen=True)
+class IngestReport:
+    result: LifecycleResult
+    page_count: int
+    raw_row_count: int
+
+
+@dataclass(frozen=True)
 class RejectedRow:
     row_number: int
     reason_code: str

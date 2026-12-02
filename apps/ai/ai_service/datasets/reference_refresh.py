@@ -8,19 +8,16 @@ from pathlib import Path
 from typing import Callable
 
 from .contracts import LicenseNotApprovedError, load_reference_source_catalog
-from .childcare_ingest import (
-    ChildcareIngestReport,
-    ingest_from_environment as ingest_childcare,
-)
+from .models import IngestReport
+from .childcare_ingest import ingest_from_environment as ingest_childcare
 from .school_location_ingest import (
     SchoolLocationConfigurationError,
-    SchoolLocationIngestReport,
     ingest_from_environment,
 )
-from .academy_registry_ingest import AcademyRegistryIngestReport, ingest_from_environment as ingest_academy_registry
-from .large_store_ingest import LargeStoreIngestReport, ingest_from_environment as ingest_large_store
-from .rail_station_ingest import RailStationIngestReport, ingest_from_environment as ingest_rail_station
-from .sbiz_academy_ingest import SbizAcademyIngestReport, ingest_from_environment as ingest_sbiz_academy
+from .academy_registry_ingest import ingest_from_environment as ingest_academy_registry
+from .large_store_ingest import ingest_from_environment as ingest_large_store
+from .rail_station_ingest import ingest_from_environment as ingest_rail_station
+from .sbiz_academy_ingest import ingest_from_environment as ingest_sbiz_academy
 
 
 _CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "reference_sources.toml"
@@ -58,18 +55,13 @@ class RefreshFailure:
     configuration: bool
 
 
-ReferenceIngestReport = (
-    SchoolLocationIngestReport | AcademyRegistryIngestReport | LargeStoreIngestReport
-    | SbizAcademyIngestReport | RailStationIngestReport
-    | ChildcareIngestReport
-)
-RefreshOutcome = ReferenceIngestReport | RefreshFailure
+RefreshOutcome = IngestReport | RefreshFailure
 
 
 @dataclass(frozen=True)
 class SourceDefinition:
     source_id: str
-    refresh: Callable[[Mapping[str, str]], ReferenceIngestReport]
+    refresh: Callable[[Mapping[str, str]], IngestReport]
 
 
 _SOURCE_DEFINITIONS = (
@@ -86,9 +78,9 @@ def run(
     arguments: Sequence[str],
     environment: Mapping[str, str],
     *,
-    school_refresh: Callable[[Mapping[str, str]], SchoolLocationIngestReport] = ingest_from_environment,
+    school_refresh: Callable[[Mapping[str, str]], IngestReport] = ingest_from_environment,
     refreshers: Mapping[
-        str, Callable[[Mapping[str, str]], ReferenceIngestReport]
+        str, Callable[[Mapping[str, str]], IngestReport]
     ] | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(prog="home-ai-reference-refresh")

@@ -6,7 +6,7 @@ from uuid import UUID
 
 import pytest
 
-from ai_service.datasets.models import AcquisitionRecord, LifecycleResult
+from ai_service.datasets.models import AcquisitionRecord, IngestReport, LifecycleResult
 from ai_service.datasets.postgres import SourceRefreshAlreadyRunning
 from ai_service.datasets.school_location_client import (
     CollectedSchoolBundle,
@@ -14,7 +14,6 @@ from ai_service.datasets.school_location_client import (
 )
 from ai_service.datasets.school_location_ingest import (
     SchoolLocationConfigurationError,
-    SchoolLocationIngestReport,
     ingest_from_environment,
     main,
 )
@@ -315,7 +314,7 @@ def test_ingest_rejects_invalid_importer_boundary_before_external_calls(
 def test_main_prints_bounded_success_report(monkeypatch, capsys) -> None:
     monkeypatch.setattr(
         "ai_service.datasets.school_location_ingest.ingest_from_environment",
-        lambda _environment: SchoolLocationIngestReport(
+        lambda _environment: IngestReport(
             result=_result(), page_count=1, raw_row_count=17
         ),
     )

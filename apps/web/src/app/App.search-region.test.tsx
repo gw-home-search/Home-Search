@@ -44,6 +44,40 @@ describe('App 검색과 지역', () => {
     unmount(root);
   });
 
+  it('같은 지역 URL을 선택해도 검색을 끝내고 늦은 추천 응답을 무시한다', async () => {
+    const suggestionRequest = deferred<Response>();
+    const fetchMock = vi.fn<typeof fetch>((input) => (
+      String(input).includes('/api/v1/search/complexes/suggestions?q=Sample')
+        ? suggestionRequest.promise
+        : Promise.resolve(jsonResponse([]))
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+    const { root, rootElement } = await renderApp();
+    await flushAsyncState();
+    const input = rootElement.querySelector<HTMLInputElement>('input[aria-label="단지 검색"]');
+    await act(async () => {
+      if (input) {
+        input.value = 'Sample';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+    await waitForMillis(350);
+    expect(window.location.pathname).toBe('/');
+    expect(rootElement.querySelector<HTMLElement>('#exploration-panel')?.dataset.sidebarMode).toBe('search');
+
+    await act(async () => rootElement.querySelector<HTMLAnchorElement>('a[aria-label="지역 탐색"]')?.click());
+    expect(window.location.pathname).toBe('/');
+    expect(rootElement.querySelector<HTMLElement>('#exploration-panel')?.dataset.sidebarMode).toBe('region');
+    expect(input?.value).toBe('Sample');
+    const request = fetchMock.mock.calls.find(([url]) => String(url).includes('/complexes/suggestions?q=Sample'));
+    expect(request?.[1]?.signal?.aborted).toBe(true);
+
+    await act(async () => suggestionRequest.resolve(jsonResponse([])));
+    await flushAsyncState();
+    expect(rootElement.querySelector<HTMLElement>('#exploration-panel')?.dataset.sidebarMode).toBe('region');
+    unmount(root);
+  });
+
   it('단지 입력은 debounce suggestion만 호출하고 submit 후 검색 목록 모드로 전환한다', async () => {
     const fetchMock = vi.fn((url: RequestInfo | URL) => {
       const requestUrl = String(url);
@@ -271,6 +305,11 @@ describe('App 검색과 지역', () => {
     );
     expect(rootElement.querySelector('[aria-label="단지 상세 패널"]')).not.toBeNull();
     expect(rootElement.textContent).toContain('Sample complex name');
+
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="상세에서 뒤로가기"]')?.click());
+    expect(rootElement.querySelector<HTMLElement>('#exploration-panel')?.dataset.sidebarMode).toBe('search');
+    expect(searchInput?.value).toBe('Sample');
+    expect(rootElement.querySelector('button[aria-label="검색 결과 선택 Sample Apartment"]')).not.toBeNull();
 
     unmount(root);
   });

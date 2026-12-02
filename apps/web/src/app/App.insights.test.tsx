@@ -7,6 +7,7 @@ import {
   jsonResponse,
   renderApp,
   resetAppTestState,
+  submitForm,
   unmount,
   waitForMillis,
 } from './appTestHarness';
@@ -300,6 +301,41 @@ describe('App 지도 인사이트 통합', () => {
     expect(rootElement.textContent).toContain('이전 최고(6.01) 24억 4,000만원 → 25억 5,000만원');
     expect(rootElement.textContent).toContain('금액차 +1억 1,000만원');
 
+    unmount(root);
+  });
+
+  it('검색 중 인사이트 모드를 선택하면 검색을 종료하고 늦은 응답이 선택한 화면을 덮지 않는다', async () => {
+    window.history.pushState({}, '', '/insights?metric=fall&scope=SIDO&regionCode=11');
+    const searchRequest = deferred<Response>();
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const url = String(input);
+      if (url.includes('/api/v1/search/complexes?q=Sample')) return searchRequest.promise;
+      if (url.includes('/api/v1/insights/trades/weekly')) return Promise.resolve(jsonResponse(insightResponse()));
+      return Promise.resolve(jsonResponse([]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { root, rootElement } = await renderApp();
+    await flushAsyncState();
+    const input = rootElement.querySelector<HTMLInputElement>('input[aria-label="단지 검색"]');
+    await act(async () => {
+      if (input) input.value = 'Sample';
+      submitForm(rootElement.querySelector('form[aria-label="단지 검색"]'));
+    });
+    expect(rootElement.querySelector<HTMLElement>('#exploration-panel')?.dataset.sidebarMode).toBe('search');
+
+    await act(async () => rootElement.querySelector<HTMLAnchorElement>('a[aria-label="상승 인사이트"]')?.click());
+    await flushAsyncState();
+
+    expect(new URLSearchParams(window.location.search).get('metric')).toBe('rise');
+    expect(new URLSearchParams(window.location.search).get('regionCode')).toBe('11');
+    expect(rootElement.querySelector<HTMLElement>('#exploration-panel')?.dataset.sidebarMode).toBe('insight');
+    expect(input?.value).toBe('Sample');
+    const request = fetchMock.mock.calls.find(([url]) => String(url).includes('/api/v1/search/complexes?q=Sample'));
+    expect(request?.[1]?.signal?.aborted).toBe(true);
+
+    await act(async () => searchRequest.resolve(jsonResponse([])));
+    await flushAsyncState();
+    expect(rootElement.querySelector<HTMLElement>('#exploration-panel')?.dataset.sidebarMode).toBe('insight');
     unmount(root);
   });
 

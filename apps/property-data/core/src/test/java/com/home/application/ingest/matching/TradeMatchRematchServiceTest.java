@@ -397,14 +397,8 @@ class TradeMatchRematchServiceTest {
         private final List<TradeMatchEvidenceCommand> savedCommands = new ArrayList<>();
 
         @Override
-        public TradeMatchEvidenceRecord save(TradeMatchEvidenceCommand command) {
+        public void save(TradeMatchEvidenceCommand command) {
             savedCommands.add(command);
-            return null;
-        }
-
-        @Override
-        public Optional<TradeMatchEvidenceRecord> findByRawIngestId(Long rawIngestId) {
-            return Optional.empty();
         }
     }
 

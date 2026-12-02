@@ -35,7 +35,7 @@ class ChangeClassificationTests(unittest.TestCase):
             'apps/ai/ai_service/example.py': {'ai'},
             'apps/chat-bff/example.java': {'chat-bff'},
             'apps/ml/example.py': {'ml'},
-            'libs/rtms-ingest-core/example.java': {'backend', 'source-data'},
+            'libs/rtms-ingest-core/example.java': {'backend'},
             'libs/security-jwt-core/example.java': {'backend', 'admin-service', 'user-service', 'chat-bff'},
             'libs/user-auth-contract/example.java': {'user-service', 'chat-bff'},
             'tools/eslint/example.mjs': {'frontend', 'admin-web'},

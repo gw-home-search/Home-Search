@@ -13,13 +13,6 @@ public enum TradeMatchStatus {
     UNMATCHED;
 
     /**
-     * normalized trade 생성이 가능한 매칭 성공 상태인지 판단한다.
-     */
-    public boolean isMatched() {
-        return this == MATCHED || this == MATCHED_NAME_VARIANT;
-    }
-
-    /**
      * PNU는 맞지만 단지명 표기 차이를 허용한 매칭인지 판단한다.
      */
     public boolean isMatchedNameVariant() {

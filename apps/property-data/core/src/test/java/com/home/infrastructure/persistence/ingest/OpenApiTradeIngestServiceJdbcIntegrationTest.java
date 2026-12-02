@@ -7,7 +7,6 @@ import com.home.application.coordinate.lookup.CoordinateSourceFirstParcelCoordin
 import com.home.application.coordinate.lookup.ParcelCoordinate;
 import com.home.application.coordinate.lookup.ParcelCoordinateResolver;
 import com.home.application.ingest.matching.ComplexMasterBootstrapper;
-import com.home.application.ingest.matching.TradeMatchEvidenceRecord;
 import com.home.application.ingest.raw.RawReceiptService;
 import com.home.application.ingest.raw.RawTradeIngestRecord;
 import com.home.application.ingest.rtms.RtmsApartmentTradePage;
@@ -37,6 +36,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -223,12 +223,12 @@ class OpenApiTradeIngestServiceJdbcIntegrationTest extends JdbcPostgresTestSuppo
         assertThat(rawRepository.findByStatus(RawTradeIngestStatus.NORMALIZED)).hasSize(1);
         assertThat(rawRepository.findByStatus(RawTradeIngestStatus.DUPLICATE)).hasSize(1);
         assertThat(firstRawCreatedAt()).isBeforeOrEqualTo(firstTradeCreatedAt());
-        TradeMatchEvidenceRecord evidence = firstEvidence(evidenceRepository);
-        assertThat(evidence.matchStatus()).isEqualTo(TradeMatchStatus.MATCHED);
-        assertThat(evidence.matchPath()).isEqualTo("APTSEQ");
-        assertThat(evidence.derivedPnu()).isEqualTo("1168010300101400001");
-        assertThat(evidence.candidateCount()).isEqualTo(1);
-        assertThat(evidence.candidateComplexIds()).containsExactly(501L);
+        var evidence = firstEvidence();
+        assertThat(evidence.get("match_status")).isEqualTo(TradeMatchStatus.MATCHED.name());
+        assertThat(evidence.get("match_path")).isEqualTo("APTSEQ");
+        assertThat(evidence.get("derived_pnu")).isEqualTo("1168010300101400001");
+        assertThat(evidence.get("candidate_count")).isEqualTo(1);
+        assertThat(evidence.get("candidate_ids")).isEqualTo("[501]");
     }
 
     @Test
@@ -276,11 +276,11 @@ class OpenApiTradeIngestServiceJdbcIntegrationTest extends JdbcPostgresTestSuppo
                     assertThat(record.failureReason()).contains("APT-501");
                     assertThat(record.failureReason()).contains("1168010300109990001");
                 });
-        TradeMatchEvidenceRecord evidence = firstEvidence(evidenceRepository);
-        assertThat(evidence.matchStatus()).isEqualTo(TradeMatchStatus.PNU_CONFLICT);
-        assertThat(evidence.derivedPnu()).isEqualTo("1168010300109990001");
-        assertThat(evidence.candidateCount()).isEqualTo(1);
-        assertThat(evidence.candidateComplexIds()).containsExactly(501L);
+        var evidence = firstEvidence();
+        assertThat(evidence.get("match_status")).isEqualTo(TradeMatchStatus.PNU_CONFLICT.name());
+        assertThat(evidence.get("derived_pnu")).isEqualTo("1168010300109990001");
+        assertThat(evidence.get("candidate_count")).isEqualTo(1);
+        assertThat(evidence.get("candidate_ids")).isEqualTo("[501]");
     }
 
     @Test
@@ -733,11 +733,11 @@ class OpenApiTradeIngestServiceJdbcIntegrationTest extends JdbcPostgresTestSuppo
         assertThat(result.normalizedInserted()).isZero();
         assertThat(result.matchFailed()).isEqualTo(1);
         assertThat(tradeCount()).isZero();
-        TradeMatchEvidenceRecord evidence = firstEvidence(evidenceRepository);
-        assertThat(evidence.matchStatus()).isEqualTo(TradeMatchStatus.PNU_CONFLICT);
-        assertThat(evidence.derivedPnu()).isEqualTo("1168010300109990001");
-        assertThat(evidence.candidateCount()).isEqualTo(1);
-        assertThat(evidence.candidateComplexIds()).containsExactly(501L);
+        var evidence = firstEvidence();
+        assertThat(evidence.get("match_status")).isEqualTo(TradeMatchStatus.PNU_CONFLICT.name());
+        assertThat(evidence.get("derived_pnu")).isEqualTo("1168010300109990001");
+        assertThat(evidence.get("candidate_count")).isEqualTo(1);
+        assertThat(evidence.get("candidate_ids")).isEqualTo("[501]");
         assertThat(complexAliasCount("APT-501", "RTMS_APT_NAME", "conflictingaliasname"))
                 .isZero();
     }
@@ -764,10 +764,10 @@ class OpenApiTradeIngestServiceJdbcIntegrationTest extends JdbcPostgresTestSuppo
         assertThat(result.normalizedInserted()).isZero();
         assertThat(result.matchFailed()).isEqualTo(1);
         assertThat(tradeCount()).isZero();
-        TradeMatchEvidenceRecord evidence = firstEvidence(evidenceRepository);
-        assertThat(evidence.matchStatus()).isEqualTo(TradeMatchStatus.NAME_CONFLICT);
-        assertThat(evidence.candidateCount()).isEqualTo(1);
-        assertThat(evidence.candidateComplexIds()).containsExactly(501L);
+        var evidence = firstEvidence();
+        assertThat(evidence.get("match_status")).isEqualTo(TradeMatchStatus.NAME_CONFLICT.name());
+        assertThat(evidence.get("candidate_count")).isEqualTo(1);
+        assertThat(evidence.get("candidate_ids")).isEqualTo("[501]");
     }
 
     @Test
@@ -792,10 +792,10 @@ class OpenApiTradeIngestServiceJdbcIntegrationTest extends JdbcPostgresTestSuppo
         assertThat(result.normalizedInserted()).isEqualTo(1);
         assertThat(result.matchFailed()).isZero();
         assertThat(tradeCount()).isEqualTo(1);
-        TradeMatchEvidenceRecord evidence = firstEvidence(evidenceRepository);
-        assertThat(evidence.matchStatus()).isEqualTo(TradeMatchStatus.MATCHED_NAME_VARIANT);
-        assertThat(evidence.matchPath()).isEqualTo("APTSEQ");
-        assertThat(evidence.matchedComplexId()).isEqualTo(501L);
+        var evidence = firstEvidence();
+        assertThat(evidence.get("match_status")).isEqualTo(TradeMatchStatus.MATCHED_NAME_VARIANT.name());
+        assertThat(evidence.get("match_path")).isEqualTo("APTSEQ");
+        assertThat(evidence.get("matched_complex_id")).isEqualTo(501L);
         assertThat(complexAliasCount("APT-501", "RTMS_APT_NAME", "observedsampletower"))
                 .isEqualTo(1);
         assertThat(complexMasterNames("APT-501")).containsEntry("name", "Sample Apartment");
@@ -827,10 +827,10 @@ class OpenApiTradeIngestServiceJdbcIntegrationTest extends JdbcPostgresTestSuppo
         assertThat(result.normalizedInserted()).isZero();
         assertThat(result.matchFailed()).isEqualTo(1);
         assertThat(tradeCount()).isZero();
-        TradeMatchEvidenceRecord evidence = firstEvidence(evidenceRepository);
-        assertThat(evidence.matchStatus()).isEqualTo(TradeMatchStatus.AMBIGUOUS);
-        assertThat(evidence.candidateCount()).isEqualTo(2);
-        assertThat(evidence.candidateComplexIds()).containsExactly(501L, 502L);
+        var evidence = firstEvidence();
+        assertThat(evidence.get("match_status")).isEqualTo(TradeMatchStatus.AMBIGUOUS.name());
+        assertThat(evidence.get("candidate_count")).isEqualTo(2);
+        assertThat(evidence.get("candidate_ids")).isEqualTo("[501, 502]");
     }
 
     @Test
@@ -855,10 +855,10 @@ class OpenApiTradeIngestServiceJdbcIntegrationTest extends JdbcPostgresTestSuppo
         assertThat(result.normalizedInserted()).isZero();
         assertThat(result.matchFailed()).isEqualTo(1);
         assertThat(tradeCount()).isZero();
-        TradeMatchEvidenceRecord evidence = firstEvidence(evidenceRepository);
-        assertThat(evidence.matchStatus()).isEqualTo(TradeMatchStatus.PNU_UNAVAILABLE);
-        assertThat(evidence.derivedPnu()).isNull();
-        assertThat(evidence.pnuUnavailableReason()).isEqualTo("invalid jibun");
+        var evidence = firstEvidence();
+        assertThat(evidence.get("match_status")).isEqualTo(TradeMatchStatus.PNU_UNAVAILABLE.name());
+        assertThat(evidence.get("derived_pnu")).isNull();
+        assertThat(evidence.get("pnu_unavailable_reason")).isEqualTo("invalid jibun");
     }
 
     private OpenApiTradeItem rtmsItem(String dealAmount) {
@@ -1132,12 +1132,12 @@ class OpenApiTradeIngestServiceJdbcIntegrationTest extends JdbcPostgresTestSuppo
                 .single();
     }
 
-    private TradeMatchEvidenceRecord firstEvidence(JdbcTradeMatchEvidenceRepository repository) {
-        Long rawIngestId = jdbcClient
-                .sql("SELECT id FROM raw_trade_ingest ORDER BY id LIMIT 1")
-                .query(Long.class)
-                .single();
-        return repository.findByRawIngestId(rawIngestId).orElseThrow();
+    private Map<String, Object> firstEvidence() {
+        return jdbcClient.sql("""
+                SELECT *, candidate_complex_ids::text AS candidate_ids
+                FROM trade_match_evidence
+                WHERE raw_ingest_id = (SELECT id FROM raw_trade_ingest ORDER BY id LIMIT 1)
+                """).query().singleRow();
     }
 
     private long tradeMatchEvidenceCount() {

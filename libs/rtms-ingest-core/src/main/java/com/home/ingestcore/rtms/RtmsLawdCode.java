@@ -1,7 +1,5 @@
 package com.home.ingestcore.rtms;
 
-import java.util.Optional;
-
 /**
  * RTMS API와 raw ingest batch를 식별하는 5자리 법정동 시군구 코드입니다.
  */
@@ -12,10 +10,6 @@ public record RtmsLawdCode(String value) {
 
     public static RtmsLawdCode of(String value) {
         return new RtmsLawdCode(value);
-    }
-
-    public static Optional<RtmsLawdCode> optional(String value) {
-        return value == null || value.isBlank() ? Optional.empty() : Optional.of(of(value));
     }
 
     public RtmsLawdCode {

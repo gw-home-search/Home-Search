@@ -39,10 +39,6 @@ public record BuildingRegisterRecord(
                 vlRat);
     }
 
-    public boolean isAggregateTitleFor(String rootManagementKey) {
-        return isAggregateTitle() && rootManagementKey != null && rootManagementKey.equals(parentManagementKey);
-    }
-
     public boolean isAggregateTitle() {
         return registerKindCode == 2 || registerKindCode == 3;
     }

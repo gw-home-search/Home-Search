@@ -180,10 +180,15 @@ class TradeMatchRematchServiceJdbcIntegrationTest extends JdbcPostgresTestSuppor
         assertThat(rawRepository.findByStatus(RawTradeIngestStatus.NORMALIZED))
                 .singleElement()
                 .satisfies(raw -> assertThat(raw.id()).isEqualTo(93001L));
-        assertThat(evidenceRepository.findByRawIngestId(93001L)).hasValueSatisfying(evidence -> {
-            assertThat(evidence.matchStatus()).isEqualTo(TradeMatchStatus.MATCHED);
-            assertThat(evidence.matchedComplexId()).isEqualTo(501L);
-        });
+        var evidence = jdbcClient
+                .sql(
+                        "SELECT match_status, matched_complex_id FROM trade_match_evidence WHERE raw_ingest_id = :rawIngestId")
+                .param("rawIngestId", 93001L)
+                .query()
+                .singleRow();
+        assertThat(evidence)
+                .containsEntry("match_status", TradeMatchStatus.MATCHED.name())
+                .containsEntry("matched_complex_id", 501L);
     }
 
     @Test
@@ -243,10 +248,15 @@ class TradeMatchRematchServiceJdbcIntegrationTest extends JdbcPostgresTestSuppor
         assertThat(rawRepository.findByStatus(RawTradeIngestStatus.NORMALIZED))
                 .singleElement()
                 .satisfies(raw -> assertThat(raw.id()).isEqualTo(93002L));
-        assertThat(evidenceRepository.findByRawIngestId(93002L)).hasValueSatisfying(evidence -> {
-            assertThat(evidence.matchStatus()).isEqualTo(TradeMatchStatus.MATCHED);
-            assertThat(evidence.matchedComplexPk()).isEqualTo("RTMS:APT-501");
-        });
+        var evidence = jdbcClient
+                .sql(
+                        "SELECT match_status, matched_complex_pk FROM trade_match_evidence WHERE raw_ingest_id = :rawIngestId")
+                .param("rawIngestId", 93002L)
+                .query()
+                .singleRow();
+        assertThat(evidence)
+                .containsEntry("match_status", TradeMatchStatus.MATCHED.name())
+                .containsEntry("matched_complex_pk", "RTMS:APT-501");
     }
 
     @SuppressWarnings("unchecked")

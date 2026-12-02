@@ -20,11 +20,4 @@ public enum CoordinateSource {
     public boolean matches(String value) {
         return storedValue().equals(value);
     }
-
-    /**
-     * 이 source가 건물 footprint 기반 표시 좌표인지 판단한다.
-     */
-    public boolean isBuildingFootprint() {
-        return this == BUILDING_FOOTPRINT;
-    }
 }

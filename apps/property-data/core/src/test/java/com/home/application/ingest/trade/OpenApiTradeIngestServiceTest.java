@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.home.application.ingest.matching.ComplexMasterBootstrapper;
 import com.home.application.ingest.matching.ComplexMatchResult;
 import com.home.application.ingest.matching.TradeMatchEvidenceCommand;
-import com.home.application.ingest.matching.TradeMatchEvidenceRecord;
 import com.home.application.ingest.matching.TradeMatchEvidenceRepository;
 import com.home.application.ingest.normalization.NormalizedTradeCommand;
 import com.home.application.ingest.normalization.NormalizedTradeRepository;
@@ -447,14 +446,8 @@ class OpenApiTradeIngestServiceTest {
         private final List<TradeMatchEvidenceCommand> savedCommands = new ArrayList<>();
 
         @Override
-        public TradeMatchEvidenceRecord save(TradeMatchEvidenceCommand command) {
+        public void save(TradeMatchEvidenceCommand command) {
             savedCommands.add(command);
-            return null;
-        }
-
-        @Override
-        public Optional<TradeMatchEvidenceRecord> findByRawIngestId(Long rawIngestId) {
-            return Optional.empty();
         }
 
         private List<TradeMatchEvidenceCommand> savedCommands() {

@@ -37,5 +37,5 @@ Test observable adapter, selection, async, and recovery behavior. Cleanup reuses
 existing tests without new snapshot/string assertions or RED waiver files.
 Use focused tests during iteration only when they resolve uncertainty. Meaningful
 visual or interaction changes need browser verification; unchanged prop defaults
-do not require a new screenshot artifact. `test:live-api` is optional and needs
-a running backend. Report failed or unrun checks and review security impact.
+do not require a new screenshot artifact. Report failed or unrun checks and
+review security impact.

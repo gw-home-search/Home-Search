@@ -142,7 +142,7 @@ chatbot overlay에서만 연결된다. 두 서비스는
 공개 웹 리디자인을 준비할 때는 [DESIGN.md](DESIGN.md)를 진입점으로 사용한다.
 구조를 선택하는 이유는 [디자인 판단의 개념](design/DESIGN_REASONING.md)에 정리한다.
 디자인 개념과 구현 규칙, [참고 조사](design/REFERENCE_RESEARCH.md),
-[현재 UI 감사](design/CURRENT_UI_AUDIT.md),
+[현재 UI 결정](../apps/web/DESIGN_DECISIONS.md),
 [팔레트 비교](design/PALETTE_STUDY.html)를 연결한다.
 사용자 방향과 후보 값을 구분한 준비안이며 기존 API·동작 정본을 대체하지 않는다.
 

@@ -211,13 +211,13 @@ printf '%s\n' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_OPENAI_TIMEOUT_SECONDS=7' >"$ai_env"
 PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
+    CHATBOT_TEST_DOCKER_LOG="$tmp_dir/default-capabilities.docker.log" \
     CHATBOT_PROPERTY_VARS_FILE="$property_env" \
     CHATBOT_USER_VARS_FILE="$user_env" \
     CHATBOT_BFF_VARS_FILE="$bff_env" \
     CHATBOT_AI_VARS_FILE="$ai_env" \
     "$runner" >/dev/null
-grep -Fq 'capabilities=complex_identity' "$docker_log"
+grep -Eq 'capabilities=complex_identity,recent_trade_lookup,price_trend,recommendation,comparison$' "$tmp_dir/default-capabilities.docker.log"
 
 printf '%s\n' \
     'HOME_AI_PROPERTY_DSN=postgresql://home_search_ai_reader:ai-reader-secret@postgis:5432/home_search' \
@@ -499,13 +499,13 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend' \
     'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=academy_lookup,rail_station_lookup,school_location' >"$ai_env"
 if ! PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
+    CHATBOT_TEST_DOCKER_LOG="$tmp_dir/reference-capability-approved.docker.log" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/reference-capability-approved.out" 2>&1; then
     echo "상태: Fail - 승인된 누적 reference Capability가 허용되지 않았습니다." >&2
     exit 1
 fi
-grep -Fq 'reference-dsn-set=yes|reference-capabilities=academy_lookup,rail_station_lookup,school_location,retail_location' "$docker_log"
+grep -Fxq 'reference-dsn-set=yes|reference-capabilities=academy_lookup,rail_station_lookup,school_location' "$tmp_dir/reference-capability-approved.docker.log"
 
 printf '%s\n' \
     'HOME_AI_PROPERTY_DSN=postgresql://home_search_ai_reader:ai-reader-secret@postgis:5432/home_search' \

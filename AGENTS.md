@@ -76,8 +76,9 @@ its explicitly created Git worktrees.
 - Keep edits small and aligned with existing repository shape.
 - Verify after changes. If verification is unavailable, say why.
 - Do not hide failing checks; fix them or report the blocker.
-- Record completed changes, verification, and material risks in the PR. Do not
-  create parallel worklogs, execution reports, or evidence files for routine work.
+- Use issues for unresolved decisions and follow-up work, and PRs for completed
+  changes, verification, and material risks. Link an existing issue when relevant;
+  do not require a new issue before a clear request. Keep no parallel local ledger.
 
 ## AI Development Operating Rules
 
@@ -236,31 +237,6 @@ iteration, run focused tests; before completion, run the affected surface's
 gate once on the final changes. Reuse passing results until a related change
 invalidates them. Tooling-only changes use tooling checks; they do not require
 unrelated application builds. CI still owns the full main-branch release gates.
-
-Backend and service gates:
-
-```bash
-cd apps/property-data && ./gradlew backendQualityCheck --no-daemon --stacktrace
-cd apps/user/service && ./gradlew userServiceQualityCheck --no-daemon --stacktrace
-cd apps/admin/service && ./gradlew adminServiceQualityCheck --no-daemon --stacktrace
-cd apps/source-data && ./gradlew sourceDataQualityCheck --no-daemon --stacktrace
-```
-
-Frontend gates:
-
-```bash
-cd apps/web && npm run lint && npm run test && npm run build
-cd apps/admin/web && npm run lint && npm run test && npm run build
-```
-
-Infra and repository gates:
-
-```bash
-python3 .codex/harness/test_workflow_policy.py ChangeClassificationTests
-infra/nginx/test-property-public.sh
-infra/postgres/verify-service-boundaries.sh
-infra/test-compose-config.sh
-```
 
 ## When To Ask
 

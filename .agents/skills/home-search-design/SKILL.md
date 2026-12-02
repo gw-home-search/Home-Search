@@ -15,6 +15,13 @@ contract changes use `api-contract` when relevant.
 1. Identify the map task, affected control/panel, and real usability problem.
    Read relevant map/UI guidance and `apps/web/DESIGN_DECISIONS.md`; reuse known
    context. The API contract owns data fields and units.
+   For redesign preparation, use `docs/DESIGN.md` and its linked research/audit.
+   Distinguish confirmed user direction, current behavior, standards, and proposed
+   visual values; do not apply a proposed palette or geometry as an existing rule.
+   For structural decisions, use `docs/design/DESIGN_REASONING.md` to connect
+   the user task, information relationships, interaction, pattern, and visual
+   expression. Explain the relevant tradeoff and what observation would change
+   the decision; do not require a filled template for every edit.
 2. Select only the reference needed for that problem from the list below.
    Prefer existing components, native controls, CSS states, and product tokens.
    Do not introduce React state, props, abstractions, or decorative features

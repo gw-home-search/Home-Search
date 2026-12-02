@@ -27,6 +27,7 @@ import {
 } from '../../shared/http/requestFailure';
 
 type ChatbotPanelProps = {
+  open?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
   onUiAction?: (action: ChatAction, source?: 'auto') => boolean;
   store?: IndexedDbChatConversationStore;
@@ -34,7 +35,7 @@ type ChatbotPanelProps = {
   detailState?: DetailRequestState;
 };
 
-export function ChatbotPanel({ detailState, onOpenChange, onUiAction, store, uiContext }: ChatbotPanelProps) {
+export function ChatbotPanel({ detailState, open, onOpenChange, onUiAction, store, uiContext }: ChatbotPanelProps) {
   const auth = useAuth();
   const workspace = useChatConversationWorkspace(store);
   const launcherRef = useRef<HTMLButtonElement>(null);
@@ -47,7 +48,12 @@ export function ChatbotPanel({ detailState, onOpenChange, onUiAction, store, uiC
   const answerToRevealRef = useRef<string | null>(null);
   const revealLatestTurnRef = useRef(false);
   const followAnswerRef = useRef(true);
-  const [isOpen, setIsOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const isOpen = open ?? localOpen;
+  function setIsOpen(nextOpen: boolean) {
+    setLocalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  }
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [question, setQuestion] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'sending'>('idle');
@@ -106,7 +112,6 @@ export function ChatbotPanel({ detailState, onOpenChange, onUiAction, store, uiC
       return;
     }
     setIsOpen(true);
-    onOpenChange?.(true);
     if (status === 'sending') return;
     if (selected != null && question.trim().length > 0) {
       setError(null);
@@ -351,7 +356,6 @@ export function ChatbotPanel({ detailState, onOpenChange, onUiAction, store, uiC
 
   function closePanel() {
     setIsOpen(false);
-    onOpenChange?.(false);
     setIsHistoryOpen(false);
     requestAnimationFrame(() => launcherRef.current?.focus());
   }

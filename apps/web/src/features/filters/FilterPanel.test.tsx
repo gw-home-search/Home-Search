@@ -33,7 +33,7 @@ describe('FilterPanel 필터 동작', () => {
     host = null;
   });
 
-  it('KOSA team5 기본 상태는 label-only chip 뒤에 초기화 pill을 표시한다', async () => {
+  it('기본 필터는 이름과 펼침 상태를 제공하고 전체 초기화는 비활성화한다', async () => {
     const testHost = document.createElement('div');
     host = testHost;
     document.body.append(testHost);
@@ -52,10 +52,9 @@ describe('FilterPanel 필터 동작', () => {
 
     const unitChip = testHost.querySelector<HTMLButtonElement>('button[aria-label="세대수 필터 열기"]');
     expect(unitChip?.textContent).toBe('세대수');
-    expect(unitChip?.querySelector('svg')).toBeNull();
-    expect(testHost.querySelector('.filter-status')).toBeNull();
-    const chipList = testHost.querySelector('.filter-chip-list');
-    expect(chipList?.querySelector('button[aria-label="마커 필터 초기화"]')?.textContent).toContain('초기화');
+    expect(unitChip?.getAttribute('aria-expanded')).toBe('false');
+    expect(unitChip?.hasAttribute('aria-describedby')).toBe(false);
+    expect(testHost.querySelector<HTMLButtonElement>('button[aria-label="마커 필터 초기화"]')?.disabled).toBe(true);
   });
 
   it('평형 popover는 min/max field, 고정 unit, 중앙 separator, nowrap action 구조를 유지한다', async () => {
@@ -172,7 +171,7 @@ describe('FilterPanel 필터 동작', () => {
       .toBe('1000');
   });
 
-  it('group 요약은 표시하고 적용 count 문구는 렌더링하지 않는다', async () => {
+  it('선택 범위는 필터 버튼의 접근 가능한 설명으로도 제공한다', async () => {
     const testHost = document.createElement('div');
     host = testHost;
     document.body.append(testHost);
@@ -196,9 +195,12 @@ describe('FilterPanel 필터 동작', () => {
 
     expect(testHost.textContent).toContain('300–1,200세대');
     expect(testHost.textContent).toContain('8.5억 이상');
-    expect(testHost.textContent).not.toContain('필터 2개 적용');
-    expect(testHost.querySelector('.filter-status')).toBeNull();
-    expect(testHost.querySelector('.filter-chip-list button[aria-label="마커 필터 초기화"]')).not.toBeNull();
+    const unitChip = testHost.querySelector<HTMLButtonElement>('button[aria-label="세대수 필터 열기"]');
+    const descriptionId = unitChip?.getAttribute('aria-describedby');
+    expect(descriptionId).toBeTruthy();
+    expect(document.getElementById(descriptionId ?? '')?.textContent).toBe('300–1,200세대');
+    expect(testHost.querySelector('button[aria-label="평형 필터 열기"]')?.hasAttribute('aria-describedby')).toBe(false);
+    expect(testHost.querySelector<HTMLButtonElement>('button[aria-label="마커 필터 초기화"]')?.disabled).toBe(false);
   });
 
   it('outside click은 draft를 폐기하고 음수·역전 범위는 적용을 차단한다', async () => {

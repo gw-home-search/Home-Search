@@ -135,7 +135,7 @@ export function KakaoMapSurface({
   });
 
   return (
-    <div className="kakao-map-stage" data-roadview-open={activeTool === 'roadview'}>
+    <div className="kakao-map-stage">
       <div
         ref={hostRef}
         aria-label="카카오 지도 화면"

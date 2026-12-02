@@ -37,14 +37,15 @@
 .chatbot-panel {
   position: fixed;
   z-index: calc(var(--hs-map-z-appbar) - 1);
-  top: var(--hs-map-shell-bar-height);
-  right: 0;
-  bottom: 0;
+  top: 80px;
+  right: 16px;
+  bottom: 32px;
   display: grid;
   width: var(--hs-chat-drawer-width);
   grid-template-rows: 56px minmax(0, 1fr);
   overflow: visible;
-  border-left: 1px solid var(--hs-map-color-header-line);
+  border: 1px solid var(--hs-map-color-header-line);
+  border-radius: var(--hs-map-radius-panel);
   background: var(--hs-map-color-surface);
   box-shadow: -8px 0 22px rgb(15 23 42 / 10%);
   color: var(--hs-map-color-ink);
@@ -470,7 +471,6 @@
 
 @media (max-width: 720px) {
   .chatbot-launcher { min-width: 58px; height: 44px; padding: 0 6px; }
-  .chatbot-panel { top: var(--hs-map-mobile-brand-height); }
   .chatbot-panel-toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding: 0 6px 0 14px; }
   .chatbot-toolbar-actions > button { min-width: 40px; }
   .chatbot-history-popover { top: 46px; right: 0; width: min(320px, calc(100vw - 16px)); }
@@ -495,7 +495,9 @@
 @media (max-width: 900px) and (min-height: 501px) {
   .chatbot-panel {
     top: auto;
-    width: 100vw;
+    right: 8px;
+    bottom: 28px;
+    width: calc(100vw - 16px);
     height: var(--hs-chat-mobile-height);
     border-top: 1px solid var(--hs-map-color-header-line);
     border-left: 0;

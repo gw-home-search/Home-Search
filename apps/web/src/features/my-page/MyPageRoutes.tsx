@@ -30,6 +30,7 @@ export function MyPagePanel({
 
   return (
     <aside
+      id="my-page-panel"
       aria-hidden={hidden}
       aria-label="마이페이지 패널"
       className="my-page-panel"

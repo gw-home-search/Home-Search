@@ -12,7 +12,7 @@ import type { TradeTrendPoint } from './api/fetchTradeTrend';
 import { formatAmount, formatEokAxis, formatExactArea } from './formatDetailValue';
 
 type TradeTrendRange = 'all' | '3y';
-const TREND_LINE_FALLBACK = '#0e7490';
+const TREND_LINE_FALLBACK = '#9a4e24';
 
 export function TradeTrendChart({
   trend,

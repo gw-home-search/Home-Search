@@ -1,5 +1,3 @@
-.app-bar { justify-content: space-between; gap: var(--hs-map-space-3); }
-
 .account-control {
   position: relative;
   display: flex;

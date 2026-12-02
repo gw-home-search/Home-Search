@@ -169,7 +169,8 @@ Do not require:
 
 On marker API failure:
 
-- Clear current markers.
+- Keep previously loaded markers when available, with a local failure state
+  and retry action. An initial failure has no previous markers to retain.
 - Keep map usable.
 - Do not navigate away from the map.
 - Show a small non-blocking error state in the redesigned UI.

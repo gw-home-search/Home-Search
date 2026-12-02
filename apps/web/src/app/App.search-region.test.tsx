@@ -17,11 +17,12 @@ import {
 describe('App 검색과 지역', () => {
   afterEach(resetAppTestState);
 
-  it('초기 탐색 패널은 검색 입력과 지역 내비게이션을 기본으로 연다', async () => {
+  it('검색 진입점에서 지역 내비게이션을 열 수 있다', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse([])));
 
     const { root, rootElement } = await renderApp();
     await flushAsyncState();
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="검색 패널 열기"]')?.click());
 
     const explorationPanel = rootElement.querySelector<HTMLElement>('#exploration-panel');
     const regionPanel = rootElement.querySelector<HTMLElement>('#exploration-panel-region');
@@ -720,6 +721,7 @@ describe('App 검색과 지역', () => {
       vi.stubGlobal('kakao', sdk.kakao);
       const { root, rootElement } = await renderApp({ initialRegionLoad: true });
       await flushAsyncState();
+      await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="검색 패널 열기"]')?.click());
       await act(async () => {
         rootElement.querySelector<HTMLButtonElement>('button[aria-label="지역 이동 Seoul"]')?.click();
       });
@@ -741,12 +743,13 @@ describe('App 검색과 지역', () => {
       const navigationRequests = fetchMock.mock.calls.map(([url]) => String(url));
       if (selection === 'region') expect(navigationRequests).toContain(resolveApiUrl('/api/v1/region/2'));
       else expect(navigationRequests.filter((url) => url === resolveApiUrl('/api/v1/region'))).toHaveLength(2);
-      const mapMoves = sdk.map.setCenter.mock.calls.length;
       await act(async () => pendingSeoul.resolve(jsonResponse(detail(0))));
       await flushAsyncState();
       const trail = rootElement.querySelector('[aria-label="지역 단계"]')?.textContent ?? '';
       expect(trail).not.toContain('Seoul');
-      expect(sdk.map.setCenter).toHaveBeenCalledTimes(mapMoves);
+      expect(sdk.map.setCenter.mock.calls.some(([center]) =>
+        center.getLat() === 37.5 && center.getLng() === 127,
+      )).toBe(false);
       if (selection === 'region') expect(trail).toContain('Busan');
       else expect(rootElement.querySelector('button[aria-label="지역 이동 Busan"]')).not.toBeNull();
       unmount(root);

@@ -69,7 +69,7 @@ export function AuthDialog({
       <div className="auth-dialog-card">
         <div className="auth-dialog-brand-row">
           <div className="auth-dialog-brand">
-            <img alt="" aria-hidden="true" height="36" src="/home-search-logo.png" width="36" />
+            <img alt="" aria-hidden="true" height="36" src="/home-search-logo.png?v=3" width="36" />
             <span className="auth-dialog-brand-copy"><strong>홈서치</strong><span>계정</span></span>
           </div>
           <button aria-label="로그인 창 닫기" className="auth-dialog-close" onClick={onClose} type="button">

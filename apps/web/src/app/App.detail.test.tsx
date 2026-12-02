@@ -320,6 +320,18 @@ describe('App 단지 상세', () => {
     );
     expect(rootElement.textContent).toContain('97.90㎡ 거래 내역');
 
+    const detailRequests = () => fetchMock.mock.calls.filter(([url]) =>
+      /\/api\/v1\/(detail\/|complex\/501\/)/.test(String(url)));
+    const requestCount = detailRequests().length;
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="패널 접기"]')?.click());
+    expect(rootElement.querySelector<HTMLElement>('#exploration-panel')?.hidden).toBe(true);
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="패널 펼치기"]')?.click());
+    await flushAsyncState();
+    expect(rootElement.querySelector('#detail-excl-area')).toBe(selector);
+    expect(selector?.value).toBe('97.9');
+    expect(rootElement.textContent).toContain('97.90㎡ 거래 내역');
+    expect(detailRequests()).toHaveLength(requestCount);
+
     await act(async () => [...rootElement.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent === '더보기')?.click());
     await flushAsyncState();

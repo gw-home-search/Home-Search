@@ -19,8 +19,9 @@ body {
 }
 
 .app-shell[data-ui-surface="map-first"] {
-  display: grid;
-  grid-template-rows: var(--hs-map-shell-bar-height) minmax(0, 1fr);
+  --workspace-panel-width: 360px;
+  --workspace-top: 80px;
+  position: relative;
   width: 100%;
   height: 100vh;
   height: 100dvh;
@@ -30,99 +31,72 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.app-shell[data-ui-surface="map-first"] :is(button, input, a):focus-visible {
-  outline: 2px solid var(--hs-map-color-action);
+.app-shell[data-ui-surface="map-first"] :is(button, input, a, select, summary):focus-visible {
+  outline: 2px solid var(--hs-map-color-ink);
   outline-offset: 2px;
 }
 
 .app-bar {
-  position: relative;
+  position: absolute;
   z-index: var(--hs-map-z-appbar);
+  top: 16px;
+  right: 16px;
+  height: 52px;
+}
+.app-header-actions { display: flex; align-items: center; gap: 4px; height: 52px; padding: 3px 4px; border: 1px solid var(--hs-map-color-line); border-radius: var(--hs-map-radius-surface); background: var(--hs-map-color-surface); box-shadow: var(--hs-map-shadow-surface); }
+.app-bar :is(.account-login-button, .account-login-placeholder, .account-chip, .chatbot-launcher) { height: 44px; border-radius: var(--hs-map-radius-control); }
+.app-brand { display: grid; width: 36px; height: 44px; place-items: center; }
+.app-brand-mark { display: block; width: 30px; height: 30px; object-fit: contain; }
+
+.map-workspace { position: absolute; inset: 0; min-width: 0; min-height: 0; overflow: hidden; }
+.map-workspace[data-panel-size="expanded"] { --workspace-panel-width: clamp(360px, 45vw, 480px); }
+.map-column { position: absolute; inset: 0; min-width: 0; min-height: 0; }
+
+.workspace-panel {
+  position: absolute;
+  z-index: var(--hs-map-z-rail);
+  top: var(--workspace-top);
+  left: 16px;
   display: flex;
-  align-items: center;
-  min-width: 0;
-  height: var(--hs-map-shell-bar-height);
-  padding: 0 20px;
-  border-bottom: 1px solid var(--hs-map-color-header-line);
+  width: var(--workspace-panel-width);
+  max-height: calc(100% - var(--workspace-top) - 40px);
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--hs-map-color-line);
+  border-radius: var(--hs-map-radius-panel);
   background: var(--hs-map-color-surface);
-  box-shadow: none;
+  box-shadow: var(--hs-map-shadow-popover);
+}
+.workspace-panel:has(.exploration-panel[data-sidebar-mode="detail"]),
+.workspace-panel:has(.my-page-panel:not([hidden])) { height: calc(100% - var(--workspace-top) - 40px); }
+.workspace-panel[hidden] { display: none; }
+.workspace-panel > .exploration-panel,
+.workspace-panel > .my-page-panel { width: 100%; min-height: 0; flex: 1 1 auto; border: 0; }
+
+.workspace-panel-controls { display: flex; min-height: 40px; flex: 0 0 auto; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; color: var(--hs-map-color-muted); font-size: 12px; }
+.workspace-resize-button { display: inline-flex; height: 40px; align-items: center; gap: 6px; border: 0; border-radius: 4px; padding: 0 8px; background: transparent; color: var(--hs-map-color-ink-soft); cursor: pointer; font: inherit; }
+.workspace-resize-button svg { width: 16px; height: 16px; }
+
+.app-shell :is(.workspace-resize-button, .map-control-toggle, .map-control-zoom-group button, .map-control-menu button, .detail-back-button, .detail-close-button, .trade-range-button, .trade-load-more) {
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.app-shell :is(.workspace-resize-button, .map-control-toggle, .map-control-zoom-group button, .map-control-menu button, .detail-back-button, .detail-close-button, .trade-range-button, .trade-load-more):hover:not(:disabled):not([aria-pressed="true"]):not([aria-expanded="true"]) {
+  background: var(--hs-map-color-surface-muted);
+}
+.app-shell :is(.workspace-resize-button, .map-control-toggle, .map-control-zoom-group button, .map-control-menu button, .detail-back-button, .detail-close-button, .trade-range-button, .trade-load-more):active:not(:disabled) {
+  background: var(--hs-map-color-control-pressed);
+  color: var(--hs-map-color-ink);
 }
 
-.app-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--hs-map-space-3);
-  min-width: 0;
-  height: 100%;
-  color: var(--hs-map-color-brand);
-  text-decoration: none;
+.app-shell :is(.filter-chip, .filter-reset, .panel-list button, .detail-mobile-tabs button):active:not(:disabled) {
+  background: var(--hs-map-color-control-pressed);
 }
 
-.app-brand-mark {
-  display: block;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
-  border-radius: var(--hs-map-radius-control);
-  object-fit: cover;
-  box-shadow: none;
+.app-shell[data-chat-open="true"] .map-control-rail { right: calc(var(--hs-chat-drawer-width) + 32px); }
+@media (min-width: 1280px) {
+  .app-shell[data-chat-open="true"] .filter-panel { max-width: calc(100% - 430px - var(--hs-chat-drawer-width)); }
 }
 
-.app-brand-copy { display: grid; min-width: 0; gap: 2px; line-height: 1.1; }
-
-.app-brand h1 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 22px;
-  white-space: nowrap;
-}
-
-.app-brand-copy > span {
-  overflow: hidden;
-  color: var(--hs-map-color-muted);
-  font-size: 11px;
-  line-height: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-header-actions {
-  display: flex;
-  min-width: 0;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 12px;
-}
-
-.map-workspace {
-  position: relative;
-  display: grid;
-  grid-template-columns: var(--hs-map-rail-width) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.app-shell[data-chat-open="true"] .map-workspace {
-  margin-right: var(--hs-chat-drawer-width);
-}
-
-@media (max-width: 900px) and (min-height: 501px) {
-  .app-shell[data-chat-open="true"] .map-workspace {
-    margin-right: 0;
-    margin-bottom: var(--hs-chat-mobile-height);
-  }
-}
-
-.map-column {
-  position: relative;
-  display: grid;
-  grid-column: 2;
-  grid-row: 1;
-  grid-template-rows: var(--hs-map-filter-height) minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
+.app-shell:has(.map-surface[data-map-tool="roadview"]) :is(.app-bar, .exploration-search-panel, .workspace-panel, .filter-panel) { display: none; }

@@ -35,7 +35,7 @@ export function useKakaoDistanceMeasure({
     const polyline = new maps.Polyline({
       map,
       path: [],
-      strokeColor: '#0e7490',
+      strokeColor: '#9a4e24',
       strokeOpacity: 0.9,
       strokeWeight: 4,
     });

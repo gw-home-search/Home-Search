@@ -1,37 +1,49 @@
 import type { FormEventHandler, Ref } from 'react';
+import { Link } from 'react-router-dom';
 
-import { CloseIcon, SearchIcon } from '../../shared/icons';
+import { ChevronDownIcon, SearchIcon } from '../../shared/icons';
 
 export function SearchToolbar({
-  hidden,
+  expanded,
+  panelId,
+  hasSelection,
   inputRef,
-  onClose,
+  toggleRef,
+  onToggle,
+  onFocus,
   onInputChange,
   onSubmit,
 }: {
-  hidden: boolean;
+  expanded: boolean;
+  panelId: string;
+  hasSelection: boolean;
   inputRef?: Ref<HTMLInputElement>;
-  onClose: () => void;
+  toggleRef?: Ref<HTMLButtonElement>;
+  onToggle: () => void;
+  onFocus: () => void;
   onInputChange: (value: string) => void;
   onSubmit: FormEventHandler<HTMLFormElement>;
 }) {
   return (
-    <form aria-label="단지 검색" className="search-panel exploration-search-panel" hidden={hidden} onSubmit={onSubmit}>
+    <form aria-label="단지 검색" className="exploration-search-panel" onSubmit={onSubmit}>
+      <Link aria-label="홈서치 지도 홈" className="app-brand" to="/">
+        <img alt="" aria-hidden="true" className="app-brand-mark" src="/home-search-logo.png?v=3" width="32" height="32" />
+      </Link>
       <label className="exploration-search-field">
         <span>단지</span>
-        <SearchIcon aria-hidden="true" />
         <input
           ref={inputRef}
           aria-label="단지 검색"
           name="q"
+          onFocus={onFocus}
           onInput={(event) => onInputChange(event.currentTarget.value)}
-          placeholder="아파트명을 검색해보세요."
+          placeholder="단지명 검색"
           type="search"
         />
       </label>
-      <button type="submit" aria-label="단지 검색 실행" className="exploration-search-submit">검색</button>
-      <button type="button" aria-label="검색 패널 닫기" className="exploration-mobile-close" onClick={onClose}>
-        <CloseIcon aria-hidden="true" />
+      <button type="submit" aria-label="단지 검색 실행" className="exploration-search-submit"><SearchIcon aria-hidden="true" /></button>
+      <button ref={toggleRef} type="button" aria-label={expanded ? '패널 접기' : hasSelection ? '패널 펼치기' : '검색 패널 열기'} aria-expanded={expanded} aria-controls={panelId} className="exploration-toggle" onClick={onToggle}>
+        <ChevronDownIcon aria-hidden="true" />
       </button>
     </form>
   );

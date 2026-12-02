@@ -5,7 +5,7 @@ type IconProps = SVGProps<SVGSVGElement>;
 const sharedProps = {
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 1.75,
+  strokeWidth: 1.8,
   strokeLinecap: 'round' as const,
   strokeLinejoin: 'round' as const,
   viewBox: '0 0 24 24',
@@ -25,6 +25,14 @@ export function ChevronDownIcon(props: IconProps) {
 
 export function ChevronRightIcon(props: IconProps) {
   return <svg {...sharedProps} {...props}><path d="m9 7 5 5-5 5" /></svg>;
+}
+
+export function ExpandIcon(props: IconProps) {
+  return <svg {...sharedProps} {...props}><path d="M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6" /></svg>;
+}
+
+export function CollapseIcon(props: IconProps) {
+  return <svg {...sharedProps} {...props}><path d="M20 4l-6 6m0-6v6h6M4 20l6-6m-6 0h6v6" /></svg>;
 }
 
 export function BackIcon(props: IconProps) {

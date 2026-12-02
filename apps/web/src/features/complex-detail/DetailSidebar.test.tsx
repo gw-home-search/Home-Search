@@ -16,7 +16,18 @@ describe('DetailSidebar 모바일 탭', () => {
     vi.useRealTimers();
   });
 
-  it('뉴스 flag가 꺼져도 기존 시세 요약은 유지하고 뉴스 tab과 section만 숨긴다', async () => {
+  it.each([{ width: 1440, height: 900 }, { width: 568, height: 320 }])('$width×$height에서 뉴스가 꺼져도 시세와 거래를 연속으로 읽을 수 있다', async ({ width, height }) => {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: query.split(',').some(branch => {
+        const maxWidth = /max-width:\s*(\d+)px/.exec(branch)?.[1];
+        const minHeight = /min-height:\s*(\d+)px/.exec(branch)?.[1];
+        return (maxWidth == null || width <= Number(maxWidth))
+          && (minHeight == null || height >= Number(minHeight))
+          && (!branch.includes('orientation: portrait') || height >= width);
+      }),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
     const host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);
@@ -59,6 +70,9 @@ describe('DetailSidebar 모바일 탭', () => {
       );
     });
 
+    expect(host.querySelector<HTMLElement>('#detail-tabpanel-trend')?.hidden).toBe(false);
+    expect(host.querySelector<HTMLElement>('#detail-tabpanel-trades')?.hidden).toBe(false);
+    expect(host.querySelector('[aria-label="거래가 차트"]')).not.toBeNull();
     expect(host.querySelector('.detail-price-overview')).not.toBeNull();
     expect(host.querySelector('#detail-tab-news')).toBeNull();
     expect(host.querySelector('#detail-tabpanel-news')).toBeNull();
@@ -66,6 +80,11 @@ describe('DetailSidebar 모바일 탭', () => {
   });
 
   it('정보·시세·거래 tab은 aria-selected와 활성 section을 하나씩 전환한다', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
     const host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);
@@ -135,6 +154,11 @@ describe('DetailSidebar 모바일 탭', () => {
       );
     });
 
+    const recentTrade = host.querySelector('.detail-key-stats .detail-metric');
+    expect(recentTrade?.textContent).toContain('12억 5,000만원');
+    expect(recentTrade?.querySelector('time')?.dateTime).toBe('2026-06-01');
+    expect(recentTrade?.querySelector('time')?.textContent).toBe('2026-06-01 거래');
+
     const infoTab = host.querySelector<HTMLButtonElement>('button[role="tab"][aria-label="정보 보기"]');
     const tradeTab = host.querySelector<HTMLButtonElement>('button[role="tab"][aria-label="거래 보기"]');
     expect(tradeTab?.textContent).toBe('거래 1');
@@ -167,7 +191,6 @@ describe('DetailSidebar 모바일 탭', () => {
     const orderedSections = Array.from(host.querySelectorAll<HTMLElement>('[data-detail-order]'))
       .map((section) => section.dataset.detailOrder);
     expect(orderedSections).toEqual(['identity', 'summary', 'switcher', 'information', 'news', 'trades']);
-    expect(host.querySelector('.data-status-list')).toBeNull();
     expect(host.querySelectorAll('.detail-key-stats .detail-metric')).toHaveLength(2);
     expect(host.querySelector('.detail-key-stats')?.textContent).toContain('740세대 · 5개동 · 2018년');
     expect(host.querySelector('.detail-drawer-identity h2')?.textContent).toBe('응봉동 테스트아파트');
@@ -226,7 +249,6 @@ describe('DetailSidebar 모바일 탭', () => {
     expect(host.textContent).not.toContain('단지 501');
     expect(host.querySelector('[aria-label="로그인하고 관심 단지 저장"]')).toBeNull();
     expect(host.querySelector('.request-state-notice')?.classList).toContain('detail-request-state');
-    expect(host.querySelector('.data-status-list')).toBeNull();
     expect(host.querySelector('details')).toBeNull();
     host.remove();
   });

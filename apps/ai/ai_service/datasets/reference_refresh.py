@@ -21,13 +21,6 @@ from .sbiz_academy_ingest import ingest_from_environment as ingest_sbiz_academy
 
 
 _CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "reference_sources.toml"
-_PRIORITY_ORDER = (
-    "edu.school-location",
-    "edu.academy-registry",
-    "place.sbiz-academy",
-    "retail.large-store",
-    "transport.rail-station",
-)
 _SHARED_ENVIRONMENT_KEYS = (
     "HOME_AI_IMPORTER_DSN",
     "HOME_AI_RAW_S3_BUCKET",
@@ -35,17 +28,6 @@ _SHARED_ENVIRONMENT_KEYS = (
     "HOME_AI_RAW_S3_REGION",
     "HOME_AI_RAW_S3_ENDPOINT",
 )
-_SOURCE_SECRET_KEYS = {
-    "edu.school-location": ("HOME_AI_DATA_GO_KR_SERVICE_KEY",),
-    "edu.academy-registry": ("HOME_AI_NEIS_SERVICE_KEY",),
-    "place.sbiz-academy": ("HOME_AI_DATA_GO_KR_SERVICE_KEY",),
-    "retail.large-store": (),
-    "transport.rail-station": (),
-    "childcare.center": (
-        "HOME_AI_CHILDCARE_SERVICE_KEY",
-        "HOME_AI_CHILDCARE_REGION_CODES",
-    ),
-}
 
 
 @dataclass(frozen=True)
@@ -60,25 +42,33 @@ RefreshOutcome = IngestReport | RefreshFailure
 
 @dataclass(frozen=True)
 class SourceDefinition:
-    source_id: str
     refresh: Callable[[Mapping[str, str]], IngestReport]
+    environment_keys: tuple[str, ...] = ()
+    priority: bool = False
 
 
-_SOURCE_DEFINITIONS = (
-    SourceDefinition("edu.school-location", ingest_from_environment),
-    SourceDefinition("edu.academy-registry", ingest_academy_registry),
-    SourceDefinition("place.sbiz-academy", ingest_sbiz_academy),
-    SourceDefinition("retail.large-store", ingest_large_store),
-    SourceDefinition("transport.rail-station", ingest_rail_station),
-    SourceDefinition("childcare.center", ingest_childcare),
-)
+_SOURCE_DEFINITIONS = {
+    "edu.school-location": SourceDefinition(
+        ingest_from_environment, ("HOME_AI_DATA_GO_KR_SERVICE_KEY",), priority=True,
+    ),
+    "edu.academy-registry": SourceDefinition(
+        ingest_academy_registry, ("HOME_AI_NEIS_SERVICE_KEY",), priority=True,
+    ),
+    "place.sbiz-academy": SourceDefinition(
+        ingest_sbiz_academy, ("HOME_AI_DATA_GO_KR_SERVICE_KEY",), priority=True,
+    ),
+    "retail.large-store": SourceDefinition(ingest_large_store, priority=True),
+    "transport.rail-station": SourceDefinition(ingest_rail_station, priority=True),
+    "childcare.center": SourceDefinition(
+        ingest_childcare, ("HOME_AI_CHILDCARE_SERVICE_KEY", "HOME_AI_CHILDCARE_REGION_CODES"),
+    ),
+}
 
 
 def run(
     arguments: Sequence[str],
     environment: Mapping[str, str],
     *,
-    school_refresh: Callable[[Mapping[str, str]], IngestReport] = ingest_from_environment,
     refreshers: Mapping[
         str, Callable[[Mapping[str, str]], IngestReport]
     ] | None = None,
@@ -92,8 +82,9 @@ def run(
     catalog = load_reference_source_catalog(_CONFIG_PATH)
     source_ids = _selected_sources(parsed.source, parsed.family, parsed.profile, catalog.source_ids)
     outcomes: list[RefreshOutcome] = []
-    definitions = {definition.source_id: definition.refresh for definition in _SOURCE_DEFINITIONS}
-    definitions["edu.school-location"] = school_refresh
+    definitions = {
+        source_id: definition.refresh for source_id, definition in _SOURCE_DEFINITIONS.items()
+    }
     if refreshers:
         definitions.update(refreshers)
     for source_id in source_ids:
@@ -142,11 +133,11 @@ def _selected_sources(
     catalog_ids: tuple[str, ...],
 ) -> tuple[str, ...]:
     if source is not None:
-        if source not in catalog_ids:
-            return (source,)
         return (source,)
     if family == "priority":
-        return _PRIORITY_ORDER
+        return tuple(
+            source_id for source_id, definition in _SOURCE_DEFINITIONS.items() if definition.priority
+        )
     if profile == "monthly":
         return catalog_ids
     raise AssertionError("refresh selector is required")
@@ -184,5 +175,6 @@ def _print_outcome(outcome: RefreshOutcome) -> None:
 
 
 def _source_environment(source_id: str, environment: Mapping[str, str]) -> dict[str, str]:
-    allowed = (*_SHARED_ENVIRONMENT_KEYS, *_SOURCE_SECRET_KEYS.get(source_id, ()))
+    definition = _SOURCE_DEFINITIONS.get(source_id)
+    allowed = (*_SHARED_ENVIRONMENT_KEYS, *(definition.environment_keys if definition else ()))
     return {key: environment[key] for key in allowed if key in environment}

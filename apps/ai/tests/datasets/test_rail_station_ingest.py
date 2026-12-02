@@ -271,9 +271,5 @@ def test_download_failure_records_only_safe_reason_and_closes_repository(monkeyp
 
 
 def test_static_catalog_composes_the_rail_refresher() -> None:
-    definition = next(
-        item
-        for item in reference_refresh._SOURCE_DEFINITIONS
-        if item.source_id == "transport.rail-station"
-    )
+    definition = reference_refresh._SOURCE_DEFINITIONS["transport.rail-station"]
     assert definition.refresh is rail_station_ingest.ingest_from_environment

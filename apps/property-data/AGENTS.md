@@ -111,8 +111,7 @@ change. Add a boundary only when it serves a current caller or shared decision:
 - `db/migration/api/**`: external Flyway SQL catalog for the property-data database.
 - `ops/property-flyway.sh`: explicit `info|validate|migrate <numeric-target>`
   interface. Do not add `repair`, `clean`, `baseline`, `latest`, or arbitrary options.
-- Completed local Java-to-SQL history cutover evidence remains documentation-only;
-  do not restore executable repair or history mutation commands.
+- Do not restore one-time repair or history mutation commands.
 - `api/src/main/java/com/home/infrastructure/web/**`: controllers, public
   request/response DTOs, validation, interceptors, and HTTP behavior.
 - `api/src/main/java/com/home/infrastructure/scheduling/**`: scheduled runtime

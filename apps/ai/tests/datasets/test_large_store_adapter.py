@@ -23,6 +23,7 @@ from ai_service.datasets.models import DatasetSourceContract
 from ai_service.datasets.validation import RawPayloadError, validate_rows
 from ai_service.datasets.postgres import PostgresDatasetRepository
 from ai_service.datasets.service import DatasetLifecycleService
+from tests.datasets.test_dataset_lifecycle import VerifiedRawStore
 from ai_service.property_chat.reference_facilities import PostgresPointFacilityRepository
 import psycopg
 
@@ -510,6 +511,7 @@ def test_publication_routes_spatial_and_non_spatial_rows_to_typed_projections(
     lifecycle = DatasetLifecycleService(
         dataset_repository,
         clock=lambda: datetime(2026, 7, 19, tzinfo=UTC),
+        raw_store=VerifiedRawStore(),
     )
     raw = _bundle(
         _row(),
@@ -635,6 +637,7 @@ def test_exact_retail_coordinate_enrichment_is_additive_and_updates_coverage(
     lifecycle = DatasetLifecycleService(
         dataset_repository,
         clock=lambda: datetime(2026, 7, 19, tzinfo=UTC),
+        raw_store=VerifiedRawStore(),
     )
     result = lifecycle.ingest_validate_publish(
         _contract(),

@@ -15,22 +15,6 @@ class RawPayloadError(ValueError):
         self.reason_code = reason_code
 
 
-def parse_rows(raw_bytes: bytes, encoding: str) -> list[dict[str, object]]:
-    try:
-        document = json.loads(raw_bytes.decode(encoding))
-    except (UnicodeDecodeError, LookupError, json.JSONDecodeError) as exception:
-        raise RawPayloadError("raw object is not valid source JSON") from exception
-    if (
-        not isinstance(document, dict)
-        or set(document) != {"rows"}
-        or not isinstance(document["rows"], list)
-    ):
-        raise RawPayloadError("raw object must contain exactly one rows array")
-    if not all(isinstance(row, dict) for row in document["rows"]):
-        raise RawPayloadError("every source row must be an object")
-    return document["rows"]
-
-
 def validate_rows(
     contract: DatasetSourceContract,
     rows: Iterable[dict[str, object] | ParsedRow],

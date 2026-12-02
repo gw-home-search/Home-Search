@@ -8,6 +8,7 @@ import pytest
 from ai_service.datasets.postgres import PostgresDatasetRepository
 from ai_service.datasets.rail_station import RailStationAdapter
 from ai_service.datasets.service import DatasetLifecycleService
+from tests.datasets.test_dataset_lifecycle import VerifiedRawStore
 from tests.datasets.test_rail_station_adapter import _bundle, _contract, _xlsx
 
 
@@ -25,6 +26,7 @@ def test_rail_projection_preserves_line_occurrences_and_runtime_role_is_read_onl
     result = DatasetLifecycleService(
         dataset_repository,
         clock=lambda: datetime(2026, 1, 2, tzinfo=UTC),
+        raw_store=VerifiedRawStore(),
     ).ingest_validate_publish(
         _contract(), _bundle(_xlsx(rows)), source_date=date(2026, 1, 1),
         adapter=RailStationAdapter(), content_type="application/zip",
@@ -59,6 +61,7 @@ def test_rail_projection_preserves_nullable_row_provenance_date(
     result = DatasetLifecycleService(
         dataset_repository,
         clock=lambda: datetime(2026, 1, 2, tzinfo=UTC),
+        raw_store=VerifiedRawStore(),
     ).ingest_validate_publish(
         _contract(), _bundle(_xlsx(rows)), source_date=date(2026, 1, 1),
         adapter=RailStationAdapter(), content_type="application/zip",

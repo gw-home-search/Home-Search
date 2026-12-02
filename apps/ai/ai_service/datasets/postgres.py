@@ -271,64 +271,6 @@ class PostgresDatasetRepository:
             ).fetchone()
             return row["contract_id"]
 
-    def acquire_raw(
-        self,
-        contract: DatasetSourceContract,
-        contract_id: UUID,
-        checksum: str,
-        raw_bytes: bytes,
-        source_date: date | None,
-        observed_at: datetime | None,
-        collected_at: datetime,
-    ) -> AcquisitionRecord:
-        acquisition_id = uuid4()
-        with self._connect() as connection:
-            connection.execute(
-                """
-                INSERT INTO dataset_raw_object(
-                    checksum, content, byte_length, collected_at,
-                    storage_backend, content_type
-                )
-                VALUES (%s, %s, %s, %s, 'INLINE_DB', 'application/octet-stream')
-                ON CONFLICT (checksum) DO NOTHING
-                """,
-                (checksum, raw_bytes, len(raw_bytes), collected_at),
-            )
-            inserted = connection.execute(
-                """
-                INSERT INTO dataset_acquisition(
-                    acquisition_id, source_id, contract_id, checksum, temporal_basis,
-                    source_date, observed_at, collected_at, status,
-                    normalization_schema_version
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'ACQUIRED', %s)
-                ON CONFLICT (source_id, checksum, normalization_schema_version)
-                DO NOTHING
-                RETURNING acquisition_id
-                """,
-                (
-                    acquisition_id,
-                    contract.source_id,
-                    contract_id,
-                    checksum,
-                    contract.temporal_basis,
-                    source_date,
-                    observed_at,
-                    collected_at,
-                    contract.schema_version,
-                ),
-            ).fetchone()
-            if inserted:
-                return AcquisitionRecord(acquisition_id=inserted["acquisition_id"], created=True)
-            existing = connection.execute(
-                """
-                SELECT acquisition_id FROM dataset_acquisition
-                WHERE source_id = %s AND checksum = %s
-                  AND normalization_schema_version = %s
-                """,
-                (contract.source_id, checksum, contract.schema_version),
-            ).fetchone()
-            return AcquisitionRecord(acquisition_id=existing["acquisition_id"], created=False)
-
     def acquire_stored_raw(
         self,
         contract: DatasetSourceContract,
@@ -782,13 +724,6 @@ class PostgresDatasetRepository:
                 (acquisition_id,),
             ).fetchall()
         return tuple(RejectedRow(**row) for row in rows)
-
-    def raw_bytes(self, checksum: str) -> bytes | None:
-        with self._connect() as connection:
-            row = connection.execute(
-                "SELECT content FROM dataset_raw_object WHERE checksum = %s", (checksum,)
-            ).fetchone()
-        return bytes(row["content"]) if row else None
 
     def table_counts(self) -> dict[str, int]:
         with self._connect() as connection:

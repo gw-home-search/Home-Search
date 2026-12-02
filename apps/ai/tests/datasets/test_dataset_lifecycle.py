@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from datetime import UTC, date, datetime
+from hashlib import sha256
 from pathlib import Path
 from uuid import UUID
 
@@ -70,8 +71,35 @@ def valid_rows(version: int = 1) -> list[dict[str, object]]:
     ]
 
 
-def service(repository: PostgresDatasetRepository) -> DatasetLifecycleService:
-    return DatasetLifecycleService(repository, clock=lambda: COLLECTED_AT)
+class JsonFixtureAdapter:
+    def parse(self, raw_bytes, contract, *, source_date):
+        try:
+            document = json.loads(raw_bytes.decode(contract.encoding))
+        except (UnicodeDecodeError, LookupError, json.JSONDecodeError) as exception:
+            raise RawPayloadError("invalid fixture JSON") from exception
+        return ParsedDataset(rows=document["rows"])
+
+
+class VerifiedRawStore:
+    def __init__(self):
+        self.objects = {}
+
+    def put_verified(self, *, source_id, checksum, content, content_type):
+        self.objects[checksum] = content
+        return StoredRawObject(
+            storage_backend="S3",
+            object_key=f"raw/v1/{source_id}/{checksum[:2]}/{checksum}.zip",
+            object_version_id="version-1",
+            content_type=content_type,
+            byte_length=len(content),
+            checksum=checksum,
+        )
+
+
+def service(repository: PostgresDatasetRepository, *, raw_store=None) -> DatasetLifecycleService:
+    return DatasetLifecycleService(
+        repository, raw_store=raw_store or VerifiedRawStore(), clock=lambda: COLLECTED_AT
+    )
 
 
 def test_lazy_adapter_failure_is_recorded_without_partial_staging(
@@ -106,8 +134,12 @@ def test_checksum_reingest_is_idempotent_and_does_not_duplicate_publication(
     lifecycle = service(dataset_repository)
     raw = (FIXTURE_DIR / "valid.json").read_bytes()
 
-    first = lifecycle.ingest_validate_publish(source_contract(), raw, source_date=SOURCE_DATE)
-    second = lifecycle.ingest_validate_publish(source_contract(), raw, source_date=SOURCE_DATE)
+    first = lifecycle.ingest_validate_publish(
+        source_contract(), raw, source_date=SOURCE_DATE, adapter=JsonFixtureAdapter()
+    )
+    second = lifecycle.ingest_validate_publish(
+        source_contract(), raw, source_date=SOURCE_DATE, adapter=JsonFixtureAdapter()
+    )
 
     assert first.status == "Pass"
     assert second.status == "Pass"
@@ -137,11 +169,13 @@ def test_checksum_reingest_resumes_a_validated_publication_after_interruption(
     raw = (FIXTURE_DIR / "valid.json").read_bytes()
     with pytest.raises(KeyboardInterrupt):
         service(InterruptBeforePublish(dataset_repository)).ingest_validate_publish(  # type: ignore[arg-type]
-            source_contract(), raw, source_date=SOURCE_DATE
+            source_contract(), raw, source_date=SOURCE_DATE,
+            adapter=JsonFixtureAdapter(),
         )
 
     recovered = service(dataset_repository).ingest_validate_publish(
-        source_contract(), raw, source_date=SOURCE_DATE
+        source_contract(), raw, source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
 
     assert recovered.status == "Pass"
@@ -153,8 +187,11 @@ def test_checksum_reingest_resumes_a_validated_publication_after_interruption(
     }
 
 
+@pytest.mark.parametrize("legacy_inline", [False, True])
 def test_checksum_reingest_resumes_validation_after_a_transient_database_failure(
     dataset_repository: PostgresDatasetRepository,
+    postgres_dsn: str,
+    legacy_inline: bool,
 ) -> None:
     class UnavailableSnapshot:
         def __getattr__(self, name: str):
@@ -164,14 +201,26 @@ def test_checksum_reingest_resumes_validation_after_a_transient_database_failure
             raise psycopg.OperationalError("temporary database failure")
 
     raw = (FIXTURE_DIR / "valid.json").read_bytes()
+    if legacy_inline:
+        with psycopg.connect(postgres_dsn) as connection:
+            connection.execute(
+                """
+                INSERT INTO dataset_raw_object(
+                    checksum, content, byte_length, collected_at, storage_backend
+                ) VALUES (%s, %s, %s, %s, 'INLINE_DB')
+                """,
+                (sha256(raw).hexdigest(), raw, len(raw), COLLECTED_AT),
+            )
     with pytest.raises(psycopg.OperationalError):
         service(UnavailableSnapshot()).ingest_validate_publish(  # type: ignore[arg-type]
-            source_contract(), raw, source_date=SOURCE_DATE
+            source_contract(), raw, source_date=SOURCE_DATE,
+            adapter=JsonFixtureAdapter(),
         )
 
     with pytest.raises(ValueError, match="source contract changed"):
         service(dataset_repository).ingest_validate_publish(
-            source_contract(expected_min_rows=2), raw, source_date=SOURCE_DATE
+            source_contract(expected_min_rows=2), raw, source_date=SOURCE_DATE,
+            adapter=JsonFixtureAdapter(),
         )
     assert dataset_repository.table_counts() == {
         "raw_objects": 1,
@@ -180,15 +229,25 @@ def test_checksum_reingest_resumes_validation_after_a_transient_database_failure
     }
 
     recovered = service(dataset_repository).ingest_validate_publish(
-        source_contract(), raw, source_date=SOURCE_DATE
+        source_contract(), raw, source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
     repeated = service(dataset_repository).ingest_validate_publish(
-        source_contract(), raw, source_date=SOURCE_DATE
+        source_contract(), raw, source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
 
     assert recovered.status == "Pass"
     assert recovered.idempotent is True
     assert repeated.publication_id == recovered.publication_id
+    if legacy_inline:
+        with psycopg.connect(postgres_dsn) as connection:
+            stored = connection.execute(
+                "SELECT storage_backend, content FROM dataset_raw_object WHERE checksum = %s",
+                (sha256(raw).hexdigest(),),
+            ).fetchone()
+        assert stored[0] == "INLINE_DB"
+        assert bytes(stored[1]) == raw
     assert dataset_repository.table_counts() == {
         "raw_objects": 1,
         "acquisitions": 1,
@@ -212,6 +271,7 @@ def test_same_raw_can_be_reprocessed_under_a_new_normalization_contract(
         replace(source_contract(), schema_version="fixture-v2"),
         raw,
         source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
 
     assert failed.status == "Fail"
@@ -281,10 +341,12 @@ def test_semantically_equal_raw_creates_no_second_publication(
     reordered_raw = b'{ "rows": [ { "longitude": 126.978, "latitude": 37.5665, "name": "Fixture Station", "station_id": "station-1" } ] }'
 
     first = lifecycle.ingest_validate_publish(
-        source_contract(), first_raw, source_date=SOURCE_DATE
+        source_contract(), first_raw, source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
     unchanged = lifecycle.ingest_validate_publish(
-        source_contract(), reordered_raw, source_date=SOURCE_DATE
+        source_contract(), reordered_raw, source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
 
     assert first.status == "Pass"
@@ -341,7 +403,8 @@ def test_blocking_row_quality_errors_are_queryable_and_never_become_active(
     reason_code: str,
 ) -> None:
     result = service(dataset_repository).ingest_validate_publish(
-        source_contract(), payload(rows), source_date=SOURCE_DATE
+        source_contract(), payload(rows), source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
 
     assert result.status == "Fail"
@@ -369,6 +432,7 @@ def test_rejected_rows_below_threshold_are_quarantined_and_excluded_from_snapsho
         source_contract(expected_min_rows=3, maximum_rejected_ratio=0.34),
         payload(rows),
         source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
 
     assert result.status == "Pass"
@@ -385,7 +449,8 @@ def test_abnormal_row_count_blocks_publication_with_acquisition_issue(
     dataset_repository: PostgresDatasetRepository,
 ) -> None:
     result = service(dataset_repository).ingest_validate_publish(
-        source_contract(expected_min_rows=2), payload(valid_rows()), source_date=SOURCE_DATE
+        source_contract(expected_min_rows=2), payload(valid_rows()), source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
 
     assert result.status == "Fail"
@@ -398,10 +463,13 @@ def test_same_raw_reuses_acquisition_when_only_the_source_contract_changes(
 ) -> None:
     lifecycle = service(dataset_repository)
     raw = (FIXTURE_DIR / "valid.json").read_bytes()
-    first = lifecycle.ingest_validate_publish(source_contract(), raw, source_date=SOURCE_DATE)
+    first = lifecycle.ingest_validate_publish(
+        source_contract(), raw, source_date=SOURCE_DATE, adapter=JsonFixtureAdapter()
+    )
 
     revalidated = lifecycle.ingest_validate_publish(
-        source_contract(expected_min_rows=2), raw, source_date=SOURCE_DATE
+        source_contract(expected_min_rows=2), raw, source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
 
     assert first.status == "Pass"
@@ -422,6 +490,7 @@ def test_stale_source_date_blocks_publication(
         source_contract(freshness_days=1),
         payload(valid_rows()),
         source_date=date(2026, 7, 14),
+        adapter=JsonFixtureAdapter(),
     )
 
     assert result.status == "Fail"
@@ -444,6 +513,7 @@ def test_observed_at_snapshot_preserves_temporal_basis_without_claiming_source_d
         payload(valid_rows()),
         source_date=None,
         observed_at=observed_at,
+        adapter=JsonFixtureAdapter(),
     )
 
     assert result.status == "Pass"
@@ -471,12 +541,14 @@ def test_same_observed_rows_on_same_day_create_no_second_publication(
         payload(valid_rows()),
         source_date=None,
         observed_at=datetime(2026, 7, 16, 1, tzinfo=UTC),
+        adapter=JsonFixtureAdapter(),
     )
     unchanged = lifecycle.ingest_validate_publish(
         observed_contract,
         b'{ "rows": [{"longitude":126.978,"latitude":37.5665,"name":"Fixture Station 1","station_id":"station-1"}] }',
         source_date=None,
         observed_at=datetime(2026, 7, 16, 23, tzinfo=UTC),
+        adapter=JsonFixtureAdapter(),
     )
 
     assert first.status == "Pass"
@@ -537,13 +609,15 @@ def test_same_observed_rows_ignore_exact_row_observation_time(
 def test_invalid_payload_is_preserved_before_parse_failure(
     dataset_repository: PostgresDatasetRepository,
 ) -> None:
-    result = service(dataset_repository).ingest_validate_publish(
-        source_contract(), b"not-json", source_date=SOURCE_DATE
+    raw_store = VerifiedRawStore()
+    result = service(dataset_repository, raw_store=raw_store).ingest_validate_publish(
+        source_contract(), b"not-json", source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
 
     assert result.status == "Fail"
     assert "RAW_PARSE_FAILED" in result.issue_codes
-    assert dataset_repository.raw_bytes(result.checksum) == b"not-json"
+    assert raw_store.objects[result.checksum] == b"not-json"
 
 
 def test_first_page_failure_records_refresh_evidence_without_acquisition(
@@ -653,7 +727,8 @@ def test_publication_failure_keeps_previous_active_snapshot(
 ) -> None:
     lifecycle = service(dataset_repository)
     first = lifecycle.ingest_validate_publish(
-        source_contract(), payload(valid_rows(1)), source_date=SOURCE_DATE
+        source_contract(), payload(valid_rows(1)), source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
     with psycopg.connect(postgres_dsn) as connection:
         connection.execute(
@@ -674,7 +749,8 @@ def test_publication_failure_keeps_previous_active_snapshot(
         )
 
     failed = lifecycle.ingest_validate_publish(
-        source_contract(), payload(valid_rows(2)), source_date=SOURCE_DATE
+        source_contract(), payload(valid_rows(2)), source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
 
     active = dataset_repository.active_snapshot("fixture.rail-station")
@@ -691,10 +767,12 @@ def test_active_pointer_can_roll_back_to_previous_publication(
 ) -> None:
     lifecycle = service(dataset_repository)
     first = lifecycle.ingest_validate_publish(
-        source_contract(), payload(valid_rows(1)), source_date=SOURCE_DATE
+        source_contract(), payload(valid_rows(1)), source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
     second = lifecycle.ingest_validate_publish(
-        source_contract(), payload(valid_rows(2)), source_date=SOURCE_DATE
+        source_contract(), payload(valid_rows(2)), source_date=SOURCE_DATE,
+        adapter=JsonFixtureAdapter(),
     )
 
     lifecycle.rollback("fixture.rail-station", first.publication_id)

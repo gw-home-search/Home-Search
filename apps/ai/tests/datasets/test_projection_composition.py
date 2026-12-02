@@ -7,6 +7,7 @@ import psycopg
 from ai_service.datasets.postgres import PostgresDatasetRepository, _PROJECTION_WRITERS
 from ai_service.datasets.school_location import SchoolLocationAdapter, build_bundle
 from ai_service.datasets.service import DatasetLifecycleService
+from tests.datasets.test_dataset_lifecycle import VerifiedRawStore
 from tests.datasets.test_school_location_adapter import (
     OFFICE_CODES,
     REFERENCE_DATE,
@@ -43,6 +44,7 @@ def test_school_projection_preserves_typed_points_and_coverage(
     result = DatasetLifecycleService(
         dataset_repository,
         clock=lambda: datetime(2026, 7, 20, tzinfo=UTC),
+        raw_store=VerifiedRawStore(),
     ).ingest_validate_publish(
         _contract(),
         build_bundle(

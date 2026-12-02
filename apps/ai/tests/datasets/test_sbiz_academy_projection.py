@@ -9,6 +9,7 @@ from ai_service.datasets.academy_registry import AcademyRegistryAdapter
 from ai_service.datasets.postgres import PostgresDatasetRepository
 from ai_service.datasets.sbiz_academy import SbizAcademyAdapter
 from ai_service.datasets.service import DatasetLifecycleService
+from tests.datasets.test_dataset_lifecycle import VerifiedRawStore
 from tests.datasets.test_academy_registry_adapter import _bundle as academy_bundle
 from tests.datasets.test_academy_registry_adapter import _contract as academy_contract
 from tests.datasets.test_sbiz_academy_adapter import _bundle as sbiz_bundle
@@ -29,7 +30,9 @@ def test_sbiz_projection_exposes_exact_match_without_internal_keys(
             row["FA_RDNMA"] = f"{code} 고유 주소"
 
     clock = lambda: datetime(2026, 7, 20, 2, tzinfo=UTC)
-    lifecycle = DatasetLifecycleService(dataset_repository, clock=clock)
+    lifecycle = DatasetLifecycleService(
+        dataset_repository, clock=clock, raw_store=VerifiedRawStore()
+    )
     academy = lifecycle.ingest_validate_publish(
         academy_contract(), academy_bundle(mutate=make_registry_key_unique), source_date=None,
         observed_at=datetime(2026, 7, 19, 1, tzinfo=UTC),
@@ -78,7 +81,9 @@ def test_sbiz_projection_rejects_fuzzy_name_match(
             row["FA_RDNMA"] = f"{code} 고유 주소"
 
     clock = lambda: datetime(2026, 7, 20, 2, tzinfo=UTC)
-    lifecycle = DatasetLifecycleService(dataset_repository, clock=clock)
+    lifecycle = DatasetLifecycleService(
+        dataset_repository, clock=clock, raw_store=VerifiedRawStore()
+    )
     academy = lifecycle.ingest_validate_publish(
         academy_contract(), academy_bundle(mutate=make_registry_key_unique), source_date=None,
         observed_at=datetime(2026, 7, 19, 1, tzinfo=UTC),

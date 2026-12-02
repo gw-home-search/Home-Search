@@ -8,6 +8,7 @@ import pytest
 from ai_service.datasets.academy_registry import AcademyRegistryAdapter
 from ai_service.datasets.postgres import PostgresDatasetRepository
 from ai_service.datasets.service import DatasetLifecycleService
+from tests.datasets.test_dataset_lifecycle import VerifiedRawStore
 from tests.datasets.test_academy_registry_adapter import _bundle, _contract
 
 
@@ -43,6 +44,7 @@ def test_academy_publication_exposes_only_safe_aggregate_view(
     result = DatasetLifecycleService(
         dataset_repository,
         clock=lambda: datetime(2026, 7, 19, 2, tzinfo=UTC),
+        raw_store=VerifiedRawStore(),
     ).ingest_validate_publish(
         _contract(),
         _bundle(),
@@ -90,6 +92,7 @@ def test_academy_projection_preserves_missing_name_without_exact_match_key(
     result = DatasetLifecycleService(
         dataset_repository,
         clock=lambda: datetime(2026, 7, 19, 2, tzinfo=UTC),
+        raw_store=VerifiedRawStore(),
     ).ingest_validate_publish(
         _contract(),
         _bundle(mutate=mutate),

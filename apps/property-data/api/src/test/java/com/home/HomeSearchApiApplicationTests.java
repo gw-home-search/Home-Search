@@ -85,13 +85,6 @@ class HomeSearchApiApplicationTests {
     }
 
     @Test
-    @DisplayName("no-DB 부트 테스트는 mandatory region persistence 의존성을 mock으로 명시한다")
-    void regionSyncUsesExplicitTestDependencies() {
-        assertThat(regionRelationSynchronizationGateway).isNotNull();
-        assertThat(transactionManager).isNotNull();
-    }
-
-    @Test
     @DisplayName("no-DB 부트 테스트는 DB를 사용하는 복구 runner를 명시적으로 비활성화한다")
     void databaseRunnersAreExplicitlyDisabledWithoutDatabase() {
         assertThat(applicationContext.containsBean("rawIngestReconciliationRunner"))
@@ -100,11 +93,5 @@ class HomeSearchApiApplicationTests {
                 .isFalse();
         assertThat(applicationContext.containsBean("rtmsOneShotIngestApplicationRunner"))
                 .isFalse();
-    }
-
-    @Test
-    @DisplayName("complex relation use case는 명시적 JdbcClient test mock으로 구성된다")
-    void complexRelationBeansAreDefinedWithoutDatabase() {
-        assertThat(applicationContext.containsBean("complexRelationUseCase")).isTrue();
     }
 }

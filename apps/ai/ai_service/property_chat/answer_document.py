@@ -224,10 +224,7 @@ class AnswerDocument:
     assumptions: tuple[str, ...] = ()
     fallback_steps: tuple[str, ...] = ()
     recoverable: bool = True
-    primary_artifact_id: str | None = None
     suggested_questions: tuple[str, ...] = ()
-    selection_reason: str | None = None
-    selection_reason_fact_ids: tuple[str, ...] = ()
 
     @classmethod
     def from_grounded_result(
@@ -247,10 +244,7 @@ class AnswerDocument:
         assumptions: tuple[str, ...] = (),
         fallback_steps: tuple[str, ...] = (),
         recoverable: bool = True,
-        primary_artifact_id: str | None = None,
         suggested_questions: tuple[str, ...] = (),
-        selection_reason: str | None = None,
-        selection_reason_fact_ids: tuple[str, ...] = (),
     ) -> AnswerDocument:
         draft_sections = tuple(
             AnswerSection(sentence.text.strip(), tuple(sentence.fact_ids))
@@ -279,10 +273,7 @@ class AnswerDocument:
             assumptions=assumptions,
             fallback_steps=fallback_steps,
             recoverable=recoverable,
-            primary_artifact_id=primary_artifact_id,
             suggested_questions=suggested_questions,
-            selection_reason=selection_reason,
-            selection_reason_fact_ids=selection_reason_fact_ids,
         )
 
     def to_public_dict(self) -> dict[str, object]:
@@ -341,36 +332,12 @@ class AnswerDocument:
                     **ui_summary,
                     "followUp": " · ".join(self.suggested_questions),
                 }
-        if self.selection_reason and ui_summary is not None:
-            used_fact_ids = {fact.fact_id for fact in self.used_facts}
-            if (
-                not 1 <= len(self.selection_reason_fact_ids) <= 10
-                or len(self.selection_reason_fact_ids)
-                != len(set(self.selection_reason_fact_ids))
-                or not set(self.selection_reason_fact_ids).issubset(used_fact_ids)
-            ):
-                raise ValueError("selection reason facts are invalid")
-            criteria = ui_summary.get("criteria")
-            existing_criteria = criteria if isinstance(criteria, list) else []
-            ui_summary = {
-                **ui_summary,
-                "criteria": [
-                    *existing_criteria[:3],
-                    {
-                        "key": "representativeSelection",
-                        "label": "대표 선택 근거",
-                        "value": self.selection_reason,
-                        "factIds": list(self.selection_reason_fact_ids),
-                    },
-                ],
-            }
         ui_report, public_artifacts = build_answer_report(
             plan=self.plan,
             ui_summary=ui_summary,
             artifacts=self.artifacts,
             actions=self.actions,
             facts=self.used_facts,
-            preferred_primary_artifact_id=self.primary_artifact_id,
         )
         response = {
             "success": success,

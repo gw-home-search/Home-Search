@@ -20,8 +20,4 @@ public record MarketInsightQuality(
     public int excludedCount() {
         return missingCancellationDateCount + invalidCancellationDateCount;
     }
-
-    public int registrationDateFallbackCount() {
-        return missingRegistrationDateCount + invalidRegistrationDateCount;
-    }
 }

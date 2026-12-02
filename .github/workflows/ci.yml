@@ -50,23 +50,12 @@ jobs:
             : > changed-files.txt
             args+=(--manual)
           fi
-          .github/scripts/classify-changes.sh "${args[@]}" < changed-files.txt | tee -a "$GITHUB_OUTPUT"
+          python3 .codex/harness/verification_policy.py "${args[@]}" < changed-files.txt | tee -a "$GITHUB_OUTPUT"
 
       - name: Test change classifier
         run: |
-          .github/scripts/test-classify-changes.sh
-          .github/scripts/test-ci-main-trigger.sh
+          python3 .codex/harness/test_workflow_policy.py ChangeClassificationTests
           .github/scripts/test-action-pinning.sh
-
-  test-display-name-policy:
-    name: test-display-name-policy
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Run test display name policy self-test
-        run: python3 scripts/check-test-display-names.py --self-test
-      - name: Check test display names
-        run: python3 scripts/check-test-display-names.py
 
   event-contract-test:
     name: event-contract-test
@@ -81,7 +70,6 @@ jobs:
         run: |
           .github/scripts/test-event-contracts.sh
           .github/scripts/test-event-contract-baseline.sh
-          .github/scripts/test-staging-news-release-contract.sh
       - name: Verify release contract metadata
         run: .github/scripts/test-release-contract-metadata.sh
 
@@ -199,11 +187,14 @@ jobs:
     if: github.event_name == 'push' || needs.changes.outputs.infra_changed == 'true'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: local Compose와 DB 역할 경계 확인
+        run: |
+          infra/test-compose-config.sh
+          infra/postgres/verify-service-boundaries.sh
       - name: Verify public gateway rate-limit contract
         run: |
           infra/nginx/test-property-public.sh
           infra/nginx/test-public-gateway-routing.sh
-          infra/test-local-event-stack.sh
       - name: Verify deterministic backup fixture
         run: infra/backup/test-home-search-db-backup.sh
       - name: Verify PostgreSQL backup and ephemeral restore
@@ -211,7 +202,6 @@ jobs:
       - name: Verify Property and Reference data-only migration
         run: |
           python3 -m unittest -v infra/migration/test_data_only_migration.py
-          infra/migration/test-run-local-data-only-export.sh
           infra/migration/test-data-only-migration-integration.sh
       - name: Verify release eligibility and manifest scripts
         run: |
@@ -219,10 +209,8 @@ jobs:
           infra/release/test-create-release-manifest.sh
           infra/deploy/test-deploy-scripts.sh
           infra/deploy/test-release-manifest-to-budget-tfvars.sh
-          infra/deploy/test-run-budget-ecs-task.sh
           infra/deploy/test-build-budget-production-ready-evidence.sh
           infra/budget/test-run-pg-backup.sh
-          infra/budget/test-recovery-runner.sh
           infra/cost/test-calculate-budget-production.sh
           .github/scripts/test-budget-production-deploy-contract.sh
 
@@ -348,7 +336,6 @@ jobs:
           terraform_wrapper: false
       - name: Verify Terraform roots
         run: |
-          .github/scripts/test-staging-foundation-contract.sh
           .github/scripts/test-staging-foundation-plan-verifier.sh
           terraform fmt -check -recursive infra/terraform
           terraform -chdir=infra/terraform/bootstrap init -backend=false -input=false

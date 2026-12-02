@@ -39,6 +39,7 @@ tasks.named('test') {
 }
 
 tasks.withType(Test).configureEach {
+    inputs.dir rootProject.layout.projectDirectory.dir('db/migration/api')
     systemProperty 'propertyDataMigrationLocation',
         "filesystem:${rootProject.layout.projectDirectory.dir('db/migration/api').asFile.absolutePath}"
 }
@@ -50,4 +51,5 @@ tasks.register('persistenceTest', Test) {
     classpath = sourceSets.test.runtimeClasspath
     include '**/infrastructure/persistence/**/*Test.class'
     include '**/*JdbcIntegrationTest.class'
+    inputs.dir rootProject.layout.projectDirectory.dir('../source-data/src/main/resources/db/migration/coordinate-source')
 }

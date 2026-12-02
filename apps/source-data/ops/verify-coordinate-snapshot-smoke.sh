@@ -6,7 +6,6 @@ usage() {
 Usage:
   ./ops/verify-coordinate-snapshot-smoke.sh
   HOME_COORDINATE_EXPECTED_REGIONS="11 26 ..." ./ops/verify-coordinate-snapshot-smoke.sh
-  ./ops/verify-coordinate-snapshot-smoke.sh --self-test
 
 Database connection:
   PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD are consumed by psql.
@@ -19,15 +18,11 @@ Optional:
 EOF
 }
 
-SELF_TEST="false"
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
     --help|-h)
       usage
       exit 0
-      ;;
-    --self-test)
-      SELF_TEST="true"
       ;;
     -*)
       echo "ERROR: unknown option: $1" >&2
@@ -80,28 +75,6 @@ require_boolean() {
       ;;
   esac
 }
-
-run_self_test() {
-  local default_count
-  default_count="$(token_count "${EXPECTED_REGIONS}")"
-  if [[ "${default_count}" != "17" ]]; then
-    echo "self-test failed: default expected SIDO region count must be 17, got ${default_count}" >&2
-    exit 1
-  fi
-  if ! contains_token "${EXPECTED_REGIONS}" "11" || ! contains_token "${EXPECTED_REGIONS}" "52"; then
-    echo "self-test failed: default expected regions must include 11 and 52" >&2
-    exit 1
-  fi
-  require_unsigned_integer "HOME_COORDINATE_MIN_PNU_COUNT" "${MIN_PNU_COUNT}"
-  require_boolean "HOME_COORDINATE_REQUIRE_SYNC_PARCEL" "${REQUIRE_SYNC_PARCEL}"
-  require_boolean "HOME_COORDINATE_VERIFY_ACTIVE_COUNT" "${VERIFY_ACTIVE_COUNT}"
-  echo "self-test passed: coordinate snapshot smoke verifier"
-}
-
-if [[ "${SELF_TEST}" == "true" ]]; then
-  run_self_test
-  exit 0
-fi
 
 require_unsigned_integer "HOME_COORDINATE_MIN_PNU_COUNT" "${MIN_PNU_COUNT}"
 require_boolean "HOME_COORDINATE_REQUIRE_SYNC_PARCEL" "${REQUIRE_SYNC_PARCEL}"

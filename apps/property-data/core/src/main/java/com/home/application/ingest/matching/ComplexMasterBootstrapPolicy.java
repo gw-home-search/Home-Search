@@ -43,15 +43,6 @@ public class ComplexMasterBootstrapPolicy {
         return Optional.empty();
     }
 
-    public Optional<ComplexMasterBootstrapResult> validateNewInput(
-            String aptSeq, String aptName, Optional<String> pnu) {
-        Optional<ComplexMasterBootstrapResult> aptNameResult = validateNewAptName(aptSeq, aptName);
-        if (aptNameResult.isPresent()) {
-            return aptNameResult;
-        }
-        return validateNewPnu(aptSeq, pnu);
-    }
-
     public Optional<ComplexMasterBootstrapResult> validateNewAptName(String aptSeq, String aptName) {
         if (trimToNull(aptName) == null) {
             return Optional.of(ComplexMasterBootstrapResult.skipped(

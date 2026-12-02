@@ -9,11 +9,10 @@ export type RequestNoticeState = 'idle' | 'loading' | 'ready' | 'empty' | 'error
 
 type RequestStateNoticeProps = {
   state: RequestNoticeState;
-  loadingMessage: string;
-  emptyMessage: string;
+  loadingMessage?: string;
+  emptyMessage?: string;
   feedback?: UserFeedbackDefinition;
   retryAriaLabel?: string;
-  retryDisabled?: boolean;
   onRetry?: () => void;
   secondaryAction?: ReactNode;
   className?: string;
@@ -23,11 +22,10 @@ const LOADING_DELAY_MILLIS = 150;
 
 export function RequestStateNotice({
   state,
-  loadingMessage,
-  emptyMessage,
+  loadingMessage = '',
+  emptyMessage = '',
   feedback = getUserFeedback('UNEXPECTED_FAILURE'),
   retryAriaLabel,
-  retryDisabled = false,
   onRetry,
   secondaryAction,
   className = '',
@@ -99,8 +97,8 @@ export function RequestStateNotice({
       </div>
       <div className="request-state-actions">
         {onRetry && feedback.actionLabel ? (
-          <button type="button" aria-label={retryAriaLabel} disabled={retryDisabled} onClick={onRetry}>
-            {retryDisabled ? '다시 불러오는 중' : feedback.actionLabel}
+          <button type="button" aria-label={retryAriaLabel} onClick={onRetry}>
+            {feedback.actionLabel}
           </button>
         ) : null}
         {secondaryAction}

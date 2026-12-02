@@ -8,8 +8,11 @@ description: Home Search security specialist skill for secure-by-default guidanc
 
 Use this skill whenever work touches a security surface or the user asks for a
 security review, audit, vulnerability check, or threat model. It is a
-checkpoint skill in execute and gate flows: a completion claim for production
-code changes must include an explicit `security-audit: 지적사항` evidence line.
+review for affected production boundaries. Record the result in the PR's
+`보안 영향` section; routine conversation updates need no fixed evidence template.
+
+Read `docs/AGENT_WORKFLOW.md` for current service ownership, approved scope,
+verification selection, and local alternatives when an agent is unavailable.
 
 ## Review Discipline
 
@@ -43,7 +46,7 @@ Severity = exposure × exploitability × impact, calibrated to this project
 (public read-only API, Session/RBAC admin control plane, internal RS256 JWT,
 batch ingest):
 
-- 치명(Critical): secret committed to source or git history; remote
+- 치명(Critical): confirmed live privileged credential exposure; remote
   unauthenticated code execution, SQL injection, or data tampering; an admin
   mutation reachable without Session/RBAC/CSRF or a valid internal JWT.
 - 높음(High): admin-guarded RCE or injection; sensitive data (secrets, PII,
@@ -55,9 +58,11 @@ batch ingest):
 - 낮음(Low): defense-in-depth gaps with no concrete path today (for example a
   missing security header on a JSON API), and hardening recommendations.
 
-A leaked secret is always 치명 regardless of perceived reach, and requires
-rotation, not just deletion. Map findings to a CWE id when one applies so IDs
-stay stable across runs.
+Distinguish real credentials from public client keys, revoked credentials, and
+synthetic fixtures. Record validity, privileges, exposure, and uncertainty; do
+not probe a credential to establish validity without authorization. A real
+credential leak needs rotation/revocation, not deletion alone. Map findings to
+a CWE id when applicable.
 
 ## When To Use
 
@@ -86,13 +91,21 @@ stay stable across runs.
 - Root `AGENTS.md` (data/API invariants, Docker/data safety rules).
 - `apps/property-data/AGENTS.md` and `apps/property-data/CONTEXT.md` when backend is in scope.
 - `docs/API_CONTRACT.md`, `docs/INFRA_AND_ENV.md`, `docs/DATA_STORAGE.md`.
+- User auth: `docs/USER_SERVICE_PLAN.md` for OAuth, refresh rotation/revocation,
+  cookie and issuer/audience boundaries.
+- AI/BFF: `docs/AI_SERVICE_PLAN.md` and `docs/CHATBOT_API_CONTRACT.md` for double
+  JWT validation, untrusted context, tool allowlists, budgets, grounding, and
+  exclusion of questions/answers from logs and server persistence.
+- Deployment: `docs/BUDGET_PRODUCTION_THREAT_MODEL.md` and release/DR runbooks
+  for OIDC, Terraform state, immutable image digest, and backup boundaries.
 
 ## Operating Modes
 
 1. Secure-by-default: while implementing, apply the checklists below as
-   defaults and flag deviations inline. No report required.
-2. Diff security review: review only the changed surface, findings-first, and
-   end with the evidence line from Output Format.
+   defaults and flag deviations inline. No long report is required, but
+   record the security result and scope in the PR.
+2. Diff security review: review only the changed surface and report confirmed
+   findings and material gaps. Use the evidence line when writing the PR.
 3. Full audit: sweep the requested scope and produce a prioritized report with
    an executive summary, numbered findings, severity sections, and file:line
    evidence. Write a report file only when the user names a path; default is
@@ -101,7 +114,7 @@ stay stable across runs.
    capabilities and explicit non-capabilities, abuse paths, and mitigations.
    Anchor every claim to repository evidence and state assumptions. Confirm
    assumptions with the user before final likelihood × impact ranking; if no
-   interactive user is available (autonomous or harness run), state the
+   interactive user is available, state the
    assumptions explicitly and give a conditional ranking instead of blocking.
 
 ## Project Security Model
@@ -183,17 +196,13 @@ that discovered it.
 
 ## Output Format
 
-Findings first, Korean-first labels, numbered IDs (S1, S2, ...):
+Report confirmed findings first in Korean: severity, location, exploit path,
+impact, and fix. Mention material verification gaps. If there are no findings,
+state the inspected scope briefly; omit empty report sections.
 
-- 지적사항: each finding has severity 치명(Critical)/높음(High)/중간(Medium)/
-  낮음(Low), file:line, optional CWE id, problem, exploit path with impact, the
-  required fix, and a fix-verification step (how to confirm the fix closes it).
-- Close with 검증 근거 확인, 검증 공백, and 잔여 위험.
-- If 지적사항 = none, attach a one-line `검증 범위` stating what was inspected.
-- Always end with the machine-checked evidence line, exactly one of:
-  `security-audit: 지적사항 = none` or `security-audit: 지적사항 = listed`.
-- In PR bodies, fill the `## 보안 영향` section with `보안 영향:` plus the
-  evidence line above.
+In PR bodies, describe the security impact and scope under `## 보안 영향` and
+record `security-audit: 지적사항 = none` or `security-audit: 지적사항 = listed`.
+Keep detailed audit reports for an explicit audit request.
 
 ## Overrides
 

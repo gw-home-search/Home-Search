@@ -43,8 +43,6 @@ class MarketInsightControllerContractTest {
     @DisplayName("weekly 조회에 제거된 weekStart를 전달하면 400 ProblemDetail을 반환한다")
     void weeklyRejectsRemovedWeekStartParameter() throws Exception {
         LocalDate weekStart = LocalDate.parse("2026-07-13");
-        given(queryService.weekly(MarketInsightScopeType.SIDO, "11", weekStart, 10))
-                .willReturn(MarketInsightReadResult.unavailableWeekly(MarketInsightScopeType.SIDO, "11", weekStart));
 
         mockMvc.perform(get("/api/v1/insights/trades/weekly")
                         .param("scope", "SIDO")

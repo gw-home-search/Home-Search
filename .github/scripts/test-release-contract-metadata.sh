@@ -52,4 +52,14 @@ if "$repo_root/.github/scripts/finalize-release-evidence.sh" \
   exit 1
 fi
 
+printf '%s\n' \
+  '{"scanner":"grype","critical_gate_passed":false,"policy_gate_passed":false}' \
+  '{"scanner":"grype","critical_gate_passed":true,"policy_gate_passed":true}' \
+  >"$tmp_dir/vulnerability/summary.json"
+if "$repo_root/.github/scripts/finalize-release-evidence.sh" \
+  "$tmp_dir/manifest.json" "$tmp_dir/sbom" "$tmp_dir/vulnerability" >/dev/null 2>&1; then
+  echo "상태: Fail - 중복 summary가 앞선 실패 판정을 덮었습니다." >&2
+  exit 1
+fi
+
 echo "상태: Pass - release manifest contract/topic/migration metadata를 확인했습니다."

@@ -1,7 +1,5 @@
 package com.home.infrastructure.persistence.ingest.raw;
 
-import com.home.application.ingest.raw.RawTradeIngestFailureQuery;
-import com.home.application.ingest.raw.RawTradeIngestFailureSummary;
 import com.home.application.ingest.raw.RawTradeIngestRecord;
 import com.home.application.ingest.raw.RawTradeIngestRepository;
 import com.home.domain.ingest.raw.RawTradeIngestStatus;
@@ -160,42 +158,12 @@ public class JdbcRawTradeIngestRepository implements RawTradeIngestRepository {
 			SELECT *
 			FROM raw_trade_ingest
 			WHERE status = :status
-			ORDER BY id
+			ORDER BY CASE WHEN :status = 'MATCH_FAILED' THEN processed_at END ASC NULLS FIRST, id
 			LIMIT :limit
 			""")
                 .param("status", status.name())
                 .param("limit", limit)
                 .query(this::mapRecord)
-                .list();
-    }
-
-    @Override
-    public List<RawTradeIngestFailureSummary> summarizeFailures(RawTradeIngestFailureQuery query) {
-        Objects.requireNonNull(query, "query is required");
-        return jdbcClient
-                .sql("""
-			SELECT
-			    status,
-			    source,
-			    lawd_cd,
-			    deal_ymd,
-			    failure_reason,
-			    count(*) AS record_count
-			FROM raw_trade_ingest
-			WHERE status IN (:statuses)
-			  AND (:source IS NULL OR source = :source)
-			  AND (:lawdCd IS NULL OR lawd_cd = :lawdCd)
-			  AND (:dealYmdFrom IS NULL OR deal_ymd >= :dealYmdFrom)
-			  AND (:dealYmdTo IS NULL OR deal_ymd <= :dealYmdTo)
-			GROUP BY status, source, lawd_cd, deal_ymd, failure_reason
-			ORDER BY status, source, lawd_cd, deal_ymd, failure_reason NULLS LAST
-			""")
-                .param("statuses", query.statusNames())
-                .param("source", query.source())
-                .param("lawdCd", query.lawdCd())
-                .param("dealYmdFrom", query.dealYmdFrom())
-                .param("dealYmdTo", query.dealYmdTo())
-                .query(this::mapFailureSummary)
                 .list();
     }
 
@@ -218,16 +186,6 @@ public class JdbcRawTradeIngestRepository implements RawTradeIngestRepository {
                 resultSet.getObject("registration_date", java.time.LocalDate.class),
                 resultSet.getString("cancellation_date_raw"),
                 resultSet.getObject("cancellation_date", java.time.LocalDate.class));
-    }
-
-    private RawTradeIngestFailureSummary mapFailureSummary(ResultSet resultSet, int rowNumber) throws SQLException {
-        return new RawTradeIngestFailureSummary(
-                RawTradeIngestStatus.valueOf(resultSet.getString("status")),
-                resultSet.getString("source"),
-                resultSet.getString("lawd_cd"),
-                resultSet.getString("deal_ymd"),
-                resultSet.getString("failure_reason"),
-                resultSet.getLong("record_count"));
     }
 
     private Integer integerOrNull(ResultSet resultSet, String column) throws SQLException {

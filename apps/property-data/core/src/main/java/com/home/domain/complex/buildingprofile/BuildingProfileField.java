@@ -149,14 +149,6 @@ public enum BuildingProfileField {
         return BASIC_FIELDS.contains(this);
     }
 
-    public String titleKo() {
-        return "건축물대장 필드 " + name();
-    }
-
-    public String descriptionKo() {
-        return "건축물대장 " + scope.titleKo() + " 범위의 " + valueType.titleKo() + " 형식 필드";
-    }
-
     public static Optional<BuildingProfileField> fromProviderKey(String key) {
         if (key == null) return Optional.empty();
         String normalized = key.toLowerCase(Locale.ROOT);

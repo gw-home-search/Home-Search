@@ -1,5 +1,7 @@
 package com.home.application.place;
 
+import com.home.application.propertydetail.ComplexCenter;
+import com.home.application.propertydetail.ComplexCenterReader;
 import com.home.application.read.ResourceNotFoundException;
 import com.home.domain.place.NearbyPlaceCategory;
 import java.time.Clock;
@@ -30,13 +32,13 @@ public class NearbyPlaceQueryService implements NearbyPlaceUseCase {
             NearbyPlaceCategory.SUBWAY_STATION,
             NearbyPlaceCategory.HOSPITAL);
 
-    private final NearbyPlaceCenterReader centerReader;
+    private final ComplexCenterReader centerReader;
     private final NearbyPlaceProvider provider;
     private final NearbyPlaceQueryExecutor queryExecutor;
     private final Clock clock;
 
     public NearbyPlaceQueryService(
-            NearbyPlaceCenterReader centerReader,
+            ComplexCenterReader centerReader,
             NearbyPlaceProvider provider,
             NearbyPlaceExecutionOptions executionOptions) {
         this.centerReader = Objects.requireNonNull(centerReader);
@@ -58,8 +60,9 @@ public class NearbyPlaceQueryService implements NearbyPlaceUseCase {
         int radiusMeters = normalizeRadius(requestedRadiusMeters);
         int limitPerCategory = normalizeLimit(requestedLimitPerCategory);
         List<NearbyPlaceCategory> categories = normalizeCategories(requestedCategories);
-        NearbyPlaceCenter center = centerReader
+        ComplexCenter center = centerReader
                 .findComplexCenter(complexId)
+                .filter(value -> value.latitude() != null && value.longitude() != null)
                 .orElseThrow(() -> new ResourceNotFoundException("complex not found: " + complexId));
         NearbyPlacePoint point = requiredPoint(center);
 
@@ -118,17 +121,15 @@ public class NearbyPlaceQueryService implements NearbyPlaceUseCase {
         return SUPPORTED_CATEGORIES.stream().filter(requested::contains).toList();
     }
 
-    private NearbyPlacePoint requiredPoint(NearbyPlaceCenter center) {
-        if (center.lat() == null
-                || center.lng() == null
-                || !Double.isFinite(center.lat())
-                || !Double.isFinite(center.lng())
-                || center.lat() < -90
-                || center.lat() > 90
-                || center.lng() < -180
-                || center.lng() > 180) {
+    private NearbyPlacePoint requiredPoint(ComplexCenter center) {
+        if (!Double.isFinite(center.latitude())
+                || !Double.isFinite(center.longitude())
+                || center.latitude() < -90
+                || center.latitude() > 90
+                || center.longitude() < -180
+                || center.longitude() > 180) {
             throw new NearbyPlaceCenterUnavailableException("complex display coordinate unavailable");
         }
-        return new NearbyPlacePoint(center.lat(), center.lng());
+        return new NearbyPlacePoint(center.latitude(), center.longitude());
     }
 }

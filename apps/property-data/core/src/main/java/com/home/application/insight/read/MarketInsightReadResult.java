@@ -26,65 +26,12 @@ public record MarketInsightReadResult(
         List<MarketInsightTradeItemView> previousFalls,
         List<MarketInsightTradeItemView> cancellations) {
 
-    public MarketInsightReadResult(
-            UUID snapshotId,
-            LocalDate periodStart,
-            LocalDate periodEnd,
-            Instant generatedAt,
-            Instant dataCutoff,
-            MarketInsightDataStatus dataStatus,
-            MarketInsightScopeType scopeType,
-            String regionCode,
-            List<MarketInsightTradeItemView> newTrades,
-            List<MarketInsightTradeItemView> highestDeals,
-            List<MarketInsightTradeItemView> recordHighs,
-            List<MarketInsightTradeItemView> previousRises,
-            List<MarketInsightTradeItemView> previousFalls,
-            List<MarketInsightTradeItemView> cancellations) {
-        this(
-                snapshotId,
-                periodStart,
-                periodEnd,
-                generatedAt,
-                dataCutoff,
-                dataStatus,
-                scopeType,
-                regionCode,
-                MarketInsightQuality.NONE,
-                newTrades,
-                highestDeals,
-                recordHighs,
-                previousRises,
-                previousFalls,
-                cancellations);
-    }
-
     public static MarketInsightReadResult unavailable(
             MarketInsightScopeType scopeType, String regionCode, LocalDate requestedDate) {
         return new MarketInsightReadResult(
                 null,
                 requestedDate,
                 requestedDate,
-                null,
-                null,
-                MarketInsightDataStatus.UNAVAILABLE,
-                scopeType,
-                regionCode,
-                MarketInsightQuality.NONE,
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of());
-    }
-
-    public static MarketInsightReadResult unavailableWeekly(
-            MarketInsightScopeType scopeType, String regionCode, LocalDate weekStart) {
-        return new MarketInsightReadResult(
-                null,
-                weekStart,
-                weekStart.plusDays(6),
                 null,
                 null,
                 MarketInsightDataStatus.UNAVAILABLE,
@@ -115,28 +62,6 @@ public record MarketInsightReadResult(
                 snapshot.quality(),
                 metric(items, MarketInsightMetricType.DAILY_NEW_TRADE),
                 metric(items, MarketInsightMetricType.DAILY_HIGHEST_DEAL),
-                metric(items, MarketInsightMetricType.AREA_RECORD_HIGH),
-                metric(items, MarketInsightMetricType.AREA_PREVIOUS_RISE),
-                metric(items, MarketInsightMetricType.AREA_PREVIOUS_FALL),
-                metric(items, MarketInsightMetricType.CANCELLATION_CORRECTION));
-    }
-
-    public static MarketInsightReadResult fromWeekly(MarketInsightSnapshotView snapshot, LocalDate requestedWeekStart) {
-        List<MarketInsightTradeItemView> items = snapshot.items();
-        return new MarketInsightReadResult(
-                snapshot.snapshotId(),
-                snapshot.periodStart(),
-                snapshot.periodEnd(),
-                snapshot.generatedAt(),
-                snapshot.dataCutoff(),
-                snapshot.periodStart().equals(requestedWeekStart)
-                        ? MarketInsightDataStatus.FRESH
-                        : MarketInsightDataStatus.STALE,
-                snapshot.scopeType(),
-                snapshot.regionCode(),
-                snapshot.quality(),
-                metric(items, MarketInsightMetricType.WEEKLY_NEW_TRADE),
-                metric(items, MarketInsightMetricType.WEEKLY_HIGHEST_DEAL),
                 metric(items, MarketInsightMetricType.AREA_RECORD_HIGH),
                 metric(items, MarketInsightMetricType.AREA_PREVIOUS_RISE),
                 metric(items, MarketInsightMetricType.AREA_PREVIOUS_FALL),

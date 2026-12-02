@@ -12,7 +12,6 @@ class PrometheusHttpMetrics:
     def __init__(self) -> None:
         self._lock = Lock()
         self._requests: dict[tuple[str, str], int] = defaultdict(int)
-        self._duration_count: dict[tuple[str, str], int] = defaultdict(int)
         self._duration_sum: dict[tuple[str, str], float] = defaultdict(float)
         self._duration_buckets: dict[tuple[str, str], list[int]] = defaultdict(
             lambda: [0] * len(_BUCKETS)
@@ -27,7 +26,6 @@ class PrometheusHttpMetrics:
         key = (route, status)
         with self._lock:
             self._requests[key] += 1
-            self._duration_count[key] += 1
             self._duration_sum[key] += elapsed_seconds
             buckets = self._duration_buckets[key]
             for index, upper_bound in enumerate(_BUCKETS):
@@ -37,7 +35,6 @@ class PrometheusHttpMetrics:
     def render(self) -> str:
         with self._lock:
             requests = dict(self._requests)
-            counts = dict(self._duration_count)
             sums = dict(self._duration_sum)
             buckets = {key: list(value) for key, value in self._duration_buckets.items()}
 
@@ -58,7 +55,7 @@ class PrometheusHttpMetrics:
                 "# TYPE home_ml_http_request_duration_seconds histogram",
             ]
         )
-        for key in sorted(counts):
+        for key in sorted(requests):
             route, status = key
             labels = _labels(route, status)
             for upper_bound, value in zip(_BUCKETS, buckets[key], strict=True):
@@ -68,9 +65,9 @@ class PrometheusHttpMetrics:
                 )
             lines.append(
                 "home_ml_http_request_duration_seconds_bucket"
-                f'{{{labels},le="+Inf"}} {counts[key]}'
+                f'{{{labels},le="+Inf"}} {requests[key]}'
             )
-            lines.append(f"home_ml_http_request_duration_seconds_count{{{labels}}} {counts[key]}")
+            lines.append(f"home_ml_http_request_duration_seconds_count{{{labels}}} {requests[key]}")
             lines.append(
                 f"home_ml_http_request_duration_seconds_sum{{{labels}}} {_format_number(sums[key])}"
             )

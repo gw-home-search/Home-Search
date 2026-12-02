@@ -113,16 +113,12 @@ ops/run-batch-jar.sh \
 
 ### Slice 2 — effective summary와 운영 컬럼 보강
 
-- 최초 RED: `BuildingProfileEffectiveValuePolicyTest`
-- 예상 RED 실패: shared PNU consensus, complete `SUM`, partial `MAX` 정책 객체가 없었다.
-- 최소 GREEN: `DECIMAL128` 기반 consensus/SUM/MAX decision과 nullable direct 컬럼의
-  verified-complex-only backfill 함수를 추가했다.
-- 검증 근거 확인:
-  - `BuildingProfileEffectiveValuePolicyTest`: `Pass`
-  - 기존 `unit_cnt=999`, `bc_rat=20.00` 보존: `Pass`
-  - null `family_cnt`, `ho_cnt`만 보강: `Pass`
-  - `PARTIAL` 최고층 direct 반영 차단: `Pass`
-- 지적사항: PNU fallback은 summary/API 후보로만 유지하고 direct complex ratio에는 쓰지 않는다.
+- 실행 경로: `JdbcBuildingProfilePublicationSql`이 shared PNU consensus와 complete
+  `SUM`/partial `MAX`를 계산하고, publication repository와 V34 SQL 함수가 검증된
+  단지의 null direct 컬럼만 보강한다.
+- 검증: `JdbcBuildingProfilePublicationRepositoryTest`에서 공유 PNU 합의/충돌,
+  기존 운영 값 보존, null 컬럼 보강, 부분 집계의 direct 반영 차단을 확인한다.
+- PNU fallback은 summary/API 후보로만 유지하고 direct complex ratio에는 쓰지 않는다.
 
 ### Slice 3 — 상세 API 공개
 

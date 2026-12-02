@@ -417,8 +417,7 @@ class BatchJobArgumentsTest {
                         "collectionId", "123e4567-e89b-12d3-a456-426614174022",
                         "parseRunId", "123e4567-e89b-12d3-a456-426614174024",
                         "analysisRunId", "123e4567-e89b-12d3-a456-426614174025",
-                        "rulesVersion", "PROFILE_V1",
-                        "outputDirectory", "/tmp/profile-report"),
+                        "rulesVersion", "PROFILE_V1"),
                 clock);
         BatchJobArguments legalImport = BatchJobArguments.from(
                 "legalDongCodeMappingImportJob",
@@ -439,7 +438,8 @@ class BatchJobArgumentsTest {
         assertThat(replay.jobParameters().getString("maxPages")).isEqualTo("100");
         assertThat(collect.jobParameters().getString("sampleSize")).isEqualTo("1500");
         assertThat(collect.jobParameters().getString("parallelism")).isEqualTo("2");
-        assertThat(analyze.jobParameters().getString("outputDirectory")).isEqualTo("/tmp/profile-report");
+        assertThat(analyze.jobParameters().getString("analysisRunId"))
+                .isEqualTo("123e4567-e89b-12d3-a456-426614174025");
         assertThat(legalImport.jobParameters().getString("effectiveDate")).isEqualTo("2026-07-01");
         assertThat(project.jobParameters().getString("projectionVersion")).isEqualTo("PROFILE_PROJECTION_V1");
     }

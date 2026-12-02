@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import type { MapNearbyPlace } from '../../nearby-places/mapNearbyPlaces';
 import { createNearbyPlaceCategoryIcon } from '../../nearby-places/NearbyPlaceCategoryIcon';
-import type { NearbyPlace, NearbyPlaceCategory } from '../../nearby-places/api/fetchNearbyPlaces';
+import type { NearbyPlace, NearbyPlaceCategory } from '../../nearby-places/api/nearbyPlaces';
 import type { KakaoCustomOverlay, KakaoMap, KakaoMapsApi } from './loadKakaoMapSdk';
 import { clearKakaoOverlays, createKakaoOverlay } from './overlayLifecycle';
 import type { KakaoMapRuntimeState } from './useKakaoMapRuntime';

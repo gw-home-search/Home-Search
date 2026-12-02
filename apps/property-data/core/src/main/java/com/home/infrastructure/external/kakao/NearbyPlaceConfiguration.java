@@ -1,13 +1,10 @@
 package com.home.infrastructure.external.kakao;
 
 import com.home.application.place.NearbyPlaceBoundsArea;
-import com.home.application.place.NearbyPlaceCenter;
-import com.home.application.place.NearbyPlaceCenterReader;
 import com.home.application.place.NearbyPlaceExecutionOptions;
 import com.home.application.place.NearbyPlaceProvider;
 import com.home.application.place.NearbyPlaceProviderQuery;
 import com.home.application.place.NearbyPlaceProviderUnavailableException;
-import com.home.application.propertydetail.ComplexCenterReader;
 import com.home.infrastructure.cache.place.CachingNearbyPlaceProvider;
 import com.home.infrastructure.cache.place.NearbyPlaceCache;
 import com.home.infrastructure.cache.place.NearbyPlaceQuotaGuard;
@@ -18,7 +15,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
 import java.time.ZoneId;
-import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadPoolExecutor;
 import org.slf4j.Logger;
@@ -55,11 +51,6 @@ public class NearbyPlaceConfiguration {
         taskExecutor.setAwaitTerminationMillis(executor.shutdownAwait().toMillis());
         taskExecutor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         return taskExecutor;
-    }
-
-    @Bean
-    NearbyPlaceCenterReader nearbyPlaceCenterReader(ComplexCenterReader complexCenterReader) {
-        return complexId -> readCenter(complexCenterReader, complexId);
     }
 
     @Bean
@@ -150,12 +141,5 @@ public class NearbyPlaceConfiguration {
                 .baseUrl(properties.baseUrl().toString())
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "KakaoAK " + properties.restApiKey())
                 .build();
-    }
-
-    private Optional<NearbyPlaceCenter> readCenter(ComplexCenterReader complexCenterReader, Long complexId) {
-        return complexCenterReader
-                .findComplexCenter(complexId)
-                .filter(center -> center.latitude() != null && center.longitude() != null)
-                .map(center -> new NearbyPlaceCenter(complexId, center.latitude(), center.longitude()));
     }
 }

@@ -31,8 +31,6 @@ class ReadCapabilityServicesTest {
         assertRepeatableRead(
                 TradeHistoryService.class, "getTradeList", Long.class, Long.class, Integer.class, Integer.class);
         assertRepeatableRead(
-                TradeHistoryService.class, "getComplexTradeList", Long.class, Integer.class, Integer.class);
-        assertRepeatableRead(
                 TradeHistoryService.class,
                 "getComplexTradeList",
                 Long.class,
@@ -41,7 +39,6 @@ class ReadCapabilityServicesTest {
                 Integer.class);
         assertRepeatableRead(TradeHistoryService.class, "getTradeAreas", Long.class);
         assertRepeatableRead(TradeHistoryService.class, "getTradeTrend", Long.class, Long.class);
-        assertRepeatableRead(TradeHistoryService.class, "getComplexTradeTrend", Long.class);
         assertRepeatableRead(TradeHistoryService.class, "getComplexTradeTrend", Long.class, BigDecimal.class);
         assertThat(RegionNavigationService.class.getMethod("getRootRegions").getAnnotation(Transactional.class))
                 .isNull();
@@ -154,14 +151,14 @@ class ReadCapabilityServicesTest {
         assertThat(service.getTradeList(1001L, 501L, null, null).complexId()).isEqualTo(501L);
         assertThat(readers.tradePage).isZero();
         assertThat(readers.tradeSize).isEqualTo(25);
-        assertThat(service.getComplexTradeList(501L, 2, 500).complexId()).isEqualTo(501L);
+        assertThat(service.getComplexTradeList(501L, null, 2, 500).complexId()).isEqualTo(501L);
         assertThat(readers.tradePage).isEqualTo(2);
         assertThat(readers.tradeSize).isEqualTo(100);
         assertThat(service.getTradeTrend(1001L, 501L))
                 .singleElement()
                 .extracting(TradeTrendPoint::month)
                 .isEqualTo("2024-11");
-        assertThat(service.getComplexTradeTrend(501L)).hasSize(1);
+        assertThat(service.getComplexTradeTrend(501L, null)).hasSize(1);
         assertThat(service.getComplexTradeList(501L, new BigDecimal("84.94"), 0, 25)
                         .complexId())
                 .isEqualTo(501L);
@@ -175,18 +172,18 @@ class ReadCapabilityServicesTest {
         assertThatThrownBy(() -> service.getTradeList(1001L, null, 0, 0))
                 .isInstanceOf(InvalidReadRequestException.class)
                 .hasMessageContaining("size must be greater than 0");
-        assertThatThrownBy(() -> service.getComplexTradeList(501L, -1, 10))
+        assertThatThrownBy(() -> service.getComplexTradeList(501L, null, -1, 10))
                 .isInstanceOf(InvalidReadRequestException.class);
         assertThatThrownBy(() -> service.getTradeList(404L, null, 0, 25))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("parcel trade parent not found");
-        assertThatThrownBy(() -> service.getComplexTradeList(404L, 0, 25))
+        assertThatThrownBy(() -> service.getComplexTradeList(404L, null, 0, 25))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("complex trade parent not found");
         assertThatThrownBy(() -> service.getTradeTrend(404L, null))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("parcel trade parent not found");
-        assertThatThrownBy(() -> service.getComplexTradeTrend(404L))
+        assertThatThrownBy(() -> service.getComplexTradeTrend(404L, null))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("complex trade parent not found");
         assertThatThrownBy(() -> service.getTradeAreas(404L))
@@ -268,19 +265,14 @@ class ReadCapabilityServicesTest {
         }
 
         @Override
-        public Optional<TradeListResult> findComplexTradeList(Long complexId, int page, int size) {
+        public Optional<TradeListResult> findComplexTradeList(
+                Long complexId, BigDecimal requestedExclArea, int page, int size) {
+            exclArea = requestedExclArea;
             tradePage = page;
             tradeSize = size;
             return Long.valueOf(404L).equals(complexId)
                     ? Optional.empty()
                     : Optional.of(new TradeListResult(1001L, complexId, List.of(), page, size, 0));
-        }
-
-        @Override
-        public Optional<TradeListResult> findComplexTradeList(
-                Long complexId, BigDecimal requestedExclArea, int page, int size) {
-            exclArea = requestedExclArea;
-            return findComplexTradeList(complexId, page, size);
         }
 
         @Override
@@ -299,14 +291,9 @@ class ReadCapabilityServicesTest {
         }
 
         @Override
-        public Optional<List<TradeTrendPoint>> findComplexTradeTrend(Long complexId) {
-            return Long.valueOf(404L).equals(complexId) ? Optional.empty() : Optional.of(List.of(trend()));
-        }
-
-        @Override
         public Optional<List<TradeTrendPoint>> findComplexTradeTrend(Long complexId, BigDecimal requestedExclArea) {
             exclArea = requestedExclArea;
-            return findComplexTradeTrend(complexId);
+            return Long.valueOf(404L).equals(complexId) ? Optional.empty() : Optional.of(List.of(trend()));
         }
 
         private ParcelDetailResult detail(Long complexId) {

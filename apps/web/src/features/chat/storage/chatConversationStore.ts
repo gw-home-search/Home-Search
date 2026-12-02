@@ -74,16 +74,6 @@ export class IndexedDbChatConversationStore {
     if (databaseName.trim().length === 0) throw new Error('Database name is required');
   }
 
-  async get(id: string): Promise<ChatConversation | null> {
-    requireIdentifier(id, 'conversation id');
-    const database = await this.open();
-    const transaction = database.transaction(STORE_NAME, 'readonly');
-    const completion = transactionComplete(transaction);
-    const value = await requestResult<ChatConversation | undefined>(transaction.objectStore(STORE_NAME).get(id));
-    await completion;
-    return value ?? null;
-  }
-
   async list(): Promise<ChatConversation[]> {
     const database = await this.open();
     const transaction = database.transaction(STORE_NAME, 'readonly');
@@ -127,12 +117,11 @@ export class IndexedDbChatConversationStore {
     return JSON.stringify(archive);
   }
 
-  async importArchive(serialized: string, mode: 'merge' | 'replace'): Promise<void> {
+  async importArchive(serialized: string): Promise<void> {
     const archive = parseArchive(serialized);
     const database = await this.open();
     const transaction = database.transaction(STORE_NAME, 'readwrite');
     const store = transaction.objectStore(STORE_NAME);
-    if (mode === 'replace') store.clear();
     for (const conversation of archive.conversations) {
       if (conversation.messages.length > 0) store.put(conversation);
     }
@@ -243,23 +232,20 @@ function validateMessage(candidate: unknown): ChatMessage {
     createdAt: requireIsoTimestamp(candidate.createdAt, 'message createdAt'),
   };
   if (candidate.evidence !== undefined) message.evidence = validateEvidence(candidate.evidence);
+  const factIds = new Set(message.evidence?.citations.flatMap((citation) => citation.factIds) ?? []);
   if (candidate.artifacts !== undefined) {
-    const factIds = new Set(message.evidence?.citations.flatMap((citation) => citation.factIds) ?? []);
     const artifacts = readChatArtifacts(candidate.artifacts, factIds);
     if (artifacts.length > 0) message.artifacts = artifacts;
   }
   if (candidate.actions !== undefined) {
-    const factIds = new Set(message.evidence?.citations.flatMap((citation) => citation.factIds) ?? []);
     const actions = readChatActions(candidate.actions, factIds);
     if (actions.length > 0) message.actions = actions;
   }
   if (candidate.summary !== undefined) {
-    const factIds = new Set(message.evidence?.citations.flatMap((citation) => citation.factIds) ?? []);
     const summary = readChatUiSummary(candidate.summary, factIds);
     if (summary != null) message.summary = summary;
   }
   if (candidate.fragments !== undefined) {
-    const factIds = new Set(message.evidence?.citations.flatMap((citation) => citation.factIds) ?? []);
     const fragments = readChatFragments(
       candidate.fragments, factIds, message.artifacts ?? [], message.actions ?? [],
     );
@@ -270,7 +256,6 @@ function validateMessage(candidate: unknown): ChatMessage {
     if (resolution != null) message.resolution = resolution;
   }
   if (candidate.report !== undefined) {
-    const factIds = new Set(message.evidence?.citations.flatMap((citation) => citation.factIds) ?? []);
     const report = readChatUiReport(
       candidate.report, factIds, message.artifacts ?? [], message.actions ?? [],
     );

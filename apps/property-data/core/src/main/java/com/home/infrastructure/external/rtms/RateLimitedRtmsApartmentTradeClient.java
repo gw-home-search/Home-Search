@@ -2,7 +2,6 @@ package com.home.infrastructure.external.rtms;
 
 import com.home.application.ingest.rtms.RtmsApartmentTradePage;
 import com.home.application.ingest.rtms.RtmsApartmentTradeRequest;
-import com.home.application.ingest.trade.OpenApiTradeIngestBatch;
 import java.util.Objects;
 import java.util.function.LongSupplier;
 
@@ -35,17 +34,6 @@ class RateLimitedRtmsApartmentTradeClient implements RtmsApartmentTradeClient {
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime must not be null");
         this.sleeper = Objects.requireNonNull(sleeper, "sleeper must not be null");
         this.nextAllowedAtNanos = nanoTime.getAsLong();
-    }
-
-    @Override
-    public OpenApiTradeIngestBatch fetch(RtmsApartmentTradeRequest request) {
-        if (minIntervalNanos == 0) {
-            return delegate.fetch(request);
-        }
-        synchronized (this) {
-            awaitTurnLocked();
-            return delegate.fetch(request);
-        }
     }
 
     @Override

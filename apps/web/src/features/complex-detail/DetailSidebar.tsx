@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import type { ComplexDetail, PricePrediction } from './api/fetchComplexDetail';
 import type { ParcelComplexSummary } from './api/fetchParcelComplexes';
-import type { ParcelTrades, TradeItem } from './api/fetchParcelTrades';
+import type { ParcelTrades, TradeItem } from './api/fetchComplexTrades';
 import type { TradeTrendPoint } from './api/fetchTradeTrend';
 import type { TradeAreas } from './api/fetchTradeAreas';
 import type { RegionComplexSummary } from '../region/api/fetchRegions';
@@ -30,11 +30,6 @@ import {
 type DetailRequestState = 'idle' | 'loading' | 'ready' | 'error';
 type TradeMoreState = 'idle' | 'loading' | 'error';
 
-type ComplexSelection = {
-  parcelId: number | null;
-  complexId: number | null;
-};
-
 type DetailSidebarProps = {
   complexDetail: ComplexDetail | null;
   detailError: RequestFailure | null;
@@ -42,6 +37,7 @@ type DetailSidebarProps = {
   favoriteError?: UserFeedbackId | null;
   favoriteLiveMessage?: string;
   favoriteState?: FavoriteState;
+  panelResizeControl?: ReactNode;
   onBack: () => void;
   onClose?: () => void;
   onComplexSelect: (complex: ParcelComplexSummary | RegionComplexSummary) => void;
@@ -64,7 +60,6 @@ type DetailSidebarProps = {
   tradeState?: DetailRequestState;
   trendError?: RequestFailure | null;
   trendState?: DetailRequestState;
-  selection: ComplexSelection;
   newsEnabled?: boolean;
   onExclAreaChange?: (exclArea: number) => void;
   onRetryTradeAreas?: () => void;
@@ -82,6 +77,7 @@ export function DetailSidebar({
   favoriteError = null,
   favoriteLiveMessage = '',
   favoriteState = { phase: 'auth-checking', favorite: null },
+  panelResizeControl,
   onBack,
   onClose = onBack,
   onComplexSelect,
@@ -110,16 +106,16 @@ export function DetailSidebar({
 }: DetailSidebarProps) {
   const [mobileTab, setMobileTab] = useState<DetailMobileTab>('info');
   const tabRefs = useRef<Partial<Record<DetailMobileTab, HTMLButtonElement | null>>>({});
-  const isMobileLayout = useMediaQuery('(max-width: 720px)');
+  const isMobileLayout = useMediaQuery('(max-width: 720px) and (orientation: portrait), (max-width: 720px) and (min-height: 501px)');
   const shouldRenderTradeChart = !isMobileLayout || mobileTab === 'trend';
   const complexNews = useComplexNews(newsEnabled ? complexDetail?.complexId ?? null : null);
+  const latestTrade = (parcelTrades?.trades ?? []).slice().sort(compareTradesNewestFirst)[0];
   const detailTabs: DetailMobileTab[] = newsEnabled
     ? ['info', 'trend', 'trades', 'news']
     : ['info', 'trend', 'trades'];
 
   return (
     <section aria-label="단지 상세 패널" className="detail-sidebar" data-ui-layer="detail-sidebar">
-      <span className="detail-sheet-handle" aria-hidden="true" />
       <div className="detail-drawer-header" data-detail-order="identity" data-detail-section="identity">
         <button
           type="button"
@@ -137,6 +133,7 @@ export function DetailSidebar({
           {detailState === 'ready' && complexDetail ? (
             <FavoriteToggle state={favoriteState} liveMessage={favoriteLiveMessage} onToggle={onFavoriteToggle} />
           ) : null}
+          {panelResizeControl}
           <button
             type="button"
             aria-label="상세 닫기"
@@ -224,7 +221,15 @@ export function DetailSidebar({
                 onRetry={onRetryTradeAreas}
               />
               <dl className="detail-key-stats">
-                <div className="detail-metric"><dt>최근 거래</dt><dd>{latestTradeAmountLabel(parcelTrades?.trades ?? [])}</dd></div>
+                <div className="detail-metric">
+                  <dt>최근 거래</dt>
+                  <dd>
+                    {latestTrade == null ? '최근 거래 없음' : formatAmount(latestTrade.dealAmount)}
+                    {latestTrade == null ? null : (
+                      <time dateTime={latestTrade.dealDate}>{latestTrade.dealDate} 거래</time>
+                    )}
+                  </dd>
+                </div>
                 <div className="detail-metric"><dt>단지 규모</dt><dd>{complexScaleLabel(complexDetail)}</dd></div>
               </dl>
               <PricePredictionPanel prediction={complexDetail.prediction} />
@@ -462,8 +467,6 @@ function AreaSelector({
     return (
       <RequestStateNotice
         state="error"
-        loadingMessage=""
-        emptyMessage=""
         feedback={feedbackForFailure(error, 'TRADES_UNAVAILABLE')}
         onRetry={onRetry}
       />
@@ -616,11 +619,6 @@ function formatPredictionAmount(amount: number | null): string {
   return amount == null ? '예상가 없음' : formatAmount(amount);
 }
 
-function latestTradeAmountLabel(trades: TradeItem[]): string {
-  const latestTrade = trades.slice().sort(compareTradesNewestFirst)[0];
-  return latestTrade == null ? '최근 거래 없음' : formatAmount(latestTrade.dealAmount);
-}
-
 function complexSummaryMeta(complex: ParcelComplexSummary | RegionComplexSummary): string {
   const values = [
     formatNumber(complex.unitCnt, '세대'),
@@ -716,8 +714,6 @@ function TradeList({
             moreState === 'error' ? (
               <RequestStateNotice
                 state="error"
-                loadingMessage=""
-                emptyMessage=""
                 feedback={getUserFeedback('TRADES_MORE_UNAVAILABLE')}
                 onRetry={onLoadMore}
               />

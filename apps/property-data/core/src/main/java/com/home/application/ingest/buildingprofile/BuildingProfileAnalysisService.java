@@ -13,13 +13,8 @@ import com.home.domain.complex.buildingprofile.BuildingProfileTypedValue;
 import com.home.domain.complex.buildingprofile.BuildingProfileValueState;
 import com.home.domain.complex.buildingprofile.BuildingProfileZeroPolicy;
 import com.home.domain.complex.buildingregister.BuildingRegisterEndpoint;
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -92,12 +87,9 @@ public class BuildingProfileAnalysisService {
                 repository.operationalCompletion(command.collectionId()),
                 repository.operationalCompletionByStratum(command.collectionId()));
         repository.recordFieldQuality(command.analysisRunId(), quality);
-        BuildingProfileReportStats reportStats = repository.reportStats(command.collectionId(), command.parseRunId());
-        List<Path> reportFiles =
-                writeReports(command.outputDirectory(), command, quality, comparisons, matches, reportStats);
-        repository.complete(command.analysisRunId(), manifest(reportFiles));
+        repository.complete(command.analysisRunId());
         return new BuildingProfileAnalysisSummary(
-                assignments.size(), matches.size(), comparisons.size(), quality.size(), reportFiles, alreadyCompleted);
+                assignments.size(), matches.size(), comparisons.size(), quality.size(), alreadyCompleted);
     }
 
     private List<BuildingProfileAnalysisRecord> loadRecords(java.util.UUID parseRunId) {
@@ -599,201 +591,6 @@ public class BuildingProfileAnalysisService {
         double margin =
                 z * Math.sqrt((proportion * (1 - proportion) + z2 / (4 * sampleSize)) / sampleSize) / denominator;
         return new double[] {Math.max(0, center - margin), Math.min(1, center + margin)};
-    }
-
-    private List<Path> writeReports(
-            Path outputDirectory,
-            BuildingProfileAnalysisCommand command,
-            List<BuildingProfileFieldQualityEvidence> quality,
-            List<BuildingProfileComparisonEvidence> comparisons,
-            List<BuildingProfileComplexMatchEvidence> matches,
-            BuildingProfileReportStats reportStats) {
-        try {
-            if (Files.exists(outputDirectory, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(outputDirectory)) {
-                throw new IllegalArgumentException("outputDirectory must not be a symbolic link");
-            }
-            Files.createDirectories(outputDirectory);
-            Path csv = safeOutput(outputDirectory, "building-register-profile-quality.csv");
-            Path json = safeOutput(outputDirectory, "building-register-profile-quality.json");
-            Path markdown = safeOutput(outputDirectory, "building-register-profile-quality.md");
-            write(csv, csv(quality));
-            write(json, json(command, quality, comparisons, matches, reportStats));
-            write(markdown, markdown(command, quality, comparisons, matches, reportStats));
-            return List.of(csv, json, markdown);
-        } catch (IOException exception) {
-            throw new IllegalStateException("profile report write failed", exception);
-        }
-    }
-
-    private Path safeOutput(Path directory, String fileName) {
-        Path output = directory.resolve(fileName).normalize();
-        if (!output.startsWith(directory)) throw new IllegalArgumentException("report path escaped outputDirectory");
-        return output;
-    }
-
-    private void write(Path path, String content) throws IOException {
-        Files.writeString(
-                path,
-                content,
-                StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE,
-                StandardOpenOption.TRUNCATE_EXISTING,
-                StandardOpenOption.WRITE);
-    }
-
-    private String csv(List<BuildingProfileFieldQualityEvidence> rows) {
-        StringBuilder value = new StringBuilder(
-                "field_id,scope,stratum,source_record_coverage,building_coverage,pnu_coverage,projectable_complex_readiness,operational_completion,invalid_rate,conflict_rate,wilson_low,wilson_high,quality_tier\n");
-        rows.forEach(row -> value.append(row.field().name())
-                .append(',')
-                .append(row.field().scope().name())
-                .append(',')
-                .append(row.stratum())
-                .append(',')
-                .append(row.sourceRecordCoverage())
-                .append(',')
-                .append(row.buildingCoverage())
-                .append(',')
-                .append(row.pnuCoverage())
-                .append(',')
-                .append(row.projectableComplexReadiness())
-                .append(',')
-                .append(row.operationalCompletion())
-                .append(',')
-                .append(row.invalidRate())
-                .append(',')
-                .append(row.conflictRate())
-                .append(',')
-                .append(row.wilsonLow())
-                .append(',')
-                .append(row.wilsonHigh())
-                .append(',')
-                .append(row.qualityTier().name())
-                .append('\n'));
-        return value.toString();
-    }
-
-    private String json(
-            BuildingProfileAnalysisCommand command,
-            List<BuildingProfileFieldQualityEvidence> rows,
-            List<BuildingProfileComparisonEvidence> comparisons,
-            List<BuildingProfileComplexMatchEvidence> matches,
-            BuildingProfileReportStats reportStats) {
-        String fields = rows.stream()
-                .map(row -> String.format(
-                        java.util.Locale.ROOT,
-                        "{\"fieldId\":\"%s\",\"scope\":\"%s\",\"stratum\":\"%s\",\"pnuCoverage\":%.10f,\"projectableComplexReadiness\":%.10f,\"operationalCompletion\":%.10f,\"invalidRate\":%.10f,\"conflictRate\":%.10f,\"wilson95\":[%.10f,%.10f],\"qualityTier\":\"%s\"}",
-                        row.field().name(),
-                        row.field().scope().name(),
-                        row.stratum(),
-                        row.pnuCoverage(),
-                        row.projectableComplexReadiness(),
-                        row.operationalCompletion(),
-                        row.invalidRate(),
-                        row.conflictRate(),
-                        row.wilsonLow(),
-                        row.wilsonHigh(),
-                        row.qualityTier().name()))
-                .collect(Collectors.joining(","));
-        long conflicts = comparisons.stream()
-                .filter(value -> value.status() == BuildingProfileComparisonStatus.CONFLICT)
-                .count();
-        long shared = matches.stream()
-                .filter(value -> value.status() == BuildingProfileAssignmentStatus.SHARED_SCOPE)
-                .count();
-        return "{\"rulesVersion\":\"" + command.rulesVersion() + "\",\"summary\":{\"comparisons\":"
-                + comparisons.size() + ",\"conflicts\":" + conflicts + ",\"sharedScopes\":" + shared
-                + ",\"profileStorageBytes\":" + reportStats.profileStorageBytes()
-                + "},\"endpointStatusCounts\":" + jsonMap(reportStats.endpointStatusCounts())
-                + ",\"valueStateCounts\":" + jsonMap(reportStats.valueStateCounts())
-                + ",\"codeTransitionCounts\":" + jsonMap(reportStats.codeTransitionCounts())
-                + ",\"fields\":[" + fields + "]}\n";
-    }
-
-    private String markdown(
-            BuildingProfileAnalysisCommand command,
-            List<BuildingProfileFieldQualityEvidence> rows,
-            List<BuildingProfileComparisonEvidence> comparisons,
-            List<BuildingProfileComplexMatchEvidence> matches,
-            BuildingProfileReportStats reportStats) {
-        StringBuilder value = new StringBuilder("# 건축물대장 Profile 품질 보고서\n\n")
-                .append("- rulesVersion: `")
-                .append(command.rulesVersion())
-                .append("`\n")
-                .append("- field 수: ")
-                .append(rows.size())
-                .append("\n")
-                .append("- 비교 건수: ")
-                .append(comparisons.size())
-                .append("\n")
-                .append("- shared scope 건수: ")
-                .append(matches.stream()
-                        .filter(match -> match.status() == BuildingProfileAssignmentStatus.SHARED_SCOPE)
-                        .count())
-                .append("\n- profile 저장량(bytes): ")
-                .append(reportStats.profileStorageBytes())
-                .append("\n\n## 수집·상태 evidence\n\n")
-                .append("- endpoint/status: ")
-                .append(reportStats.endpointStatusCounts())
-                .append('\n')
-                .append("- value state(field/state): ")
-                .append(reportStats.valueStateCounts())
-                .append('\n')
-                .append("- 법정동코드 전환 결과: ")
-                .append(reportStats.codeTransitionCounts())
-                .append("\n\n")
-                .append("## 필드별 품질\n\n")
-                .append(
-                        "| 필드 | scope | stratum | PNU coverage | projectable readiness | operational | invalid | conflict | tier |\n")
-                .append("|---|---|---|---:|---:|---:|---:|---:|---|\n");
-        rows.forEach(row -> value.append('|')
-                .append(row.field().name())
-                .append('|')
-                .append(row.field().scope().name())
-                .append('|')
-                .append(row.stratum())
-                .append('|')
-                .append(formatPercent(row.pnuCoverage()))
-                .append('|')
-                .append(formatPercent(row.projectableComplexReadiness()))
-                .append('|')
-                .append(formatPercent(row.operationalCompletion()))
-                .append('|')
-                .append(formatPercent(row.invalidRate()))
-                .append('|')
-                .append(formatPercent(row.conflictRate()))
-                .append('|')
-                .append(row.qualityTier().name())
-                .append("|\n"));
-        value.append("\nPNU·관리번호·raw body·서비스키는 보고서에 포함하지 않았다.\n");
-        return value.toString();
-    }
-
-    private String jsonMap(Map<String, Long> values) {
-        return values.entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .map(entry -> "\"" + entry.getKey() + "\":" + entry.getValue())
-                .collect(Collectors.joining(",", "{", "}"));
-    }
-
-    private String formatPercent(double value) {
-        return String.format(java.util.Locale.ROOT, "%.2f%%", value * 100);
-    }
-
-    private String manifest(List<Path> files) {
-        return "{\"files\":["
-                + files.stream()
-                        .map(path -> "{\"name\":\"" + path.getFileName() + "\",\"sha256\":\"" + sha256(path) + "\"}")
-                        .collect(Collectors.joining(","))
-                + "]}";
-    }
-
-    private String sha256(Path path) {
-        try {
-            return hex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path)));
-        } catch (IOException | NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("report hash failed", exception);
-        }
     }
 
     private String sha256(String value) {

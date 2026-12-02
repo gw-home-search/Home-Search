@@ -6,9 +6,26 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal, Protocol, cast
 
-from .academy_locations import AcademyLocation, AcademyLocationSearchResult, RegistryExactMatch
+from .academy_locations import AcademyLocationSearchResult
 from .academy_registry import AcademyRegistrySummary
-from .childcare_centers import ChildcareCenter, ChildcareSearchResult
+from .childcare_centers import ChildcareSearchResult
+from .fact_builders import (
+    _academy_exact_match_fact,
+    _academy_location_fact,
+    _academy_lookup_scope_fact,
+    _academy_registry_fact,
+    _childcare_fact,
+    _childcare_scope_fact,
+    _complex_fact,
+    _rail_scope_fact,
+    _rail_station_fact,
+    _retail_fact,
+    _retail_scope_fact,
+    _school_fact,
+    _school_scope_fact,
+    _trade_fact,
+    _trend_fact,
+)
 from .models import (
     AdministrativeRegionContext,
     CAPABILITY_EXECUTION_ORDER,
@@ -18,15 +35,13 @@ from .models import (
     MonthlyTrendRecord,
     QueryCapability,
     QueryPlan,
-    SchoolRecord,
     SchoolSearchResult,
     SchoolSnapshot,
     ShowNearbyCategoryAction,
     TradeRecord,
 )
-from .rail_stations import RailStation, RailStationSearchResult
+from .rail_stations import RailStationSearchResult
 from .reference_facilities import (
-    FacilityFact,
     FacilitySearchResult,
     RETAIL_MIN_COORDINATE_COVERAGE,
     retail_coordinate_ready,
@@ -58,15 +73,6 @@ class PropertyFactRepository(Protocol):
     ) -> list[MonthlyTrendRecord]: ...
 
     def latest_trade_date(self) -> date | None: ...
-
-    def candidate_observation_summaries(
-        self,
-        complex_ids: tuple[int, ...],
-        start_date: date | None,
-        end_date: date | None,
-        exclusive_area_square_meters: float | None,
-        capability: QueryCapability,
-    ): ...
 
     def resolve_region_context(
         self, region_code: str
@@ -161,12 +167,8 @@ class CapabilityOutcome:
     recoverable: bool = True
     result_facts: tuple[EvidenceFact, ...] | None = None
     selection_facts: tuple[EvidenceFact, ...] = ()
-    alternative_facts: tuple[EvidenceFact, ...] = ()
-    primary_artifact_id: str | None = None
     no_exact_result: bool = False
     suggested_questions: tuple[str, ...] = ()
-    selection_reason: str | None = None
-    selection_reason_fact_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.readiness not in {"supported", "partial", "unavailable"}:
@@ -234,40 +236,8 @@ class CapabilityCatalog:
         return self._plan_by_capability.get(cast(QueryCapability, capability))
 
 
-@dataclass(frozen=True)
-class EvidenceFactBuilders:
-    complex_fact: Callable[[ComplexRecord], EvidenceFact]
-    trade_fact: Callable[[TradeRecord, date], EvidenceFact]
-    trend_fact: Callable[[MonthlyTrendRecord, date], EvidenceFact]
-    school_fact: Callable[[SchoolRecord, SchoolSnapshot], EvidenceFact]
-    school_scope_fact: Callable[
-        [QueryPlan, ComplexRecord, SchoolSearchResult, SchoolSnapshot], EvidenceFact
-    ]
-    academy_registry_fact: Callable[[AcademyRegistrySummary], EvidenceFact]
-    academy_location_fact: Callable[[AcademyLocation], EvidenceFact]
-    academy_exact_match_fact: Callable[[AcademyLocation, RegistryExactMatch], EvidenceFact]
-    academy_lookup_scope_fact: Callable[
-        [QueryPlan, ComplexRecord, AcademyLocationSearchResult], EvidenceFact
-    ]
-    retail_fact: Callable[[FacilityFact], EvidenceFact]
-    retail_scope_fact: Callable[
-        [QueryPlan, ComplexRecord, FacilitySearchResult], EvidenceFact
-    ]
-    rail_station_fact: Callable[[RailStation, RailStationSearchResult], EvidenceFact]
-    rail_scope_fact: Callable[
-        [QueryPlan, ComplexRecord, RailStationSearchResult], EvidenceFact
-    ]
-    childcare_fact: Callable[[ChildcareCenter], EvidenceFact]
-    childcare_scope_fact: Callable[
-        [QueryPlan, ComplexRecord, ChildcareSearchResult], EvidenceFact
-    ]
-
-
 class PropertyIdentityHandler:
     capability: QueryCapability = "complex_identity"
-
-    def __init__(self, builders: EvidenceFactBuilders) -> None:
-        self._builders = builders
 
     async def observe(self, plan: QueryPlan, complex_record: ComplexRecord) -> CapabilityResult:
         del plan
@@ -275,7 +245,7 @@ class PropertyIdentityHandler:
         if not complex_record.marker_safe:
             limitations.append("검증된 표시 좌표가 없어 위치 좌표는 제공하지 않습니다.")
         return CapabilityResult(
-            [self._builders.complex_fact(complex_record)], limitations, "supported"
+            [_complex_fact(complex_record)], limitations, "supported"
         )
 
 
@@ -285,12 +255,10 @@ class RecentTradeHandler:
     def __init__(
         self,
         repository: PropertyFactRepository,
-        builders: EvidenceFactBuilders,
         *,
         allow_reference_fallback: bool = True,
     ) -> None:
         self._repository = repository
-        self._builders = builders
         self._allow_reference_fallback = allow_reference_fallback
 
     async def observe(self, plan: QueryPlan, complex_record: ComplexRecord) -> CapabilityResult:
@@ -328,7 +296,7 @@ class RecentTradeHandler:
                 )
                 return CapabilityOutcome(
                     [
-                        self._builders.trade_fact(record, data_as_of)
+                        _trade_fact(record, data_as_of)
                         for record in same_area_reference
                     ],
                     [
@@ -356,7 +324,7 @@ class RecentTradeHandler:
         if plan.exclusive_area_square_meters is not None:
             limitations.append("전용면적은 요청값 기준 ±1.0㎡ 범위로 조회했습니다.")
         return CapabilityResult(
-            [self._builders.trade_fact(record, data_as_of) for record in trades],
+            [_trade_fact(record, data_as_of) for record in trades],
             limitations,
             "supported",
         )
@@ -365,9 +333,8 @@ class RecentTradeHandler:
 class PriceTrendHandler:
     capability: QueryCapability = "price_trend"
 
-    def __init__(self, repository: PropertyFactRepository, builders: EvidenceFactBuilders) -> None:
+    def __init__(self, repository: PropertyFactRepository) -> None:
         self._repository = repository
-        self._builders = builders
 
     async def observe(self, plan: QueryPlan, complex_record: ComplexRecord) -> CapabilityResult:
         assert plan.start_date is not None and plan.end_date is not None
@@ -396,7 +363,7 @@ class PriceTrendHandler:
                 )
                 return CapabilityOutcome(
                     [
-                        self._builders.trade_fact(record, data_as_of)
+                        _trade_fact(record, data_as_of)
                         for record in reference_trades
                     ],
                     [
@@ -425,7 +392,7 @@ class PriceTrendHandler:
         if plan.exclusive_area_square_meters is not None:
             limitations.append("전용면적은 요청값 기준 ±1.0㎡ 범위로 집계했습니다.")
         return CapabilityResult(
-            [self._builders.trend_fact(record, data_as_of) for record in trends],
+            [_trend_fact(record, data_as_of) for record in trends],
             limitations,
             "supported",
         )
@@ -437,11 +404,9 @@ class SchoolLocationHandler:
     def __init__(
         self,
         repository: SchoolFactRepository | None,
-        builders: EvidenceFactBuilders,
         today: Callable[[], date],
     ) -> None:
         self._repository = repository
-        self._builders = builders
         self._today = today
 
     async def observe(self, plan: QueryPlan, complex_record: ComplexRecord) -> CapabilityResult:
@@ -459,8 +424,7 @@ class SchoolLocationHandler:
         snapshot = await asyncio.to_thread(self._repository.active_snapshot)
         if snapshot is None:
             return CapabilityResult([], ["공식 학교 위치 active snapshot이 없습니다."], "unavailable")
-        age_days = (self._today() - snapshot.source_date).days
-        if age_days < 0 or age_days > 214:
+        if not snapshot.is_fresh(self._today()):
             return CapabilityResult(
                 [], ["공식 학교 위치 snapshot의 기준일이 freshness 범위를 벗어났습니다."], "unavailable"
             )
@@ -474,9 +438,9 @@ class SchoolLocationHandler:
         )
         return CapabilityResult(
             [
-                self._builders.complex_fact(complex_record),
-                *(self._builders.school_fact(record, snapshot) for record in result.schools),
-                self._builders.school_scope_fact(plan, complex_record, result, snapshot),
+                _complex_fact(complex_record),
+                *(_school_fact(record, snapshot) for record in result.schools),
+                _school_scope_fact(plan, complex_record, result, snapshot),
             ],
             [
                 "거리는 단지 표시 좌표 기준 직선거리이며 실제 보행 경로가 아닙니다.",
@@ -493,11 +457,9 @@ class AcademyLookupHandler:
     def __init__(
         self,
         repository: AcademyLocationFactRepository | None,
-        builders: EvidenceFactBuilders,
         today: Callable[[], date],
     ) -> None:
         self._repository = repository
-        self._builders = builders
         self._today = today
 
     async def observe(self, plan: QueryPlan, complex_record: ComplexRecord) -> CapabilityResult:
@@ -526,12 +488,12 @@ class AcademyLookupHandler:
             )
         facts: list[EvidenceFact] = []
         for location in result.locations:
-            facts.append(self._builders.academy_location_fact(location))
+            facts.append(_academy_location_fact(location))
             if location.registry_match is not None:
                 facts.append(
-                    self._builders.academy_exact_match_fact(location, location.registry_match)
+                    _academy_exact_match_fact(location, location.registry_match)
                 )
-        facts.append(self._builders.academy_lookup_scope_fact(plan, complex_record, result))
+        facts.append(_academy_lookup_scope_fact(plan, complex_record, result))
         limitations = [
             "거리는 단지 표시 좌표 기준 직선거리이며 실제 보행 경로가 아닙니다.",
             "표시된 학원 위치는 공식 학원 등록 여부와 별도로 관찰된 위치 정보입니다.",
@@ -550,12 +512,10 @@ class AcademyRegistrySummaryHandler:
         self,
         property_repository: PropertyFactRepository,
         repository: AcademyRegistryFactRepository | None,
-        builders: EvidenceFactBuilders,
         today: Callable[[], date],
     ) -> None:
         self._property_repository = property_repository
         self._repository = repository
-        self._builders = builders
         self._today = today
 
     async def observe(self, plan: QueryPlan, complex_record: ComplexRecord) -> CapabilityResult:
@@ -580,7 +540,7 @@ class AcademyRegistrySummaryHandler:
         if age_days < 0 or age_days > summary.freshness_days:
             return CapabilityResult([], ["공식 등록 집계의 관측일이 freshness 범위를 벗어났습니다."], "unavailable")
         return CapabilityResult(
-            [self._builders.academy_registry_fact(summary)],
+            [_academy_registry_fact(summary)],
             [
                 "시군구 단위 공식 등록 원장 집계이며 위치 검색이나 교육 품질을 의미하지 않습니다.",
                 "관측일 이후 등록·운영상태가 변경될 수 있습니다.",
@@ -595,11 +555,9 @@ class RailStationHandler:
     def __init__(
         self,
         repository: RailStationFactRepository | None,
-        builders: EvidenceFactBuilders,
         today: Callable[[], date],
     ) -> None:
         self._repository = repository
-        self._builders = builders
         self._today = today
 
     async def observe(self, plan: QueryPlan, complex_record: ComplexRecord) -> CapabilityResult:
@@ -628,8 +586,8 @@ class RailStationHandler:
             )
         return CapabilityResult(
             [
-                *(self._builders.rail_station_fact(station, result) for station in result.stations),
-                self._builders.rail_scope_fact(plan, complex_record, result),
+                *(_rail_station_fact(station, result) for station in result.stations),
+                _rail_scope_fact(plan, complex_record, result),
             ],
             [
                 "거리는 단지 표시 좌표 기준 직선거리이며 실제 보행 경로가 아닙니다.",
@@ -645,10 +603,8 @@ class RetailLocationHandler:
     def __init__(
         self,
         repository: PointFacilityFactRepository | None,
-        builders: EvidenceFactBuilders,
     ) -> None:
         self._repository = repository
-        self._builders = builders
 
     async def observe(self, plan: QueryPlan, complex_record: ComplexRecord) -> CapabilityResult:
         assert plan.radius_meters is not None
@@ -695,9 +651,9 @@ class RetailLocationHandler:
             )
         return CapabilityResult(
             [
-                self._builders.complex_fact(complex_record),
-                *(self._builders.retail_fact(record) for record in result.facilities),
-                self._builders.retail_scope_fact(plan, complex_record, result),
+                _complex_fact(complex_record),
+                *(_retail_fact(record) for record in result.facilities),
+                _retail_scope_fact(plan, complex_record, result),
             ],
             limitations,
             "supported",
@@ -710,11 +666,9 @@ class ChildcareLookupHandler:
     def __init__(
         self,
         repository: ChildcareFactRepository | None,
-        builders: EvidenceFactBuilders,
         today: Callable[[], date],
     ) -> None:
         self._repository = repository
-        self._builders = builders
         self._today = today
 
     async def observe(
@@ -767,8 +721,8 @@ class ChildcareLookupHandler:
                 "unavailable",
             )
         facts = [
-            *(self._builders.childcare_fact(center) for center in result.centers),
-            self._builders.childcare_scope_fact(plan, complex_record, result),
+            *(_childcare_fact(center) for center in result.centers),
+            _childcare_scope_fact(plan, complex_record, result),
         ]
         limitations = [
             "거리는 단지 표시 좌표 기준 직선거리이며 실제 보행 경로가 아닙니다.",
@@ -791,9 +745,6 @@ class ChildcareLookupHandler:
 class KakaoPlaceSearchHandler:
     capability: QueryCapability = "kakao_place_search"
 
-    def __init__(self, builders: EvidenceFactBuilders) -> None:
-        self._builders = builders
-
     async def observe(
         self, plan: QueryPlan, complex_record: ComplexRecord
     ) -> CapabilityResult:
@@ -806,7 +757,7 @@ class KakaoPlaceSearchHandler:
         assert plan.place_category is not None
         assert complex_record.latitude is not None
         assert complex_record.longitude is not None
-        fact = self._builders.complex_fact(complex_record)
+        fact = _complex_fact(complex_record)
         label = (
             "지도에서 병원 보기"
             if plan.place_category == "HOSPITAL"

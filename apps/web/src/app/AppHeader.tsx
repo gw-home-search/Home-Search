@@ -1,5 +1,3 @@
-import { Link } from 'react-router-dom';
-
 import { AccountControl } from '../features/auth/AccountControl';
 import { ChatbotPanel } from '../features/chat/ChatbotPanel';
 import type { IndexedDbChatConversationStore } from '../features/chat/storage/chatConversationStore';
@@ -9,6 +7,7 @@ import type { DetailRequestState } from './mapAppTypes';
 import { FeatureErrorBoundary } from '../shared/FeatureErrorBoundary';
 
 type AppHeaderProps = {
+  isChatOpen: boolean;
   chatConversationStore?: IndexedDbChatConversationStore;
   onChatOpenChange?: (isOpen: boolean) => void;
   onUiAction?: (action: ChatAction, source?: 'auto') => boolean;
@@ -16,26 +15,13 @@ type AppHeaderProps = {
   chatDetailState?: DetailRequestState;
 };
 
-export function AppHeader({ chatConversationStore, chatDetailState, chatUiContext, onChatOpenChange, onUiAction }: AppHeaderProps) {
+export function AppHeader({ isChatOpen, chatConversationStore, chatDetailState, chatUiContext, onChatOpenChange, onUiAction }: AppHeaderProps) {
   return (
-    <header aria-label="상단 앱 바" className="app-bar">
-      <Link aria-label="홈서치 지도 홈" className="app-brand" to="/">
-        <img
-          alt=""
-          aria-hidden="true"
-          className="app-brand-mark"
-          height="38"
-          src="/home-search-logo.png"
-          width="38"
-        />
-        <span className="app-brand-copy">
-          <h1>홈서치</h1>
-          <span>HomeSearch · 실거래가 인사이트</span>
-        </span>
-      </Link>
+    <header aria-label="계정과 도움" className="app-bar">
       <div className="app-header-actions">
         <FeatureErrorBoundary feature="chatbot">
           <ChatbotPanel
+            open={isChatOpen}
             detailState={chatDetailState}
             onOpenChange={onChatOpenChange}
             onUiAction={onUiAction}

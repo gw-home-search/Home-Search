@@ -5,21 +5,11 @@ type IconProps = SVGProps<SVGSVGElement>;
 const sharedProps = {
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 1.75,
+  strokeWidth: 1.8,
   strokeLinecap: 'round' as const,
   strokeLinejoin: 'round' as const,
   viewBox: '0 0 24 24',
 };
-
-export function HomeSearchLogoIcon(props: IconProps) {
-  return (
-    <svg {...sharedProps} {...props}>
-      <path d="M3 10L12 3L21 10V20C21 20.55 20.55 21 20 21H4C3.45 21 3 20.55 3 20V10Z" />
-      <circle cx="12" cy="14" r="3" className="logo-search-detail" />
-      <line x1="14.5" y1="16.5" x2="17" y2="19" className="logo-search-detail" />
-    </svg>
-  );
-}
 
 export function SearchIcon(props: IconProps) {
   return <svg {...sharedProps} {...props}><path d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg>;
@@ -35,6 +25,14 @@ export function ChevronDownIcon(props: IconProps) {
 
 export function ChevronRightIcon(props: IconProps) {
   return <svg {...sharedProps} {...props}><path d="m9 7 5 5-5 5" /></svg>;
+}
+
+export function ExpandIcon(props: IconProps) {
+  return <svg {...sharedProps} {...props}><path d="M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6" /></svg>;
+}
+
+export function CollapseIcon(props: IconProps) {
+  return <svg {...sharedProps} {...props}><path d="M20 4l-6 6m0-6v6h6M4 20l6-6m-6 0h6v6" /></svg>;
 }
 
 export function BackIcon(props: IconProps) {
@@ -100,8 +98,4 @@ export function RiseIcon(props: IconProps) {
 
 export function FallIcon(props: IconProps) {
   return <svg {...sharedProps} {...props}><path d="m4 7 5 5 4-3 7 8" /><path d="M15 17h5v-5" /></svg>;
-}
-
-export function CancellationIcon(props: IconProps) {
-  return <svg {...sharedProps} {...props}><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="m9 9 6 6M15 9l-6 6" /></svg>;
 }

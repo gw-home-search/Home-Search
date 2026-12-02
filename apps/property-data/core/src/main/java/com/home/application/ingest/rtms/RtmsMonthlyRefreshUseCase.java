@@ -3,14 +3,12 @@ package com.home.application.ingest.rtms;
 import com.home.application.ingest.run.RtmsIngestRunRecord;
 import com.home.application.ingest.run.RtmsIngestRunRepository;
 import com.home.application.ingest.trade.IngestResult;
-import com.home.application.ingest.trade.OpenApiTradeIngestBatch;
 import com.home.application.ingest.trade.OpenApiTradeIngestService;
+import com.home.application.ingest.trade.TradeIngestFailureException;
 import com.home.domain.ingest.run.ExecutionCorrelationId;
 import com.home.domain.ingest.run.RtmsMonthlyRefreshRunStatus;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 
@@ -45,44 +43,26 @@ public class RtmsMonthlyRefreshUseCase {
     public RtmsMonthlyRefreshRunSummary refresh(
             String lawdCd, String dealYmd, ExecutionCorrelationId executionCorrelationId) {
         RtmsApartmentTradeRequest currentRequest = new RtmsApartmentTradeRequest(lawdCd, dealYmd, 1);
-        return refreshMonth(ingestService, currentRequest, executionCorrelationId);
-    }
-
-    public RtmsMonthlyRefreshReport refresh(RtmsMonthlyRefreshPlan plan) {
-        Objects.requireNonNull(plan, "plan is required");
-        List<RtmsMonthlyRefreshRunSummary> summaries = new ArrayList<>();
-        for (RtmsApartmentTradeRequest request : plan.monthlyRequests()) {
-            summaries.add(refreshMonth(ingestService, request, null));
-        }
-        return new RtmsMonthlyRefreshReport(summaries);
+        return refreshMonth(currentRequest, executionCorrelationId);
     }
 
     private RtmsMonthlyRefreshRunSummary refreshMonth(
-            OpenApiTradeIngestService ingestService,
-            RtmsApartmentTradeRequest firstRequest,
-            ExecutionCorrelationId executionCorrelationId) {
+            RtmsApartmentTradeRequest firstRequest, ExecutionCorrelationId executionCorrelationId) {
         Instant startedAt = clock.instant();
-        MonthlyRefreshOutcome outcome = executeMonth(ingestService, firstRequest, startedAt, executionCorrelationId);
+        MonthlyRefreshOutcome outcome = executeMonth(firstRequest, startedAt, executionCorrelationId);
         RtmsIngestRunRecord saved = ingestRunRepository.save(outcome.toRecord(executionCorrelationId));
         return outcome.toSummary(saved.id());
     }
 
     private MonthlyRefreshOutcome executeMonth(
-            OpenApiTradeIngestService ingestService,
-            RtmsApartmentTradeRequest firstRequest,
-            Instant startedAt,
-            ExecutionCorrelationId executionCorrelationId) {
+            RtmsApartmentTradeRequest firstRequest, Instant startedAt, ExecutionCorrelationId executionCorrelationId) {
         RtmsApartmentTradeRequest currentRequest = firstRequest;
         IngestResult total = IngestResult.empty();
         int pageCount = 0;
         try {
             while (true) {
                 RtmsApartmentTradePage page = fetchPageWithRetry(currentRequest);
-                OpenApiTradeIngestBatch batch = page.batch();
-                total = total.plus(
-                        executionCorrelationId == null
-                                ? ingestService.ingest(batch)
-                                : ingestService.ingest(batch, executionCorrelationId));
+                total = total.plus(ingestService.ingest(page.batch(), executionCorrelationId));
                 pageCount++;
                 if (!page.hasNextPage()) {
                     return MonthlyRefreshOutcome.completed(firstRequest, pageCount, total, startedAt, clock.instant());
@@ -90,12 +70,12 @@ public class RtmsMonthlyRefreshUseCase {
                 currentRequest = page.nextRequest();
             }
         } catch (RuntimeException exception) {
+            if (exception instanceof TradeIngestFailureException failure) {
+                total = total.plus(failure.partialResult());
+                exception = failure.getCause();
+            }
             Instant completedAt = clock.instant();
             String failureReason = failureReason(exception);
-            if (pageCount > 0) {
-                return MonthlyRefreshOutcome.partiallyFailed(
-                        firstRequest, pageCount, total, failureReason, startedAt, completedAt);
-            }
             return MonthlyRefreshOutcome.failed(firstRequest, pageCount, total, failureReason, startedAt, completedAt);
         }
     }
@@ -172,45 +152,10 @@ public class RtmsMonthlyRefreshUseCase {
                     completedAt);
         }
 
-        static MonthlyRefreshOutcome partiallyFailed(
-                RtmsApartmentTradeRequest request,
-                int pageCount,
-                IngestResult result,
-                String failureReason,
-                Instant startedAt,
-                Instant completedAt) {
-            return failedOutcome(
-                    request,
-                    pageCount,
-                    result,
-                    RtmsMonthlyRefreshRunStatus.PARTIAL,
-                    failureReason,
-                    startedAt,
-                    completedAt);
-        }
-
         static MonthlyRefreshOutcome failed(
                 RtmsApartmentTradeRequest request,
                 int pageCount,
                 IngestResult result,
-                String failureReason,
-                Instant startedAt,
-                Instant completedAt) {
-            return failedOutcome(
-                    request,
-                    pageCount,
-                    result,
-                    RtmsMonthlyRefreshRunStatus.FAILED,
-                    failureReason,
-                    startedAt,
-                    completedAt);
-        }
-
-        private static MonthlyRefreshOutcome failedOutcome(
-                RtmsApartmentTradeRequest request,
-                int pageCount,
-                IngestResult result,
-                RtmsMonthlyRefreshRunStatus status,
                 String failureReason,
                 Instant startedAt,
                 Instant completedAt) {
@@ -219,7 +164,7 @@ public class RtmsMonthlyRefreshUseCase {
                     request.dealYmd(),
                     pageCount,
                     result,
-                    status,
+                    RtmsMonthlyRefreshRunStatus.afterFailure(pageCount > 0 || result.hasFinalizedItems()),
                     failureReason,
                     startedAt,
                     completedAt);

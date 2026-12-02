@@ -24,7 +24,6 @@ export function useMarketInsights({
   const requestSequenceRef = useRef(0);
   const [data, setData] = useState<MarketInsights | null>(null);
   const [state, setState] = useState<InsightRequestState>('idle');
-  const [error, setError] = useState<string | null>(null);
   const [retrySeq, setRetrySeq] = useState(0);
   const cacheKey = `${scope}:${regionCode ?? ''}`;
 
@@ -34,12 +33,10 @@ export function useMarketInsights({
     if (cached) {
       setData(cached.data);
       setState('ready');
-      setError(null);
       if (cacheFresh(cached)) return undefined;
     } else {
       setData(null);
       setState('loading');
-      setError(null);
     }
     const controller = new AbortController();
     const requestSequence = requestSequenceRef.current + 1;
@@ -54,16 +51,14 @@ export function useMarketInsights({
         });
         setData(next);
         setState('ready');
-        setError(null);
       })
-      .catch((requestError: unknown) => {
+      .catch(() => {
         if (controller.signal.aborted || requestSequence !== requestSequenceRef.current) return;
         if (cached) {
           setState('ready');
           return;
         }
         setState('error');
-        setError(requestError instanceof Error ? requestError.message : '알 수 없는 거래 정보 오류');
       });
     return () => controller.abort();
   }, [active, cacheKey, regionCode, retrySeq, scope]);
@@ -81,7 +76,6 @@ export function useMarketInsights({
 
   return {
     data,
-    error,
     retry: () => {
       cacheRef.current.delete(cacheKey);
       setRetrySeq((current) => current + 1);

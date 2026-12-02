@@ -618,24 +618,57 @@ def test_childcare_repository_wraps_connection_failure(
     assert "private connection detail" not in str(error.value)
 
 
+@pytest.mark.parametrize(
+    ("capability", "repository_name", "unavailable_method", "question"),
+    [
+        (
+            "academy_registry_summary", "academy_registry_repository",
+            "summary", "공식 등록 학원 수",
+        ),
+        (
+            "academy_lookup", "academy_location_repository",
+            "nearby", "주변 학원 위치",
+        ),
+        (
+            "rail_station_lookup", "rail_station_repository",
+            "nearby", "가까운 역과 노선",
+        ),
+        (
+            "childcare_lookup", "childcare_repository",
+            "nearby", "주변 어린이집",
+        ),
+        (
+            "retail_location", "point_facility_repository",
+            "nearby", "주변 대규모점포",
+        ),
+    ],
+)
 @pytest.mark.parametrize("repository_available", [True, False])
-def test_configured_engine_statically_composes_academy_registry_repository(
+def test_configured_engine_statically_composes_reference_repository(
     monkeypatch: pytest.MonkeyPatch,
+    capability: str,
+    repository_name: str,
+    unavailable_method: str,
+    question: str,
     repository_available: bool,
 ) -> None:
     captured: dict[str, object] = {}
-    academy_repository = object()
+    repository = object()
 
     class RecordingEngine:
         def __init__(self, **kwargs: object) -> None:
             captured.update(kwargs)
 
         async def query(self, **_kwargs: object) -> dict[str, object]:
-            repository = captured["academy_registry_repository"]
             if not repository_available:
                 with pytest.raises(ChatbotProviderUnavailable):
-                    repository.summary()  # type: ignore[attr-defined]
+                    getattr(captured[repository_name], unavailable_method)()
             return {"success": True}
+
+    def reference_repository() -> object:
+        if not repository_available:
+            raise ChatbotProviderUnavailable()
+        return repository
 
     monkeypatch.setattr(
         "ai_service.chat.get_property_fact_repository", lambda: object()
@@ -643,15 +676,10 @@ def test_configured_engine_statically_composes_academy_registry_repository(
     monkeypatch.setattr("ai_service.chat.get_grounded_language_model", lambda: object())
     monkeypatch.setattr(
         "ai_service.chat.get_enabled_reference_capabilities",
-        lambda: frozenset({"academy_registry_summary"}),
+        lambda: frozenset({capability}),
     )
     monkeypatch.setattr(
-        "ai_service.chat.get_academy_registry_repository",
-        (
-            (lambda: academy_repository)
-            if repository_available
-            else (lambda: (_ for _ in ()).throw(ChatbotProviderUnavailable()))
-        ),
+        f"ai_service.chat.get_{repository_name}", reference_repository,
     )
     monkeypatch.setattr(
         "ai_service.property_chat.engine.GroundedChatbotEngine", RecordingEngine
@@ -659,223 +687,15 @@ def test_configured_engine_statically_composes_academy_registry_repository(
 
     response = asyncio.run(
         ConfiguredChatbotEngine().query(
-            request=ChatbotQueryRequest(question="공식 등록 학원 수"),
+            request=ChatbotQueryRequest(question=question),
             user=AuthenticatedUser(user_id=42),
-            request_id="request-academy-composition",
+            request_id="request-reference-composition",
         )
     )
 
     assert response["success"] is True
     if repository_available:
-        assert captured["academy_registry_repository"] is academy_repository
-
-
-@pytest.mark.parametrize("repository_available", [True, False])
-def test_configured_engine_statically_composes_academy_location_repository(
-    monkeypatch: pytest.MonkeyPatch,
-    repository_available: bool,
-) -> None:
-    captured: dict[str, object] = {}
-    location_repository = object()
-
-    class RecordingEngine:
-        def __init__(self, **kwargs: object) -> None:
-            captured.update(kwargs)
-
-        async def query(self, **_kwargs: object) -> dict[str, object]:
-            repository = captured["academy_location_repository"]
-            if not repository_available:
-                with pytest.raises(ChatbotProviderUnavailable):
-                    repository.nearby()  # type: ignore[attr-defined]
-            return {"success": True}
-
-    monkeypatch.setattr(
-        "ai_service.chat.get_property_fact_repository", lambda: object()
-    )
-    monkeypatch.setattr("ai_service.chat.get_grounded_language_model", lambda: object())
-    monkeypatch.setattr(
-        "ai_service.chat.get_enabled_reference_capabilities",
-        lambda: frozenset({"academy_lookup"}),
-    )
-    monkeypatch.setattr(
-        "ai_service.chat.get_academy_location_repository",
-        (
-            (lambda: location_repository)
-            if repository_available
-            else (lambda: (_ for _ in ()).throw(ChatbotProviderUnavailable()))
-        ),
-    )
-    monkeypatch.setattr(
-        "ai_service.property_chat.engine.GroundedChatbotEngine", RecordingEngine
-    )
-
-    response = asyncio.run(
-        ConfiguredChatbotEngine().query(
-            request=ChatbotQueryRequest(question="주변 학원 위치"),
-            user=AuthenticatedUser(user_id=42),
-            request_id="request-academy-location-composition",
-        )
-    )
-
-    assert response["success"] is True
-    if repository_available:
-        assert captured["academy_location_repository"] is location_repository
-
-
-@pytest.mark.parametrize("repository_available", [True, False])
-def test_configured_engine_statically_composes_rail_station_repository(
-    monkeypatch: pytest.MonkeyPatch,
-    repository_available: bool,
-) -> None:
-    captured: dict[str, object] = {}
-    rail_repository = object()
-
-    class RecordingEngine:
-        def __init__(self, **kwargs: object) -> None:
-            captured.update(kwargs)
-
-        async def query(self, **_kwargs: object) -> dict[str, object]:
-            repository = captured["rail_station_repository"]
-            if not repository_available:
-                with pytest.raises(ChatbotProviderUnavailable):
-                    repository.nearby()  # type: ignore[attr-defined]
-            return {"success": True}
-
-    monkeypatch.setattr(
-        "ai_service.chat.get_property_fact_repository", lambda: object()
-    )
-    monkeypatch.setattr("ai_service.chat.get_grounded_language_model", lambda: object())
-    monkeypatch.setattr(
-        "ai_service.chat.get_enabled_reference_capabilities",
-        lambda: frozenset({"rail_station_lookup"}),
-    )
-    monkeypatch.setattr(
-        "ai_service.chat.get_rail_station_repository",
-        (
-            (lambda: rail_repository)
-            if repository_available
-            else (lambda: (_ for _ in ()).throw(ChatbotProviderUnavailable()))
-        ),
-    )
-    monkeypatch.setattr(
-        "ai_service.property_chat.engine.GroundedChatbotEngine", RecordingEngine
-    )
-
-    response = asyncio.run(
-        ConfiguredChatbotEngine().query(
-            request=ChatbotQueryRequest(question="가까운 역과 노선"),
-            user=AuthenticatedUser(user_id=42),
-            request_id="request-rail-composition",
-        )
-    )
-
-    assert response["success"] is True
-    if repository_available:
-        assert captured["rail_station_repository"] is rail_repository
-
-
-@pytest.mark.parametrize("repository_available", [True, False])
-def test_configured_engine_statically_composes_childcare_repository(
-    monkeypatch: pytest.MonkeyPatch,
-    repository_available: bool,
-) -> None:
-    captured: dict[str, object] = {}
-    childcare_repository = object()
-
-    class RecordingEngine:
-        def __init__(self, **kwargs: object) -> None:
-            captured.update(kwargs)
-
-        async def query(self, **_kwargs: object) -> dict[str, object]:
-            repository = captured["childcare_repository"]
-            if not repository_available:
-                with pytest.raises(ChatbotProviderUnavailable):
-                    repository.nearby()  # type: ignore[attr-defined]
-            return {"success": True}
-
-    monkeypatch.setattr(
-        "ai_service.chat.get_property_fact_repository", lambda: object()
-    )
-    monkeypatch.setattr("ai_service.chat.get_grounded_language_model", lambda: object())
-    monkeypatch.setattr(
-        "ai_service.chat.get_enabled_reference_capabilities",
-        lambda: frozenset({"childcare_lookup"}),
-    )
-    monkeypatch.setattr(
-        "ai_service.chat.get_childcare_repository",
-        (
-            (lambda: childcare_repository)
-            if repository_available
-            else (lambda: (_ for _ in ()).throw(ChatbotProviderUnavailable()))
-        ),
-    )
-    monkeypatch.setattr(
-        "ai_service.property_chat.engine.GroundedChatbotEngine", RecordingEngine
-    )
-
-    response = asyncio.run(
-        ConfiguredChatbotEngine().query(
-            request=ChatbotQueryRequest(question="주변 어린이집"),
-            user=AuthenticatedUser(user_id=42),
-            request_id="request-childcare-composition",
-        )
-    )
-
-    assert response["success"] is True
-    if repository_available:
-        assert captured["childcare_repository"] is childcare_repository
-
-
-@pytest.mark.parametrize("repository_available", [True, False])
-def test_configured_engine_statically_composes_point_facility_repository(
-    monkeypatch: pytest.MonkeyPatch,
-    repository_available: bool,
-) -> None:
-    captured: dict[str, object] = {}
-    facility_repository = object()
-
-    class RecordingEngine:
-        def __init__(self, **kwargs: object) -> None:
-            captured.update(kwargs)
-
-        async def query(self, **_kwargs: object) -> dict[str, object]:
-            repository = captured["point_facility_repository"]
-            if not repository_available:
-                with pytest.raises(ChatbotProviderUnavailable):
-                    repository.nearby()  # type: ignore[attr-defined]
-            return {"success": True}
-
-    monkeypatch.setattr(
-        "ai_service.chat.get_property_fact_repository", lambda: object()
-    )
-    monkeypatch.setattr("ai_service.chat.get_grounded_language_model", lambda: object())
-    monkeypatch.setattr(
-        "ai_service.chat.get_enabled_reference_capabilities",
-        lambda: frozenset({"retail_location"}),
-    )
-    monkeypatch.setattr(
-        "ai_service.chat.get_point_facility_repository",
-        (
-            (lambda: facility_repository)
-            if repository_available
-            else (lambda: (_ for _ in ()).throw(ChatbotProviderUnavailable()))
-        ),
-    )
-    monkeypatch.setattr(
-        "ai_service.property_chat.engine.GroundedChatbotEngine", RecordingEngine
-    )
-
-    response = asyncio.run(
-        ConfiguredChatbotEngine().query(
-            request=ChatbotQueryRequest(question="주변 대규모점포"),
-            user=AuthenticatedUser(user_id=42),
-            request_id="request-retail-composition",
-        )
-    )
-
-    assert response["success"] is True
-    if repository_available:
-        assert captured["point_facility_repository"] is facility_repository
+        assert captured[repository_name] is repository
 
 
 def test_configured_engine_fails_closed_when_total_query_budget_expires(

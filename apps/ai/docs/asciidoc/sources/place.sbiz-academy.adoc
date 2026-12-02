@@ -27,10 +27,6 @@ adapter는 `indsSclsCd`와 `indsSclsNm`이 tracked allowlist와 함께 일치해
 정규화하며, 신우편번호는 `newZipcd`에서만 읽는다. 전화번호 field는 projection하지
 않는다.
 
-include::{snippets}/place.sbiz-academy/http-request.adoc[]
-include::{snippets}/place.sbiz-academy/request-parameters.adoc[]
-include::{snippets}/place.sbiz-academy/normalization-fields.adoc[]
-include::{snippets}/place.sbiz-academy/failure-codes.adoc[]
 
 === Grounded location 경계
 

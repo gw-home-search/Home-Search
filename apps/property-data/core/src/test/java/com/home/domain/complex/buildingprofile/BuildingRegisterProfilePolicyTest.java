@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.home.domain.complex.buildingregister.BuildingRegisterEndpoint;
 import com.home.domain.complex.buildingregister.BuildingRegisterHierarchyRecord;
-import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -85,9 +84,5 @@ class BuildingRegisterProfilePolicyTest {
         assertThat(BuildingProfileAssignmentStatus.SHARED_SCOPE.retainsEvidence())
                 .isTrue();
         assertThat(BuildingProfileAssignmentStatus.SHARED_SCOPE.projectable()).isFalse();
-        assertThat(Set.of(BuildingProfileAssignmentStatus.values())).allSatisfy(status -> {
-            assertThat(status.titleKo()).isNotBlank();
-            assertThat(status.descriptionKo()).isNotBlank();
-        });
     }
 }

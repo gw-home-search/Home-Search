@@ -47,10 +47,10 @@ class BuildingRegisterProfileValueTest {
                 new BuildingProfileAreaContribution("A", new BigDecimal("100"), new BigDecimal("40")),
                 new BuildingProfileAreaContribution("B", new BigDecimal("900"), new BigDecimal("60")));
 
-        BuildingProfileCalculatedRatios ratios = calculator.calculate(new BigDecimal("200"), titles, true);
-
-        assertThat(ratios.buildingCoverageRatio()).isEqualByComparingTo("500.0");
-        assertThat(ratios.floorAreaRatio()).isEqualByComparingTo("50.0");
+        assertThat(calculator.buildingCoverageRatio(new BigDecimal("200"), titles, true))
+                .isEqualByComparingTo("500.0");
+        assertThat(calculator.floorAreaRatio(new BigDecimal("200"), titles, true))
+                .isEqualByComparingTo("50.0");
     }
 
     @Test
@@ -66,13 +66,12 @@ class BuildingRegisterProfileValueTest {
     @Test
     @DisplayName("기대 표제부가 불완전하면 SUM 후보를 만들지 않는다")
     void doesNotCreateSumsForIncompleteTitleSet() {
-        BuildingProfileCalculatedRatios ratios = calculator.calculate(
-                new BigDecimal("200"),
-                List.of(new BuildingProfileAreaContribution("A", new BigDecimal("100"), null)),
-                false);
+        List<BuildingProfileAreaContribution> titles =
+                List.of(new BuildingProfileAreaContribution("A", new BigDecimal("100"), null));
 
-        assertThat(ratios.complete()).isFalse();
-        assertThat(ratios.buildingCoverageRatio()).isNull();
-        assertThat(ratios.floorAreaRatio()).isNull();
+        assertThat(calculator.buildingCoverageRatio(new BigDecimal("200"), titles, false))
+                .isNull();
+        assertThat(calculator.floorAreaRatio(new BigDecimal("200"), titles, false))
+                .isNull();
     }
 }

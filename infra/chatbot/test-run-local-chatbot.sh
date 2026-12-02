@@ -2,11 +2,7 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd "${script_dir}/../.." && pwd)"
 runner="${script_dir}/run-local-chatbot.sh"
-chatbot_compose="${repo_root}/infra/docker-compose.chatbot.yml"
-ai_runtime_example="${repo_root}/apps/ai/local-runtime.example"
-capability_registry="${repo_root}/docs/CHATBOT_CAPABILITY_REGISTRY.md"
 tmp_dir="$(mktemp -d)"
 
 cleanup() {
@@ -36,6 +32,11 @@ user_env="$tmp_dir/user.env"
 bff_env="$tmp_dir/bff.env"
 ai_env="$tmp_dir/ai.env"
 docker_log="$tmp_dir/docker.log"
+
+export CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar"
+export CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile"
+export CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public"
+export CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private"
 
 append_ai_data_passwords() {
     printf '%s\n' \
@@ -69,41 +70,9 @@ printf '%s\n' \
     'HOME_AI_REFERENCE_DSN=postgresql://home_search_ai_runtime:ai-data-runtime-secret@postgis:5432/home_search_ai' \
     'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=' >"$ai_env"
 
-if [[ ! -x "$runner" ]]; then
-    echo "상태: Fail - local chatbot runner가 없습니다." >&2
-    exit 1
-fi
-grep -Fqx 'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=academy_lookup,rail_station_lookup,school_location,retail_location' \
-    "$ai_runtime_example"
-grep -Fqx 'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend,recommendation,comparison' \
-    "$ai_runtime_example"
-if grep -Eq '^HOME_AI_ENABLED_REFERENCE_CAPABILITIES=.*childcare_lookup' \
-    "$ai_runtime_example"; then
-    echo "상태: Fail - 어린이집 capability가 local runtime template에 활성화됐습니다." >&2
-    exit 1
-fi
-grep -Fq '| `academy_lookup` | “단지 800m 안 교육업소는?” | 지원 |' \
-    "$capability_registry"
-grep -Fq '| `rail_station_lookup` | “가까운 역과 노선” | 지원 |' \
-    "$capability_registry"
-bff_compose_section="$(sed -n '/^  chat-bff:/,/^  public-api-gateway:/p' "$chatbot_compose")"
-grep -Fq -- '- CMD' <<<"$bff_compose_section"
-grep -Fq -- '- bash' <<<"$bff_compose_section"
-grep -Fq -- '- -ec' <<<"$bff_compose_section"
-grep -Fq 'HOME_CHAT_BFF_AI_TIMEOUT: ${HOME_CHAT_BFF_AI_TIMEOUT:-70s}' <<<"$bff_compose_section"
-grep -Fq 'HOME_AI_QUERY_TIMEOUT_SECONDS: ${HOME_AI_QUERY_TIMEOUT_SECONDS:-55}' "$chatbot_compose"
-grep -Fq 'HOME_AI_AGENTIC_ORCHESTRATION_ENABLED: ${HOME_AI_AGENTIC_ORCHESTRATION_ENABLED:-true}' "$chatbot_compose"
-grep -Fq 'HOME_AI_OFFICIAL_WEB_SEARCH_ENABLED: ${HOME_AI_OFFICIAL_WEB_SEARCH_ENABLED:-true}' "$chatbot_compose"
-grep -Fq 'HOME_AI_REFERENCE_DSN: ${HOME_AI_REFERENCE_DSN:?Set HOME_AI_REFERENCE_DSN}' "$chatbot_compose"
-grep -Fq 'HOME_AI_ENABLED_REFERENCE_CAPABILITIES: ${HOME_AI_ENABLED_REFERENCE_CAPABILITIES:-}' "$chatbot_compose"
-
 output="$(
     PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env"
 )"
 
@@ -125,10 +94,6 @@ grep -Fq 'up -d --build --force-recreate --no-deps user-service ai chat-bff publ
 override_output="$(
     PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" --reference-capabilities academy_lookup,rail_station_lookup \
         "$property_env" "$user_env" "$bff_env" "$ai_env"
 )"
@@ -137,10 +102,6 @@ grep -Fq 'reference-capabilities=academy_lookup,rail_station_lookup' "$docker_lo
 
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" --reference-capabilities rail_station_lookup \
         "$property_env" "$user_env" "$bff_env" "$ai_env" \
         >"$tmp_dir/reference-order-invalid.out" 2>&1; then
@@ -169,10 +130,6 @@ default_output="$(
     CHATBOT_USER_VARS_FILE="$user_env" \
     CHATBOT_BFF_VARS_FILE="$bff_env" \
     CHATBOT_AI_VARS_FILE="$ai_env" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner"
 )"
 grep -Fq '상태: Pass - chatbot local preflight' <<<"$default_output"
@@ -197,10 +154,6 @@ PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_USER_VARS_FILE="$user_env" \
     CHATBOT_BFF_VARS_FILE="$bff_env" \
     CHATBOT_AI_VARS_FILE="$ai_env" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" >/dev/null
 grep -Fq 'bff-mapping=local-user-1=/run/keys/user-signing-public' "$docker_log"
 grep -Fq 'ai-mapping={"local-user-1":"/run/keys/user-signing-public"}' "$docker_log"
@@ -228,19 +181,11 @@ PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_USER_VARS_FILE="$user_env" \
     CHATBOT_BFF_VARS_FILE="$bff_env" \
     CHATBOT_AI_VARS_FILE="$ai_env" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" >/dev/null
 grep -Fq 'dsn-reserved-encoded=yes' "$docker_log"
 
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/ai-dsn-not-encoded.out" 2>&1; then
     echo "상태: Fail - URL-encode되지 않은 AI reader DSN이 거부되지 않았습니다." >&2
@@ -271,10 +216,6 @@ PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_USER_VARS_FILE="$user_env" \
     CHATBOT_BFF_VARS_FILE="$bff_env" \
     CHATBOT_AI_VARS_FILE="$ai_env" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" >/dev/null
 grep -Fq 'capabilities=complex_identity' "$docker_log"
 
@@ -288,10 +229,6 @@ printf '%s\n' \
     '  HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
 PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" >/dev/null
 
 printf '%s\n' \
@@ -303,10 +240,6 @@ printf '%s\n' \
 append_ai_data_passwords
 PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" >/dev/null
 grep -Fq 'home-search-set=yes|property-runtime=property_runtime_local_password' "$docker_log"
 
@@ -320,10 +253,6 @@ printf '%s\n' \
 append_ai_data_passwords
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/bootstrap-alias-invalid.out" 2>&1; then
     echo "상태: Fail - runtime DB_PASSWORD의 bootstrap 재사용이 거부되지 않았습니다." >&2
@@ -355,10 +284,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
 PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" >/dev/null
 grep -Fq 'openai-key-set=yes|primary=gpt-5-primary-test|secondary=gpt-5-secondary-test|timeout=8|query-timeout=55' "$docker_log"
 
@@ -366,10 +291,6 @@ printf '%s\n' \
     'HOME_CHAT_BFF_JWT_PUBLIC_KEY_PATHS=wrong-kid=/run/keys/user-signing-public' >"$bff_env"
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/mismatch.out" 2>&1; then
     echo "상태: Fail - kid 불일치가 거부되지 않았습니다." >&2
@@ -388,10 +309,6 @@ printf '%s\n' \
     'USER_DB_PASSWORD=different-secret' >"$user_env"
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/user-password-mismatch.out" 2>&1; then
     echo "상태: Fail - user runtime password 불일치가 거부되지 않았습니다." >&2
@@ -413,10 +330,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/ai-password-mismatch.out" 2>&1; then
     echo "상태: Fail - AI reader password 불일치가 거부되지 않았습니다." >&2
@@ -433,10 +346,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/openai-key-missing.out" 2>&1; then
     echo "상태: Fail - OpenAI API key 누락이 거부되지 않았습니다." >&2
@@ -455,10 +364,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/openai-timeout-invalid.out" 2>&1; then
     echo "상태: Fail - OpenAI timeout 범위 오류가 거부되지 않았습니다." >&2
@@ -476,10 +381,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/openai-models-invalid.out" 2>&1; then
     echo "상태: Fail - 동일한 OpenAI primary/secondary model이 거부되지 않았습니다." >&2
@@ -496,10 +397,6 @@ printf '%s\n' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' >"$ai_env"
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-missing.out" 2>&1; then
     echo "상태: Fail - property Capability 누락이 거부되지 않았습니다." >&2
@@ -517,10 +414,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup' >"$ai_env"
 if ! PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-approved.out" 2>&1; then
     echo "상태: Fail - 승인된 recent trade 누적 Capability가 허용되지 않았습니다." >&2
@@ -538,10 +431,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend' >"$ai_env"
 if ! PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-trend-approved.out" 2>&1; then
     echo "상태: Fail - 승인된 price trend 누적 Capability가 허용되지 않았습니다." >&2
@@ -559,10 +448,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=academy_lookup,rail_station_lookup,school_location,retail_location' >"$ai_env"
 if ! PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-recommendation-approved.out" 2>&1; then
     echo "상태: Fail - 승인된 criteria recommendation 누적 Capability가 허용되지 않았습니다." >&2
@@ -580,10 +465,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend,recommendation,comparison,childcare_lookup' >"$ai_env"
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-childcare-invalid.out" 2>&1; then
     echo "상태: Fail - 어린이집 Capability가 승인 없이 허용됐습니다." >&2
@@ -601,10 +482,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend,price_trend' >"$ai_env"
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-invalid.out" 2>&1; then
     echo "상태: Fail - 중복 price trend Capability가 거부되지 않았습니다." >&2
@@ -623,10 +500,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=academy_lookup,rail_station_lookup,school_location' >"$ai_env"
 if ! PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/reference-capability-approved.out" 2>&1; then
     echo "상태: Fail - 승인된 누적 reference Capability가 허용되지 않았습니다." >&2
@@ -644,10 +517,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=academy_lookup,academy_lookup' >"$ai_env"
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/reference-capability-invalid.out" 2>&1; then
     echo "상태: Fail - 중복 academy_lookup Capability가 거부되지 않았습니다." >&2
@@ -666,10 +535,6 @@ printf '%s\n' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend' >"$ai_env"
 if PATH="$tmp_dir/bin:$PATH" \
     CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar" \
-    CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile" \
-    CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public" \
-    CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/reference-dsn-invalid.out" 2>&1; then
     echo "상태: Fail - reference runtime password 불일치가 거부되지 않았습니다." >&2

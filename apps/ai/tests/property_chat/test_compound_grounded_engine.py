@@ -19,7 +19,6 @@ from ai_service.property_chat.engine import (
     GroundedChatbotEngine,
     RecommendationExecutionError,
 )
-from ai_service.property_chat.candidate_selection import CandidateObservationSummary
 from ai_service.property_chat.deterministic_router import DeterministicQueryRouter
 from ai_service.property_chat.models import (
     ComplexRecord,
@@ -117,7 +116,6 @@ class SlowRailRepository(RailRepository):
 class AmbiguousCompoundRepository(PropertyRepository):
     def __init__(self) -> None:
         self.recent_complex_ids: list[int] = []
-        self.summary_calls = 0
 
     def find_complexes(self, name, region_name, limit):
         del name, region_name
@@ -136,21 +134,6 @@ class AmbiguousCompoundRepository(PropertyRepository):
                 data_updated_at=datetime(2026, 7, 20, tzinfo=UTC), unit_count=20,
             ),
         ]
-
-    def candidate_observation_summaries(
-        self, complex_ids, start_date, end_date, area, capability,
-    ):
-        del start_date, end_date, area
-        self.summary_calls += 1
-        return tuple(
-            CandidateObservationSummary(
-                complex_id,
-                1 if complex_id == 502 else 0,
-                date(2026, 7, 1) if complex_id == 502 else None,
-                (capability,) if complex_id == 502 else (),
-            )
-            for complex_id in complex_ids
-        )
 
     def recent_trades(self, complex_id, *_args):
         self.recent_complex_ids.append(complex_id)
@@ -308,6 +291,7 @@ def test_academy_and_rail_compound_preserves_both_verified_results() -> None:
         academy_location_repository=AcademyRepository(),
         rail_station_repository=RailRepository(),
         answer_first_enabled=True,
+        today=lambda: date(2026, 8, 3),
     )
 
     response = asyncio.run(engine.query(
@@ -342,6 +326,7 @@ def test_academy_and_rail_partial_keeps_academy_when_rail_fails() -> None:
         academy_location_repository=AcademyRepository(),
         rail_station_repository=FailingRailRepository(),
         answer_first_enabled=True,
+        today=lambda: date(2026, 8, 3),
     )
 
     response = asyncio.run(engine.query(
@@ -384,6 +369,7 @@ def test_academy_and_rail_timeout_keeps_academy_result(
         academy_location_repository=AcademyRepository(),
         rail_station_repository=SlowRailRepository(),
         answer_first_enabled=True,
+        today=lambda: date(2026, 8, 3),
     )
 
     response = asyncio.run(engine.query(
@@ -545,7 +531,6 @@ def test_answer_first_compound_clarifies_before_capability_observation() -> None
         request_id="request-shared-compound",
     ))
 
-    assert repository.summary_calls == 0
     assert repository.recent_complex_ids == []
     assert any("동명 단지" in limitation for limitation in response["limitations"])
     assert sum(action.get("autoRun") is True for action in response["uiActions"]) == 0

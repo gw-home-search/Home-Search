@@ -153,6 +153,49 @@ def test_checksum_reingest_resumes_a_validated_publication_after_interruption(
     }
 
 
+def test_checksum_reingest_resumes_validation_after_a_transient_database_failure(
+    dataset_repository: PostgresDatasetRepository,
+) -> None:
+    class UnavailableSnapshot:
+        def __getattr__(self, name: str):
+            return getattr(dataset_repository, name)
+
+        def active_snapshot_state(self, _source_id: str):
+            raise psycopg.OperationalError("temporary database failure")
+
+    raw = (FIXTURE_DIR / "valid.json").read_bytes()
+    with pytest.raises(psycopg.OperationalError):
+        service(UnavailableSnapshot()).ingest_validate_publish(  # type: ignore[arg-type]
+            source_contract(), raw, source_date=SOURCE_DATE
+        )
+
+    with pytest.raises(ValueError, match="source contract changed"):
+        service(dataset_repository).ingest_validate_publish(
+            source_contract(expected_min_rows=2), raw, source_date=SOURCE_DATE
+        )
+    assert dataset_repository.table_counts() == {
+        "raw_objects": 1,
+        "acquisitions": 1,
+        "publications": 0,
+    }
+
+    recovered = service(dataset_repository).ingest_validate_publish(
+        source_contract(), raw, source_date=SOURCE_DATE
+    )
+    repeated = service(dataset_repository).ingest_validate_publish(
+        source_contract(), raw, source_date=SOURCE_DATE
+    )
+
+    assert recovered.status == "Pass"
+    assert recovered.idempotent is True
+    assert repeated.publication_id == recovered.publication_id
+    assert dataset_repository.table_counts() == {
+        "raw_objects": 1,
+        "acquisitions": 1,
+        "publications": 1,
+    }
+
+
 def test_same_raw_can_be_reprocessed_under_a_new_normalization_contract(
     dataset_repository: PostgresDatasetRepository,
 ) -> None:

@@ -2,6 +2,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  deferred,
   flushAsyncState,
   jsonResponse,
   renderApp,
@@ -14,6 +15,57 @@ describe('App 부동산 뉴스 통합', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     resetAppTestState();
+  });
+
+  it('캐시된 탭으로 돌아오면 이전 탭의 더보기 응답이 기사와 cursor를 덮어쓰지 않는다', async () => {
+    window.history.pushState({}, '', '/insights/news?scope=SIDO&regionCode=11&category=ALL');
+    const pendingPolicyPage = deferred<Response>();
+    const page = (category: 'ALL' | 'POLICY', title: string, nextCursor: string | null) => ({
+      snapshotId: '123e4567-e89b-12d3-a456-426614174000',
+      generatedAt: '2026-07-24T09:30:00Z',
+      dataCutoff: '2026-07-24T09:20:00Z',
+      dataStatus: 'FRESH',
+      scope: { type: 'SIDO', regionCode: '11' },
+      category,
+      items: [{ articleId: nextCursor == null ? 2 : 1, category: 'POLICY', title,
+        providedAt: '2026-07-24T09:00:00Z', url: 'https://news.example.com/1',
+        region: null, relationType: null }],
+      nextCursor,
+    });
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = new URL(String(input), window.location.origin);
+      if (!url.pathname.endsWith('/insights/news')) return Promise.resolve(jsonResponse([]));
+      if (url.searchParams.get('category') === 'POLICY') {
+        return url.searchParams.has('cursor')
+          ? pendingPolicyPage.promise
+          : Promise.resolve(jsonResponse(page('POLICY', '정책 첫 페이지', 'policy-next')));
+      }
+      return Promise.resolve(jsonResponse(url.searchParams.has('cursor')
+        ? page('ALL', '전체 추가 뉴스', null)
+        : page('ALL', '전체 뉴스', 'all-next')));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { root, rootElement } = await renderApp();
+    await flushAsyncState();
+    const tab = (label: string) => [...rootElement.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      .find((button) => button.textContent === label)!;
+    await act(async () => tab('정책').click());
+    await flushAsyncState();
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('.news-load-more')?.click());
+    await act(async () => tab('전체').click());
+    await flushAsyncState();
+    await act(async () => pendingPolicyPage.resolve(jsonResponse(page('POLICY', '늦은 정책 페이지', null))));
+    await flushAsyncState();
+
+    expect(rootElement.textContent).toContain('전체 뉴스');
+    expect(rootElement.textContent).not.toContain('늦은 정책 페이지');
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('category=ALL'))).toHaveLength(1);
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('.news-load-more')?.click());
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringContaining('category=ALL&cursor=all-next'),
+      expect.objectContaining({ method: 'GET' }),
+    );
+    unmount(root);
   });
 
   it('/insights/news는 지도 shell과 URL 상태, 안전한 원문 링크를 유지한다', async () => {

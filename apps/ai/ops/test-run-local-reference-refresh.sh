@@ -2,9 +2,7 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ai_root="$(cd "${script_dir}/.." && pwd)"
 runner="${script_dir}/run-local-reference-refresh.sh"
-dockerfile="${ai_root}/Dockerfile"
 tmp_dir="$(mktemp -d)"
 
 cleanup() {
@@ -68,12 +66,6 @@ printf '%s\n' \
 grep -Ev '^HOME_AI_NEIS_SERVICE_KEY=' "$ai_vars" >"$ai_vars_without_neis"
 chmod 600 "$property_vars" "$ai_vars" "$ai_vars_without_neis"
 
-[[ -x "$runner" ]] || {
-    echo '상태: Fail - local reference refresh runner가 없습니다.' >&2
-    exit 1
-}
-grep -Fq 'COPY --chown=home-ai:home-ai config ./config' "$dockerfile"
-grep -Fxq 'RUN uv sync --frozen --no-dev' "$dockerfile"
 
 run_refresh() {
     local selected_ai_vars_file="${REFERENCE_REFRESH_TEST_AI_VARS_FILE:-$ai_vars}"

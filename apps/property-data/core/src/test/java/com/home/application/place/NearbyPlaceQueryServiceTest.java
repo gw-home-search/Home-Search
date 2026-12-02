@@ -3,6 +3,8 @@ package com.home.application.place;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.home.application.propertydetail.ComplexCenter;
+import com.home.application.propertydetail.ComplexCenterReader;
 import com.home.application.read.ResourceNotFoundException;
 import com.home.domain.place.NearbyPlaceCategory;
 import java.time.Clock;
@@ -33,7 +35,7 @@ class NearbyPlaceQueryServiceTest {
                     category, 18, NOW, List.of(place("kakao:2", "먼 카페", 230), place("kakao:1", "가까운 카페", 72)));
         };
         NearbyPlaceQueryService service =
-                service(complexId -> Optional.of(new NearbyPlaceCenter(complexId, 37.321, 127.109)), provider);
+                service(complexId -> Optional.of(new ComplexCenter(37.321, 127.109)), provider);
 
         NearbyPlacesResult result = service.getNearbyPlaces(501L, 800, List.of(NearbyPlaceCategory.CAFE), 1);
 
@@ -57,7 +59,7 @@ class NearbyPlaceQueryServiceTest {
     void defaultsToAllSupportedCategories() {
         List<NearbyPlaceCategory> calledCategories = new ArrayList<>();
         NearbyPlaceQueryService service =
-                service(complexId -> Optional.of(new NearbyPlaceCenter(complexId, 37.321, 127.109)), query -> {
+                service(complexId -> Optional.of(new ComplexCenter(37.321, 127.109)), query -> {
                     NearbyPlaceCategory category = query.category();
                     calledCategories.add(category);
                     return new NearbyPlaceProviderResult(category, 0, NOW, List.of());
@@ -80,16 +82,19 @@ class NearbyPlaceQueryServiceTest {
     }
 
     @Test
-    @DisplayName("존재하지 않는 단지와 좌표 없는 단지를 구분한다")
-    void distinguishesMissingComplexAndMissingCoordinate() {
+    @DisplayName("존재하지 않거나 좌표 없는 단지는 404로 처리하고 잘못된 좌표는 제공 불가로 처리한다")
+    void rejectsMissingAndInvalidCoordinates() {
         NearbyPlaceProvider provider = query -> new NearbyPlaceProviderResult(query.category(), 0, NOW, List.of());
 
         assertThatThrownBy(
                         () -> service(complexId -> Optional.empty(), provider).getNearbyPlaces(999L, 800, null, 5))
                 .isInstanceOf(ResourceNotFoundException.class);
 
-        assertThatThrownBy(() -> service(
-                                complexId -> Optional.of(new NearbyPlaceCenter(complexId, null, null)), provider)
+        assertThatThrownBy(() -> service(complexId -> Optional.of(new ComplexCenter(null, null)), provider)
+                        .getNearbyPlaces(501L, 800, null, 5))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        assertThatThrownBy(() -> service(complexId -> Optional.of(new ComplexCenter(Double.NaN, 127.109)), provider)
                         .getNearbyPlaces(501L, 800, null, 5))
                 .isInstanceOf(NearbyPlaceCenterUnavailableException.class);
     }
@@ -98,7 +103,7 @@ class NearbyPlaceQueryServiceTest {
     @DisplayName("반경과 category당 결과 개수는 bounded range만 허용한다")
     void validatesBoundedInputs() {
         NearbyPlaceQueryService service = service(
-                complexId -> Optional.of(new NearbyPlaceCenter(complexId, 37.321, 127.109)),
+                complexId -> Optional.of(new ComplexCenter(37.321, 127.109)),
                 query -> new NearbyPlaceProviderResult(query.category(), 0, NOW, List.of()));
 
         assertThatThrownBy(() -> service.getNearbyPlaces(501L, 99, null, 5))
@@ -112,7 +117,7 @@ class NearbyPlaceQueryServiceTest {
     void deduplicatesCategoriesInProductOrder() {
         List<NearbyPlaceCategory> calledCategories = new ArrayList<>();
         NearbyPlaceQueryService service =
-                service(complexId -> Optional.of(new NearbyPlaceCenter(complexId, 37.321, 127.109)), query -> {
+                service(complexId -> Optional.of(new ComplexCenter(37.321, 127.109)), query -> {
                     NearbyPlaceCategory category = query.category();
                     calledCategories.add(category);
                     return new NearbyPlaceProviderResult(category, 0, NOW, List.of());
@@ -132,7 +137,7 @@ class NearbyPlaceQueryServiceTest {
     void keepsLegacyCategoriesAvailableForExplicitQueries() {
         List<NearbyPlaceCategory> calledCategories = new ArrayList<>();
         NearbyPlaceQueryService service =
-                service(complexId -> Optional.of(new NearbyPlaceCenter(complexId, 37.321, 127.109)), query -> {
+                service(complexId -> Optional.of(new ComplexCenter(37.321, 127.109)), query -> {
                     calledCategories.add(query.category());
                     return new NearbyPlaceProviderResult(query.category(), 0, NOW, List.of());
                 });
@@ -149,8 +154,7 @@ class NearbyPlaceQueryServiceTest {
     @Test
     @DisplayName("provider category mismatch와 한 category 실패는 partial response 없이 전체 실패한다")
     void rejectsCategoryMismatchAndPartialProviderFailure() {
-        NearbyPlaceCenterReader centerReader =
-                complexId -> Optional.of(new NearbyPlaceCenter(complexId, 37.321, 127.109));
+        ComplexCenterReader centerReader = complexId -> Optional.of(new ComplexCenter(37.321, 127.109));
         NearbyPlaceQueryService mismatchService = service(
                 centerReader, query -> new NearbyPlaceProviderResult(NearbyPlaceCategory.SCHOOL, 0, NOW, List.of()));
         assertThatThrownBy(() -> mismatchService.getNearbyPlaces(501L, 800, List.of(NearbyPlaceCategory.CAFE), 5))
@@ -175,7 +179,7 @@ class NearbyPlaceQueryServiceTest {
     @DisplayName("전체 provider 작업이 timeout되면 작업을 취소하고 503용 실패로 변환한다")
     void timesOutIncompleteProviderWork() {
         NearbyPlaceQueryService service = service(
-                complexId -> Optional.of(new NearbyPlaceCenter(complexId, 37.321, 127.109)),
+                complexId -> Optional.of(new ComplexCenter(37.321, 127.109)),
                 query -> new NearbyPlaceProviderResult(query.category(), 0, NOW, List.of()),
                 command -> {},
                 1);
@@ -189,7 +193,7 @@ class NearbyPlaceQueryServiceTest {
     @DisplayName("provider 대기 thread interrupt를 보존하고 503용 실패로 변환한다")
     void preservesInterruptedStatus() {
         NearbyPlaceQueryService service = service(
-                complexId -> Optional.of(new NearbyPlaceCenter(complexId, 37.321, 127.109)),
+                complexId -> Optional.of(new ComplexCenter(37.321, 127.109)),
                 query -> new NearbyPlaceProviderResult(query.category(), 0, NOW, List.of()),
                 command -> {},
                 5_000);
@@ -209,7 +213,7 @@ class NearbyPlaceQueryServiceTest {
     @DisplayName("provider executor가 포화되면 작업을 queueing하지 않고 503용 실패로 변환한다")
     void rejectsSaturatedExecutor() {
         NearbyPlaceQueryService service = service(
-                complexId -> Optional.of(new NearbyPlaceCenter(complexId, 37.321, 127.109)),
+                complexId -> Optional.of(new ComplexCenter(37.321, 127.109)),
                 query -> new NearbyPlaceProviderResult(query.category(), 0, NOW, List.of()),
                 command -> {
                     throw new RejectedExecutionException("executor saturated");
@@ -221,12 +225,12 @@ class NearbyPlaceQueryServiceTest {
                 .hasMessageNotContaining("executor saturated");
     }
 
-    private NearbyPlaceQueryService service(NearbyPlaceCenterReader centerReader, NearbyPlaceProvider provider) {
+    private NearbyPlaceQueryService service(ComplexCenterReader centerReader, NearbyPlaceProvider provider) {
         return service(centerReader, provider, Runnable::run, 5_000);
     }
 
     private NearbyPlaceQueryService service(
-            NearbyPlaceCenterReader centerReader, NearbyPlaceProvider provider, Executor executor, long timeoutMillis) {
+            ComplexCenterReader centerReader, NearbyPlaceProvider provider, Executor executor, long timeoutMillis) {
         return new NearbyPlaceQueryService(
                 centerReader,
                 provider,

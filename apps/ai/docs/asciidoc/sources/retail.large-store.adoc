@@ -16,14 +16,6 @@ CSV는 verified S3 bundle에 그대로 보존하지만 전화번호는 normalize
 EPSG:5174 좌표를 WGS84로 변환한다. 현재 공식 status와 업태 값만 explicit mapping하며
 새 nonblank 값과 대한민국 밖 좌표는 publication을 차단한다. provider 행정코드 매핑이
 검증되기 전에는 확정 0건을 주장하지 않는다. 2026-07-20 live snapshot은 4,176건 중
-3,497건만 좌표가 있어 coverage 83.7404%이므로 local publication은 유지하되 activation은
-95% readiness 기준으로 차단한다.
-
-include::{snippets}/retail.large-store/download-request.adoc[]
-include::{snippets}/retail.large-store/http-response.adoc[]
-include::{snippets}/retail.large-store/response-fields.adoc[]
-include::{snippets}/retail.large-store/normalization-fields.adoc[]
-include::{snippets}/retail.large-store/response-headers.adoc[]
-include::{snippets}/retail.large-store/source-columns.adoc[]
-include::{snippets}/retail.large-store/failure-codes.adoc[]
-include::{snippets}/retail.large-store/cli-output.adoc[]
+3,497건만 좌표가 있어 당시 coverage 83.7404%로 95% readiness 기준을 통과하지 못했다.
+이 수집 당시 기록과 좌표 보완 이후 runtime 지원 범위는 구분한다.
+현재 지원 범위와 제한은 `docs/CHATBOT_CAPABILITY_REGISTRY.md`를 따른다.

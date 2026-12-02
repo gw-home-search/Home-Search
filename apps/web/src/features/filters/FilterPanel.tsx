@@ -4,21 +4,18 @@ import {
   useState,
   type CSSProperties,
   type FormEvent,
-  type Ref,
 } from 'react';
 
-import { RefreshIcon, SearchIcon } from '../../shared/icons';
+import { ChevronDownIcon, RefreshIcon } from '../../shared/icons';
 import type { ComplexMarkerFilters } from '../map/api/fetchMapMarkers';
 
 type FilterKey = 'unit' | 'pyeong' | 'price' | 'age' | 'bcRat' | 'vlRat';
 type CompleteFilters = Required<ComplexMarkerFilters>;
 
 type FilterPanelProps = {
-  activeFilterCount: number;
+  hasActiveFilters: boolean;
   filters: CompleteFilters;
-  explorationButtonRef?: Ref<HTMLButtonElement>;
   onChange: (filters: CompleteFilters) => void;
-  onOpenExploration?: () => void;
   onReset: () => void;
 };
 
@@ -44,11 +41,9 @@ const FILTERS: FilterDefinition[] = [
 ];
 
 export function FilterPanel({
-  activeFilterCount,
+  hasActiveFilters,
   filters,
-  explorationButtonRef,
   onChange,
-  onOpenExploration,
   onReset,
 }: FilterPanelProps) {
   const [openFilter, setOpenFilter] = useState<FilterKey | null>(null);
@@ -143,24 +138,13 @@ export function FilterPanel({
       aria-label="마커 필터"
       className="filter-panel"
       noValidate
-      data-filter-state={activeFilterCount > 0 ? 'active' : 'idle'}
+      data-filter-state={hasActiveFilters ? 'active' : 'idle'}
       data-map-overlay="filters"
       data-ui-layer="filter-controls"
       onSubmit={applyDraft}
     >
       <div className="filter-chip-scroller">
         <div className="filter-chip-list" aria-label="단지 필터 목록">
-          <button
-            ref={explorationButtonRef}
-            type="button"
-            aria-controls="exploration-panel"
-            aria-label="검색 패널 열기"
-            className="mobile-search-action"
-            onClick={onOpenExploration}
-          >
-            <SearchIcon aria-hidden="true" />
-            검색
-          </button>
           {FILTERS.map((filter) => {
             const isOpen = openFilter === filter.key;
             const isApplied = hasRange(filters, filter);
@@ -172,34 +156,37 @@ export function FilterPanel({
                 aria-controls={`filter-popover-${filter.key}`}
                 aria-expanded={isOpen}
                 aria-label={`${filter.label} 필터 ${isOpen ? '닫기' : '열기'}`}
+                aria-describedby={isApplied ? `filter-value-${filter.key}` : undefined}
                 className="filter-chip"
+                data-filter={filter.key}
                 data-active={isApplied ? 'true' : 'false'}
                 data-open={isOpen ? 'true' : 'false'}
                 onClick={() => openPopover(filter)}
               >
                 <span className="filter-chip-copy">
                   <span>{filter.label}</span>
-                  {isApplied ? <span>{formatFilterRange(filters, filter)}</span> : null}
+                  {isApplied ? <span id={`filter-value-${filter.key}`}>{formatFilterRange(filters, filter)}</span> : null}
                 </span>
+                <ChevronDownIcon aria-hidden="true" />
               </button>
             );
           })}
-          <button
-            type="button"
-            className="filter-reset"
-            aria-label="마커 필터 초기화"
-            title="필터 전체 초기화"
-            disabled={activeFilterCount === 0}
-            onClick={() => {
-              closePopover(false);
-              onReset();
-            }}
-          >
-            <RefreshIcon aria-hidden="true" />
-            <span className="filter-reset-label">초기화</span>
-          </button>
         </div>
       </div>
+      <button
+        type="button"
+        className="filter-reset"
+        aria-label="마커 필터 초기화"
+        title="필터 전체 초기화"
+        disabled={!hasActiveFilters}
+        onClick={() => {
+          closePopover(false);
+          onReset();
+        }}
+      >
+        <RefreshIcon aria-hidden="true" />
+        <span className="filter-reset-label">초기화</span>
+      </button>
 
       {definition ? (
         <fieldset
@@ -256,10 +243,6 @@ export function FilterPanel({
       ) : null}
     </form>
   );
-}
-
-export function countActiveFilterGroups(filters: CompleteFilters): number {
-  return FILTERS.filter((filter) => hasRange(filters, filter)).length;
 }
 
 function parseAndValidateRange(minValue: string, maxValue: string, step: number): { min: number | null; max: number | null } | { error: string } {

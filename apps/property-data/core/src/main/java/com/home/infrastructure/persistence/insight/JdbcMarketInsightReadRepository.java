@@ -80,13 +80,6 @@ public class JdbcMarketInsightReadRepository implements MarketInsightReadReposit
     }
 
     @Override
-    public Optional<MarketInsightSnapshotView> findLatestWeekly(
-            MarketInsightScopeType scopeType, String regionCode, LocalDate onOrBeforeWeekStart, int limit) {
-        Optional<SnapshotRow> snapshot = findSnapshot("WEEKLY", scopeType, regionCode, onOrBeforeWeekStart);
-        return snapshot.map(row -> row.toView(findItems(row.snapshotId(), limit)));
-    }
-
-    @Override
     public Optional<MarketInsightSnapshotView> findLatestRolling7d(
             MarketInsightScopeType scopeType, String regionCode, int limit) {
         Optional<SnapshotRow> snapshot = jdbcClient
@@ -133,39 +126,6 @@ public class JdbcMarketInsightReadRepository implements MarketInsightReadReposit
                         rs.getBoolean("source_current")))
                 .optional();
         return snapshot.map(row -> row.toView(findItems(row.snapshotId(), limit)));
-    }
-
-    private Optional<SnapshotRow> findSnapshot(
-            String periodType, MarketInsightScopeType scopeType, String regionCode, LocalDate onOrBefore) {
-        return jdbcClient
-                .sql("""
-                    SELECT snapshot_id, period_start, period_end, generated_at, data_cutoff,
-                           scope_type, region_code
-                    FROM market_insight_snapshot
-                    WHERE period_type = :periodType
-                      AND build_status = 'PUBLISHED'
-                      AND scope_type = :scopeType
-                      AND ((CAST(:regionCode AS varchar) IS NULL AND region_code IS NULL)
-                           OR region_code = :regionCode)
-                      AND period_start <= :onOrBefore
-                    ORDER BY period_start DESC, generated_at DESC
-                    LIMIT 1
-                    """)
-                .param("periodType", periodType)
-                .param("scopeType", scopeType.name())
-                .param("regionCode", regionCode)
-                .param("onOrBefore", onOrBefore)
-                .query((rs, rowNum) -> new SnapshotRow(
-                        rs.getObject("snapshot_id", UUID.class),
-                        rs.getObject("period_start", LocalDate.class),
-                        rs.getObject("period_end", LocalDate.class),
-                        instant(rs, "generated_at"),
-                        instant(rs, "data_cutoff"),
-                        MarketInsightScopeType.valueOf(rs.getString("scope_type")),
-                        rs.getString("region_code"),
-                        MarketInsightQuality.NONE,
-                        true))
-                .optional();
     }
 
     private List<MarketInsightTradeItemView> findItems(UUID snapshotId, int limit) {

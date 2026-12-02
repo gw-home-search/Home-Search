@@ -13,14 +13,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class JdbcOdcMetadataGapFillRepositoryTest extends JdbcMigrationTestSupport {
+class JdbcOdcMetadataGapFillRepositoryTest extends JdbcPostgresTestSupport {
     private static final UUID REQUEST_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174020");
     private JdbcOdcMetadataGapFillRepository repository;
 
     @BeforeEach
-    void migrate() {
-        flyway(null).clean();
-        flyway(null).migrate();
+    void setUp() {
         repository = new JdbcOdcMetadataGapFillRepository(jdbcClient, transactionTemplate);
     }
 

@@ -139,20 +139,8 @@ class MarketNewsPoliciesTest {
     }
 
     @Test
-    @DisplayName("저장 상태 enum은 한국어 근거와 허용된 전이만 제공한다")
-    void storedStatesOwnMetadataAndTransitions() {
-        assertThat(MarketNewsSnapshotState.values()).allSatisfy(state -> {
-            assertThat(state.titleKo()).isNotBlank();
-            assertThat(state.descriptionKo()).isNotBlank();
-        });
-        assertThat(MarketNewsExecutionState.values()).allSatisfy(state -> {
-            assertThat(state.titleKo()).isNotBlank();
-            assertThat(state.descriptionKo()).isNotBlank();
-        });
-        assertThat(MarketNewsWorkUnitState.values()).allSatisfy(state -> {
-            assertThat(state.titleKo()).isNotBlank();
-            assertThat(state.descriptionKo()).isNotBlank();
-        });
+    @DisplayName("저장 상태 enum은 허용된 전이만 제공한다")
+    void storedStatesOwnTransitions() {
         assertThat(MarketNewsSnapshotState.BUILDING.canTransitionTo(MarketNewsSnapshotState.PUBLISHED))
                 .isTrue();
         assertThat(MarketNewsSnapshotState.PUBLISHED.canTransitionTo(MarketNewsSnapshotState.WITHDRAWN))
@@ -169,40 +157,12 @@ class MarketNewsPoliciesTest {
                 .isTrue();
         assertThat(MarketNewsWorkUnitState.COMPLETED.isSuccessful()).isTrue();
         assertThat(MarketNewsWorkUnitState.FAILED.isSuccessful()).isFalse();
-        assertThat(MarketNewsWithdrawalReason.values()).allSatisfy(reason -> {
-            assertThat(reason.titleKo()).isNotBlank();
-            assertThat(reason.descriptionKo()).isNotBlank();
-        });
     }
 
     @Test
-    @DisplayName("뉴스 분류·관계·scope enum은 한국어 근거와 저장 구분을 유지한다")
-    void classificationEnumsOwnKoreanMetadata() {
-        assertThat(MarketNewsCategory.values()).allSatisfy(value -> {
-            assertThat(value.titleKo()).isNotBlank();
-            assertThat(value.descriptionKo()).isNotBlank();
-        });
+    @DisplayName("전체 보기 필터와 저장 가능한 뉴스 분류를 구분한다")
+    void distinguishesFilterCategoryFromStoredCategories() {
         assertThat(MarketNewsCategory.ALL.isStoredCategory()).isFalse();
         assertThat(MarketNewsCategory.POLICY.isStoredCategory()).isTrue();
-        assertThat(MarketNewsDataStatus.values()).allSatisfy(value -> {
-            assertThat(value.titleKo()).isNotBlank();
-            assertThat(value.descriptionKo()).isNotBlank();
-        });
-        assertThat(MarketNewsRelationType.values()).allSatisfy(value -> {
-            assertThat(value.titleKo()).isNotBlank();
-            assertThat(value.descriptionKo()).isNotBlank();
-        });
-        assertThat(MarketNewsScopeType.values()).allSatisfy(value -> {
-            assertThat(value.titleKo()).isNotBlank();
-            assertThat(value.descriptionKo()).isNotBlank();
-        });
-        assertThat(MarketNewsWorkUnitKind.values()).allSatisfy(value -> {
-            assertThat(value.titleKo()).isNotBlank();
-            assertThat(value.descriptionKo()).isNotBlank();
-        });
-        assertThat(NewsRejectionReason.values()).allSatisfy(value -> {
-            assertThat(value.titleKo()).isNotBlank();
-            assertThat(value.descriptionKo()).isNotBlank();
-        });
     }
 }

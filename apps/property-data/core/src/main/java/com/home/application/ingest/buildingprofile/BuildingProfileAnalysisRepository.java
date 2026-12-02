@@ -19,8 +19,6 @@ public interface BuildingProfileAnalysisRepository {
 
     Map<String, Double> operationalCompletionByStratum(UUID collectionId);
 
-    BuildingProfileReportStats reportStats(UUID collectionId, UUID parseRunId);
-
     void recordAssignments(UUID analysisRunId, List<BuildingProfileAssignmentEvidence> assignments);
 
     void recordComplexMatches(UUID analysisRunId, UUID collectionId, List<BuildingProfileComplexMatchEvidence> matches);
@@ -29,5 +27,5 @@ public interface BuildingProfileAnalysisRepository {
 
     void recordFieldQuality(UUID analysisRunId, List<BuildingProfileFieldQualityEvidence> quality);
 
-    void complete(UUID analysisRunId, String reportManifestJson);
+    void complete(UUID analysisRunId);
 }

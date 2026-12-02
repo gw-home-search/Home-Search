@@ -13,7 +13,6 @@ import com.home.application.ingest.metadata.OdcMetadataGapFillService;
 import com.home.application.ingest.normalization.NormalizedTradeRepository;
 import com.home.application.ingest.raw.RawTradeIngestRepository;
 import com.home.application.ingest.rtms.RtmsMonthlyRefreshUseCase;
-import com.home.application.insight.generation.MarketInsightWeeklyBuildService;
 import com.home.application.map.MapMarkerProjectionRefreshService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -128,7 +127,6 @@ class PropertyDataBatchContextBoundaryTest {
                     .doesNotHaveBean("marketInsightWeeklyJob")
                     .hasBean("marketInsightRolling7dJob")
                     .hasBean("marketInsightRolling7dStep")
-                    .hasSingleBean(MarketInsightWeeklyBuildService.class)
                     .hasSingleBean(MapMarkerProjectionRefreshService.class)
                     .hasSingleBean(ParcelCoordinateResolver.class)
                     .hasSingleBean(RtmsMonthlyRefreshUseCase.class)

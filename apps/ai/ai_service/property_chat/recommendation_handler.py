@@ -7,7 +7,7 @@ import hashlib
 from typing import Protocol, TypeVar
 
 from .academy_locations import AcademyLocationSearchResult
-from .capability_handlers import CapabilityResult, EvidenceFactBuilders
+from .capability_handlers import CapabilityResult
 from .childcare_centers import ChildcareSearchResult
 from .comparison import CandidatePoint, RecentThreeTradeBasis
 from .criteria_recommendation import (
@@ -25,6 +25,9 @@ from .lifestyle_metrics import (
     student_details,
     student_observation_fact,
     student_ratio,
+)
+from .fact_builders import (
+    _complex_fact,
 )
 from .models import (
     ComplexRecord,
@@ -127,7 +130,6 @@ class RecommendationHandler:
         school_repository: RecommendationSchoolRepository | None,
         academy_repository: RecommendationAcademyRepository | None,
         childcare_repository: RecommendationChildcareRepository | None,
-        builders: EvidenceFactBuilders,
         today: Callable[[], date],
     ) -> None:
         self._repository = repository
@@ -136,7 +138,6 @@ class RecommendationHandler:
         self._school_repository = school_repository
         self._academy_repository = academy_repository
         self._childcare_repository = childcare_repository
-        self._builders = builders
         self._today = today
 
     async def observe(self, plan: QueryPlan) -> CapabilityResult:
@@ -280,11 +281,8 @@ class RecommendationHandler:
                     await self._observe_budget_criteria(
                         plan,
                         closest,
-                        region_name,
                         start_date,
                         cutoff,
-                        area,
-                        budget,
                         near_constraint_mode=True,
                     ),
                     "정확한 예산·세대수 조건을 모두 충족한 단지가 없어 "
@@ -311,23 +309,19 @@ class RecommendationHandler:
             )
         if plan.recommendation_criteria:
             return await self._observe_budget_criteria(
-                plan, qualified, region_name, start_date, cutoff, area, budget
+                plan, qualified, start_date, cutoff
             )
         if self._rail_repository is None:
-            if self._builders is None:
-                return _source_unavailable("철도")
             return _degraded_recommendation(
                 await self._observe_budget_criteria(
-                    plan, qualified, region_name, start_date, cutoff, area, budget
+                    plan, qualified, start_date, cutoff
                 ),
                 "철도 기준을 확인하지 못해 거래 근거로 후보를 정리했습니다.",
             )
         if self._retail_repository is None:
-            if self._builders is None:
-                return _source_unavailable("대규모점포")
             return _degraded_recommendation(
                 await self._observe_budget_criteria(
-                    plan, qualified, region_name, start_date, cutoff, area, budget
+                    plan, qualified, start_date, cutoff
                 ),
                 "대규모점포 기준을 확인하지 못해 거래 근거로 후보를 정리했습니다.",
             )
@@ -374,14 +368,14 @@ class RecommendationHandler:
         except RecommendationExecutionError:
             return _degraded_recommendation(
                 await self._observe_budget_criteria(
-                    plan, qualified, region_name, start_date, cutoff, area, budget
+                    plan, qualified, start_date, cutoff
                 ),
                 "일부 생활 인프라 기준을 확인하지 못해 거래 근거로 후보를 정리했습니다.",
             )
         if rail_results is None:
             return _degraded_recommendation(
                 await self._observe_budget_criteria(
-                    plan, qualified, region_name, start_date, cutoff, area, budget
+                    plan, qualified, start_date, cutoff
                 ),
                 "철도 기준을 확인하지 못해 거래 근거로 후보를 정리했습니다.",
             )
@@ -390,7 +384,7 @@ class RecommendationHandler:
         ):
             return _degraded_recommendation(
                 await self._observe_budget_criteria(
-                    plan, qualified, region_name, start_date, cutoff, area, budget
+                    plan, qualified, start_date, cutoff
                 ),
                 "대규모점포 기준을 확인하지 못해 거래 근거로 후보를 정리했습니다.",
             )
@@ -421,8 +415,7 @@ class RecommendationHandler:
                 school_by_complex = {}
             else:
                 snapshot, school_by_complex = student_results
-                school_age = (self._today() - snapshot.source_date).days
-                if school_age < 0 or school_age > 214 or any(
+                if not snapshot.is_fresh(self._today()) or any(
                     (self._today() - result.observed_at.date()).days < 0
                     or (self._today() - result.observed_at.date()).days > result.freshness_days
                     or result.coordinate_coverage < 0.95
@@ -485,7 +478,7 @@ class RecommendationHandler:
             record = candidate.complex_record
             rail_result = rail_results[record.complex_id]
             retail_result = retail_results[record.complex_id]
-            complex_fact = self._builders.complex_fact(record)
+            complex_fact = _complex_fact(record)
             trade_fact = _trade_basis_fact(
                 candidate.trade_basis, budget
             )
@@ -607,13 +600,13 @@ class RecommendationHandler:
         self,
         plan: QueryPlan,
         qualified: tuple[tuple[ComplexRecord, RecentThreeTradeBasis], ...],
-        region_name: str,
         start_date: date,
         cutoff: date,
-        area: float,
-        budget: int,
         near_constraint_mode: bool = False,
     ) -> CapabilityResult:
+        region_name = plan.region_name
+        area = plan.exclusive_area_square_meters
+        budget = plan.maximum_budget_ten_thousand_krw
         points = tuple(
             CandidatePoint(
                 record.complex_id,
@@ -623,12 +616,9 @@ class RecommendationHandler:
             )
             for record, _ in qualified
         )
-        observations = await self._criteria_observations(
+        metrics_by_complex, metric_facts, unavailable_criteria = await self._criteria_observations(
             plan.recommendation_criteria, points, plan.school_levels
         )
-        if isinstance(observations, CapabilityResult):
-            return observations
-        metrics_by_complex, metric_facts, unavailable_criteria = observations
         available_criteria = tuple(
             key for key in plan.recommendation_criteria
             if key not in unavailable_criteria
@@ -665,7 +655,7 @@ class RecommendationHandler:
         rows: list[CriteriaRecommendationRow] = []
         for order, candidate in enumerate(ranked, start=1):
             record = candidate.complex_record
-            complex_fact = self._builders.complex_fact(record)
+            complex_fact = _complex_fact(record)
             trade_fact = _trade_basis_fact(basis_by_complex[record.complex_id], budget)
             metric_ids = tuple(
                 fact_id
@@ -893,12 +883,9 @@ class RecommendationHandler:
             )
             for record in rankable_records
         )
-        observations = await self._criteria_observations(
+        metrics_by_complex, metric_facts, unavailable_criteria = await self._criteria_observations(
             plan.recommendation_criteria, points, plan.school_levels
         )
-        if isinstance(observations, CapabilityResult):
-            return observations
-        metrics_by_complex, metric_facts, unavailable_criteria = observations
         available_criteria = tuple(
             key for key in plan.recommendation_criteria
             if key not in unavailable_criteria
@@ -968,7 +955,7 @@ class RecommendationHandler:
             facts.append(station_scope_fact)
         rows: list[CriteriaRecommendationRow] = []
         for order, candidate in enumerate(ranked, start=1):
-            complex_fact = self._builders.complex_fact(candidate.complex_record)
+            complex_fact = _complex_fact(candidate.complex_record)
             area_basis = area_bases.get(candidate.complex_record.complex_id)
             area_fact = _criteria_area_trade_fact(area_basis) if area_basis is not None else None
             selected_facts = tuple(
@@ -1064,59 +1051,27 @@ class RecommendationHandler:
         criteria: tuple[str, ...],
         points: tuple[CandidatePoint, ...],
         school_levels: tuple[str, ...],
-    ) -> (
-        tuple[
-            dict[int, dict[str, RecommendationMetric]],
-            dict[tuple[int, str], EvidenceFact],
-            tuple[str, ...],
-        ]
-        | CapabilityResult
-    ):
-        operations = []
-        keys = []
-        for key in criteria:
-            if key == "ACADEMY":
-                if self._academy_repository is None:
-                    operations.append(_unavailable_observation())
-                else:
-                    operations.append(self._observe_criterion_batches(
-                        key, points, school_levels
-                    ))
-            elif key == "TRANSIT":
-                if self._rail_repository is None:
-                    operations.append(_unavailable_observation())
-                else:
-                    operations.append(self._observe_criterion_batches(
-                        key, points, school_levels
-                    ))
-            elif key == "SHOPPING":
-                if self._retail_repository is None:
-                    operations.append(_unavailable_observation())
-                else:
-                    operations.append(self._observe_criterion_batches(
-                        key, points, school_levels
-                    ))
-            elif key == "SCHOOL":
-                if self._school_repository is None:
-                    operations.append(_unavailable_observation())
-                else:
-                    operations.append(self._observe_criterion_batches(
-                        key, points, school_levels
-                    ))
-            keys.append(key)
-        results = await asyncio.gather(*operations, return_exceptions=True)
+    ) -> tuple[
+        dict[int, dict[str, RecommendationMetric]],
+        dict[tuple[int, str], EvidenceFact],
+        tuple[str, ...],
+    ]:
+        results = await asyncio.gather(
+            *(self._observe_criterion_batches(key, points, school_levels) for key in criteria),
+            return_exceptions=True,
+        )
         metrics: dict[int, dict[str, RecommendationMetric]] = {
             point.complex_id: {} for point in points
         }
         facts: dict[tuple[int, str], EvidenceFact] = {}
         unavailable: list[str] = []
-        for key, result in zip(keys, results, strict=True):
+        for key, result in zip(criteria, results, strict=True):
             if isinstance(result, Exception) or result is None:
                 unavailable.append(key)
                 continue
             if key == "SCHOOL":
                 snapshot, result_by_complex = result
-                if not 0 <= (self._today() - snapshot.source_date).days <= 214:
+                if not snapshot.is_fresh(self._today()):
                     unavailable.append(key)
                     continue
             else:
@@ -1159,10 +1114,6 @@ class RecommendationHandler:
                 for point in points:
                     metrics[point.complex_id].pop(key, None)
                     facts.pop((point.complex_id, key), None)
-        if len(unavailable) == len(criteria) and not any(
-            point for point in points
-        ):
-            return _source_unavailable("추천 기준")
         return metrics, facts, tuple(dict.fromkeys(unavailable))
 
     async def _observe_criterion_batches(
@@ -1171,6 +1122,14 @@ class RecommendationHandler:
         points: tuple[CandidatePoint, ...],
         school_levels: tuple[str, ...],
     ) -> object:
+        repository = {
+            "ACADEMY": self._academy_repository,
+            "TRANSIT": self._rail_repository,
+            "SHOPPING": self._retail_repository,
+            "SCHOOL": self._school_repository,
+        }.get(key)
+        if repository is None:
+            return None
         combined: dict[int, object] = {}
         school_snapshot: SchoolSnapshot | None = None
         for offset in range(0, len(points), _REPOSITORY_BATCH_SIZE):
@@ -1232,10 +1191,6 @@ def _criteria_clarification(plan: QueryPlan) -> str | None:
         "STATION_RADIUS_OUT_OF_RANGE": "역 주변 반경은 300m 이상 2,000m 이하로 알려주세요.",
         "UNSUPPORTED_CHILDCARE": "어린이집·유치원 조건은 현재 핵심 추천에서 제외되어 있습니다.",
     }.get(plan.clarification_code)
-
-
-async def _unavailable_observation() -> None:
-    return None
 
 
 def _criterion_label(key: str) -> str:

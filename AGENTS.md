@@ -19,10 +19,16 @@ Read canonical documents in this order:
 7. `docs/UI_UX_MIGRATION.md`
 8. `docs/INFRA_AND_ENV.md`
 
-Source repositories may be inspected as read-only references:
+The repository root is the current Home Search checkout, independent of the
+local username or clone location. Source repositories are optional read-only
+references, needed only for explicit migration/reference work:
 
-- Backend source: `/Users/gwongwangjae/IdeaProjects/home-server`
-- Frontend source: `/Users/gwongwangjae/frontend/home-client`
+- Backend source: `home-server`, located by `HOME_SEARCH_SOURCE_BACKEND` when needed.
+- Frontend source: `home-client`, located by `HOME_SEARCH_SOURCE_FRONTEND` when needed.
+
+These optional environment variables contain local absolute paths. Do not
+guess another user's paths or require these repositories for normal development.
+Clone setup and prerequisites are in `docs/AGENT_WORKFLOW.md`.
 
 ## AI Skill/Hook References
 
@@ -30,21 +36,22 @@ The saved example repository must not be inspected, searched, summarized,
 copied from, or used as context unless the user explicitly requests in the
 current task to reference, compare, or bring material from it:
 
-- AI skill/hook reference: `/Users/gwongwangjae/saved-ai-exam`
+- AI skill/hook reference: `saved-ai-exam`, located by `HOME_SEARCH_AI_REFERENCE`
+  only when explicitly requested.
 
 When explicitly requested, use it only as a read-only reference for AI skills,
 hooks, or local agent automation. Prefer the relevant subpaths inside that
 reference:
 
-- `/Users/gwongwangjae/saved-ai-exam/skills`
-- `/Users/gwongwangjae/saved-ai-exam/codex-live-demo/.agents`
-- `/Users/gwongwangjae/saved-ai-exam/codex-live-demo/.codex`
-- `/Users/gwongwangjae/saved-ai-exam/codex-live-demo/.githooks`
+- `skills/`
+- `codex-live-demo/.agents/`
+- `codex-live-demo/.codex/`
+- `codex-live-demo/.githooks/`
 
 Do not proactively consult it just because the work involves skills, hooks, or
 automation.
 
-Do not use `/Users/gwongwangjae/saved-ai-exam` for application
+Do not use `saved-ai-exam` for application
 implementation, public APIs, database design, UI, product requirements,
 general test architecture, or ordinary code style.
 
@@ -55,23 +62,29 @@ connect it by submodule, package link, or symlink.
 If the reference conflicts with this project, current canonical docs and target
 source code always win.
 
-All writes for this project belong under `/Users/gwongwangjae/home-search`.
+All writes for this project belong under the current Home Search checkout or
+its explicitly created Git worktrees.
 
 ## Workflow
 
 - Check `git status --short` before editing.
 - Explore canonical docs and relevant code before changing files.
-- If scope is ambiguous, write or ask for a short plan before implementation.
+- Clarify only unresolved decisions in conversation. A clear request does not
+  require a plan document, work-item registration, or an execution harness.
+- Work on one coherent concern at a time. Review its result with the user
+  before expanding into independent work.
 - Keep edits small and aligned with existing repository shape.
 - Verify after changes. If verification is unavailable, say why.
 - Do not hide failing checks; fix them or report the blocker.
+- Record completed changes, verification, and material risks in the PR. Do not
+  create parallel worklogs, execution reports, or evidence files for routine work.
 
 ## AI Development Operating Rules
 
 - The project baseline source of truth remains the canonical `docs/*.md`
   documents listed above.
-- Use `.agents/skills/planning` when a `/goal` or ambiguous request needs a
-  decision-complete plan before implementation.
+- Use `.agents/skills/planning` for a requested plan or a concrete unresolved
+  design decision. It is not a prerequisite for ordinary edits or cleanup.
 - Use `.agents/skills/tdd` before production behavior changes when a valid RED
   test can be created.
 - Use `.agents/skills/systematic-debugging` for failing checks, API mismatch,
@@ -80,9 +93,9 @@ All writes for this project belong under `/Users/gwongwangjae/home-search`.
   self-review of correctness, public API compatibility, data safety, and
   missing tests.
 - Use `.agents/skills/security-audit` for security reviews, security audits,
-  threat modeling, and as the mandatory security checkpoint: production code
-  completion claims and PR bodies must record
-  `security-audit: 지적사항 = none|listed` in the `보안 영향` section.
+  threat modeling, and security review of affected production boundaries.
+  PR bodies record `security-audit: 지적사항 = none|listed` in `보안 영향`.
+  Conversation updates need only the relevant findings and verification gaps.
 - Subagents are allowed only when the user explicitly requests them or when a
   task can be split into independent read-only research work. Do not use
   subagents to bypass local review or ownership of changes.
@@ -93,8 +106,8 @@ All writes for this project belong under `/Users/gwongwangjae/home-search`.
 
 - User-facing agent output, review summaries, PR body prose, hook block
   reasons, and report headings should be Korean-first and concise.
-- Internal code, implementation comments, agent operating instructions, and
-  harness prompt instructions should remain English unless the specific text is
+- Internal code, implementation comments, and agent operating instructions
+  should remain English unless the specific text is
   a user-facing output label or generated body.
 - Keep technical tokens in their canonical form when translation would reduce
   precision: commands, paths, file names, CLI options, branch names, JSON keys,
@@ -138,6 +151,26 @@ All writes for this project belong under `/Users/gwongwangjae/home-search`.
 - Preserve `complex_pk`, `apt_seq`, `source`, and `source_key` for audit, matching, and dedupe support.
 - Map endpoints must not require ranking, trend, favorite, or mail state.
 
+## Implementation Simplicity
+
+- Keep the use-case flow and business decisions visible in the existing code.
+  Placement rules do not require a new interface, policy, DTO, wrapper, or file
+  for every change. Add one only for a current boundary or shared decision.
+- Use the task's actual behavior and risk to choose skills and verification.
+  Behavior-preserving cleanup can reuse existing tests; do not invent RED tests,
+  waiver documents, abstractions, or permanent diagnostics to satisfy a template.
+- Remove unused options and duplicate implementation checks when their current
+  callers and required behavior remain covered. Keep API, data, and security
+  invariants. Do not shorten code at the expense of clear business meaning.
+- Use existing commands or disposable local scripts for one-time inspection,
+  migration assistance, and debugging. Do not commit a runner and its own test
+  suite just to retain execution evidence. Permanent automation needs a current
+  recurring development, CI, or operational use; record one-time results in the
+  PR and keep product regressions in the owning behavior tests.
+- Keep diagnostic report generation and fixed acceptance scenarios out of
+  production use cases. Completion must follow the required business writes,
+  not the creation of CSV/JSON/Markdown reports for development evidence.
+
 ## Domain Principles
 
 These rules apply to every backend code addition, not only to package
@@ -168,11 +201,10 @@ stored state, operational identifiers, and policy distinctions explicit.
   and locks as implementation safeguards. They should not be the only place
   where business distinctions such as duplicate, ambiguous, canceled,
   match-failed, marker-safe, or manual-review-required are defined.
-- Domain enums that model project states, reasons, classifications, confidence,
-  or stored modes must keep enum constants stable, provide Korean
-  `titleKo()`/`descriptionKo()` metadata, own repeated predicates or transition
-  checks, and avoid public API exposure unless the public API contract is
-  intentionally updated first.
+- Domain enums keep stored constants stable and own shared predicates or
+  transition rules. Add display metadata only for a current UI, API, or
+  operational consumer; do not create fields and tests just to describe every
+  enum. Public exposure still requires an intentional API contract decision.
 - Stop before implementation if a domain placement decision requires renaming a
   persisted enum constant, changing a public API URL or response shape, adding a
   data-loss migration, reinterpreting `complex_id`/`complex_pk`, or making
@@ -199,6 +231,12 @@ stored state, operational identifiers, and policy distinctions explicit.
 
 ## Verification
 
+Select checks for the changed surface using `docs/AGENT_WORKFLOW.md`. During
+iteration, run focused tests; before completion, run the affected surface's
+gate once on the final changes. Reuse passing results until a related change
+invalidates them. Tooling-only changes use tooling checks; they do not require
+unrelated application builds. CI still owns the full main-branch release gates.
+
 Backend and service gates:
 
 ```bash
@@ -218,7 +256,7 @@ cd apps/admin/web && npm run lint && npm run test && npm run build
 Infra and repository gates:
 
 ```bash
-.github/scripts/test-classify-changes.sh
+python3 .codex/harness/test_workflow_policy.py ChangeClassificationTests
 infra/nginx/test-property-public.sh
 infra/postgres/verify-service-boundaries.sh
 infra/test-compose-config.sh

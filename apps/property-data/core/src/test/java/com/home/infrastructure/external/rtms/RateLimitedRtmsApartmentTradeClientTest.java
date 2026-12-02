@@ -76,18 +76,6 @@ class RateLimitedRtmsApartmentTradeClientTest {
     }
 
     @Test
-    @DisplayName("fetch 호출도 같은 간격 제어를 공유한다")
-    void fetchSharesTheSamePacing() {
-        RtmsApartmentTradeClient client = pacedClient(200);
-
-        client.fetch(REQUEST);
-        client.fetch(REQUEST);
-
-        assertThat(sleptMillis).containsExactly(200L);
-        assertThat(delegateCalls.get()).isEqualTo(2);
-    }
-
-    @Test
     @DisplayName("연속 호출은 호출마다 최소 간격을 보장한다")
     void consecutiveCallsKeepMinimumSpacingEachTime() {
         RtmsApartmentTradeClient client = pacedClient(200);
@@ -180,12 +168,6 @@ class RateLimitedRtmsApartmentTradeClientTest {
 
     private RtmsApartmentTradeClient countingDelegate() {
         return new RtmsApartmentTradeClient() {
-
-            @Override
-            public OpenApiTradeIngestBatch fetch(RtmsApartmentTradeRequest request) {
-                recordCall();
-                return batch;
-            }
 
             @Override
             public RtmsApartmentTradePage fetchPage(RtmsApartmentTradeRequest request) {

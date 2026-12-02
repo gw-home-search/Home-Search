@@ -1,18 +1,14 @@
-import type { NearbyPlace } from './api/fetchNearbyPlaces';
+import type { NearbyPlace } from './api/nearbyPlaces';
 import type { ViewportNearbyPlaceState } from './useViewportNearbyPlaces';
-import {
-  getUserFeedback,
-  type UserFeedbackId,
-} from '../../shared/feedback/feedbackCatalog';
+import { getUserFeedback } from '../../shared/feedback/feedbackCatalog';
 
 type Props = {
-  error: UserFeedbackId | null;
   place: NearbyPlace | null;
   state: ViewportNearbyPlaceState;
   onRetry: () => void;
 };
 
-export function NearbyPlaceInfoBar({ error, place, state, onRetry }: Props) {
+export function NearbyPlaceInfoBar({ place, state, onRetry }: Props) {
   if (place) {
     return (
       <aside aria-label="선택 장소 정보" className="nearby-place-info-bar">
@@ -26,8 +22,8 @@ export function NearbyPlaceInfoBar({ error, place, state, onRetry }: Props) {
     );
   }
   const feedbackId = state === 'partial'
-    ? error ?? 'NEARBY_PARTIAL'
-    : state === 'error' ? error ?? 'NEARBY_UNAVAILABLE' : null;
+    ? 'NEARBY_PARTIAL'
+    : state === 'error' ? 'NEARBY_UNAVAILABLE' : null;
   if (feedbackId == null) return null;
   const feedback = getUserFeedback(feedbackId);
   return (

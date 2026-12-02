@@ -1,129 +1,55 @@
 ---
 name: home-search-design
-description: Guide Home Search apps/web map-first product design, designer polish, Figma-to-code translation, visual QA, marker/filter/detail drawer layout, public API-compatible frontend decisions, accessibility/motion checks, and removal of generic AI-like gradient or card-heavy UI.
+description: Review or plan Home Search map design, Figma translation, polish, accessibility, and visual QA when the user explicitly requests design work. Not an automatic implementation or harness step.
 ---
 
 # Home Search Design Skill
 
-Use this skill for Home Search `apps/web` design planning, designer polish,
-Figma-to-code translation, visual QA, map-first layout decisions, and AI-like UI
-cleanup.
+Use only when the user requests design, Figma translation, polish, accessibility,
+or visual review. Keep this skill out of automatic implementation/harness routing.
+Follow root/app rules and the authorized scope. React work uses `frontend-web`;
+contract changes use `api-contract` when relevant.
 
-This skill defines design direction only. It does not replace `frontend-web`
-for React implementation, `api-contract` for project compatibility, `tdd` for
-behavior tests, or `code-review` for final findings.
+## Work from the Affected UI
 
-This skill is user-invoked by design: it is intentionally absent from harness
-skill routing, and design passes start only on explicit user request. Do not
-add it to automated flows.
+1. Identify the map task, affected control/panel, and real usability problem.
+   Read relevant map/UI guidance and `apps/web/DESIGN_DECISIONS.md`; reuse known
+   context. The API contract owns data fields and units.
+   For redesign preparation, use `docs/DESIGN.md` and its linked research/audit.
+   Distinguish confirmed user direction, current behavior, standards, and proposed
+   visual values; do not apply a proposed palette or geometry as an existing rule.
+   For structural decisions, use `docs/design/DESIGN_REASONING.md` to connect
+   the user task, information relationships, interaction, pattern, and visual
+   expression. Explain the relevant tradeoff and what observation would change
+   the decision; do not require a filled template for every edit.
+2. Select only the reference needed for that problem from the list below.
+   Prefer existing components, native controls, CSS states, and product tokens.
+   Do not introduce React state, props, abstractions, or decorative features
+   merely to cover every checklist item.
+3. Verify the affected flow and viewport/state combinations. Preserve map
+   context, keyboard/focus behavior, error recovery, and API compatibility.
+   Record a design decision only when it changes durable product guidance.
 
-## Required Inputs
+## Design Boundaries
 
-- Root `AGENTS.md`.
-- `docs/API_CONTRACT.md`.
-- `docs/MAP_DISPLAY_FLOW.md`.
-- `docs/UI_UX_MIGRATION.md`.
-- `.agents/skills/frontend-web/SKILL.md`.
-- `apps/web/AGENTS.md`.
-- `apps/web/CONTEXT.md`.
-- `apps/web/DESIGN_DECISIONS.md`.
+Keep the map primary, panels compact, structured data in rows/tables, and status
+messages short and local. Use color for meaning with a non-color signal; motion
+must explain state or spatial continuity. Avoid marketing composition, nested
+cards, gradients, glow, and decorative dependencies. Functional layer separation
+and loading fallbacks are acceptable without a separate exception document.
 
-## Writable Scope
+Resolve unavailable data, unapproved capabilities, or breaking API changes before
+implementation. If browser evidence is unavailable for a visual change, continue
+deterministic verification, report visual QA as `Partial`, and state the gap.
 
-- Design skill work: `.agents/skills/home-search-design/**`.
-- Frontend design implementation work: `apps/web/**`, only when the user asks
-  for frontend changes and `frontend-web` rules are also followed.
+## References — Read as Needed
 
-## Design Role
+- `references/map-ux-principles.md`: map hierarchy and UI units.
+- `references/interface-polish-principles.md`: spacing, typography, hit areas.
+- `references/design-system-audit.md`: visual consistency review.
+- `references/accessibility-motion-rules.md`: labels, focus, motion.
+- `references/figma-workflow.md`: Figma work only.
+- `references/visual-qa-checklist.md`: affected visual changes.
 
-Act as the map product designer and workflow owner, not a generic visual
-decorator.
-
-- Keep the Kakao map as the primary surface.
-- Preserve public API URLs, fields, units, and error behavior.
-- Design for repeated operational use: compact, readable, predictable.
-- Prefer restrained surfaces, borders, and dense data display over decoration.
-- Keep detail and trade flows visible without hiding the current map context.
-- Make the interface feel intentionally crafted through spacing, hierarchy,
-  interaction states, accessibility, and restrained motion.
-
-## Required Workflow
-
-1. Read the required inputs before making a design decision.
-2. Classify the request: UX brief, Figma translation, visual QA, AI-like UI
-   cleanup, designer polish, accessibility/motion review, mobile adaptation, or
-   implementation handoff.
-3. Identify the affected UI unit: app bar, map surface, marker layer, filter
-   controls, exploration panel, detail drawer, trade list, or mobile sheet.
-4. Map every visible data need to a documented Home Search endpoint and field.
-5. Treat `apps/web/DESIGN_DECISIONS.md` as the source for current product-specific
-   dimensions, colors, and component anatomy. Do not duplicate those values in
-   this skill.
-6. Apply the visual doctrine in `references/map-ux-principles.md`.
-7. For a polish pass, use `references/interface-polish-principles.md`.
-8. For a broader style consistency review, use
-   `references/design-system-audit.md`.
-9. For keyboard, screen-reader, focus, or animation decisions, use
-   `references/accessibility-motion-rules.md`.
-10. If Figma is involved, follow `references/figma-workflow.md`.
-11. Before claiming completion, use `references/visual-qa-checklist.md`.
-12. Route implementation, contract, TDD, and review work to the existing Home
-   Search skills named above.
-
-## Style Guardrails
-
-Default to a restrained operational map UI.
-
-- Do not create landing-page hero composition.
-- Do not use decorative gradient washes, glow effects, glassmorphism, bento
-  grids, nested cards, large decorative shadows, or oversized marketing type.
-- Do not add feature explanations, sales copy, onboarding banners, or visual
-  filler inside the app.
-- Use color for role and state only; never rely on color as the only signal.
-- Use tables or compact rows for structured trade data.
-- Keep markers short enough to scan while panning and zooming.
-- Use motion only to communicate state, guide attention, or preserve spatial
-  continuity.
-
-Limited exceptions are allowed only when the effect supports a concrete map
-workflow, such as a low-contrast loading fallback grid, a non-blocking error
-state, or subtle depth that separates an active drawer from the map.
-
-## References
-
-- Read `references/map-ux-principles.md` for baseline visual language and UI
-  unit rules.
-- Read `references/interface-polish-principles.md` for spacing, radius,
-  typography, hit areas, numeric stability, and interaction state polish.
-- Read `references/design-system-audit.md` for visual consistency and generic
-  AI/template drift checks.
-- Read `references/accessibility-motion-rules.md` for focus, labels, reduced
-  motion, and purposeful transition rules.
-- Read `references/figma-workflow.md` only for Figma-driven work.
-- Read `references/visual-qa-checklist.md` before final design review or after
-  frontend visual changes.
-
-## Stop Conditions
-
-Stop and use the proper Home Search skill before proceeding if:
-
-- A design requires changing a public API URL, response field, request field, type, or
-  unit.
-- A design depends on ranking, favorite, alarm, mail, recommendation, auth, or
-  heavy analytics flows.
-- Figma asks for data not available in the project contract.
-- The map becomes secondary to a panel, drawer, hero, or card layout.
-- A polish direction requires adding decorative dependencies or visual assets
-  that do not support the map workflow.
-- Browser or screenshot evidence is unavailable: continue deterministic
-  verification, report visual QA as `Partial`, and do not claim visual
-  completion.
-
-## User-Facing Review Output
-
-Use Korean-first concise review labels:
-
-- `지적사항`
-- `검증 근거 확인`
-- `검증 공백`
-- `잔여 위험`
+Keep findings and verification gaps concise and Korean-first. Do not repeat the
+same implementation, design, contract, and test evidence in separate reports.

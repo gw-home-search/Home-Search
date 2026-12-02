@@ -15,6 +15,7 @@ export type KakaoMap = {
   getBounds: () => KakaoBounds;
   getCenter?: () => KakaoLatLng;
   getLevel: () => number;
+  panBy?: (x: number, y: number) => void;
   relayout?: () => void;
   removeOverlayMapTypeId: (mapTypeId: KakaoMapTypeId) => void;
   setCenter?: (center: KakaoLatLng) => void;

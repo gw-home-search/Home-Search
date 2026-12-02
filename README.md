@@ -59,6 +59,15 @@ home-search/
 └── infra/         # 로컬 Docker, PostGIS, Redis, 모니터링
 ```
 
+## Clone 후 Codex 사용
+
+Git과 Python 3.11 이상을 준비하고 Codex에서 clone한 폴더를 엽니다.
+
+Codex에서 이 폴더를 열고 프로젝트와 훅의 신뢰 설정을 확인하면 프로젝트
+스킬을 사용할 수 있습니다. 평소에는 대화로 작은 범위를 수정·검증하고 기록은 PR에 모읍니다.
+계획 파일이나 작업 등록은 필수가 아닙니다. 환경 준비와 검증 선택은
+[에이전트 작업 기준](docs/AGENT_WORKFLOW.md)을 따릅니다.
+
 ## 품질 검증
 
 ```bash

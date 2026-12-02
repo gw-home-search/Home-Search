@@ -2,7 +2,6 @@ package com.home.user.config;
 
 import com.home.application.auth.RefreshTokenSettings;
 import com.home.application.auth.port.OpaqueTokenGenerator;
-import com.home.application.auth.port.TokenClock;
 import com.home.user.config.properties.AuthProperties;
 import com.home.user.config.properties.CookieProperties;
 import java.security.SecureRandom;
@@ -22,11 +21,6 @@ public class UserServiceBeans {
             random.nextBytes(bytes);
             return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         };
-    }
-
-    @Bean
-    TokenClock tokenClock(Clock clock) {
-        return clock::instant;
     }
 
     @Bean

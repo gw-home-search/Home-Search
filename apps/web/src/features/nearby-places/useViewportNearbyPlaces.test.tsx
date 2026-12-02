@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { MapViewport } from '../../app/mapAppTypes';
 import { MAX_COMPLEX_MARKER_LEVEL } from '../map/api/fetchMapMarkers';
-import type { NearbyPlaceCategory } from './api/fetchNearbyPlaces';
+import type { NearbyPlaceCategory } from './api/nearbyPlaces';
 import { useViewportNearbyPlaces } from './useViewportNearbyPlaces';
 
 const VIEWPORT: MapViewport = {

@@ -26,11 +26,3 @@ GIST/index를 재사용하며 별도 공간 table은 만들지 않는다.
 운영 중 시설의 유형·정원·직선거리·기준일만 제공하며 입소 가능, 대기기간,
 보육 품질, 추천 순위 주장은 grounding 단계에서 거부한다. source 신청 승인과 live
 readiness 전에는 runtime exact allowlist에 포함하지 않는다.
-
-include::{snippets}/childcare.center/http-request.adoc[]
-include::{snippets}/childcare.center/http-response.adoc[]
-include::{snippets}/childcare.center/response-fields.adoc[]
-include::{snippets}/childcare.center/request-parameters.adoc[]
-include::{snippets}/childcare.center/normalization-fields.adoc[]
-include::{snippets}/childcare.center/failure-codes.adoc[]
-include::{snippets}/childcare.center/cli-output.adoc[]

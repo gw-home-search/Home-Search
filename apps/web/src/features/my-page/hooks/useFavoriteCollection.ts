@@ -21,10 +21,11 @@ export type FavoriteCollectionItem = {
   mutationError: UserFeedbackId | null;
 };
 
-type FavoriteCollectionState =
-  | { phase: 'loading'; items: FavoriteCollectionItem[]; totalElements: number; totalPages: number }
-  | { phase: 'ready'; items: FavoriteCollectionItem[]; totalElements: number; totalPages: number }
-  | { phase: 'error'; items: FavoriteCollectionItem[]; totalElements: number; totalPages: number };
+type FavoriteCollectionState = {
+  phase: 'loading' | 'ready' | 'error';
+  items: FavoriteCollectionItem[];
+  totalElements: number;
+};
 
 const DETAIL_CONCURRENCY = 4;
 
@@ -32,7 +33,7 @@ export function useFavoriteCollection(size: number, incremental = false) {
   const { authenticatedRequest, currentUser, status } = useAuth();
   const client = useMemo(() => createFavoriteClient(authenticatedRequest), [authenticatedRequest]);
   const [state, setState] = useState<FavoriteCollectionState>({
-    phase: 'loading', items: [], totalElements: 0, totalPages: 0,
+    phase: 'loading', items: [], totalElements: 0,
   });
   const [reloadSequence, setReloadSequence] = useState(0);
   const [liveMessage, setLiveMessage] = useState('');
@@ -93,7 +94,7 @@ export function useFavoriteCollection(size: number, incremental = false) {
       setLastLoadedPage(-1);
       setState((current) => current.items.length > 0
         ? current
-        : { phase: 'loading', items: [], totalElements: 0, totalPages: 0 });
+        : { phase: 'loading', items: [], totalElements: 0 });
     } else {
       setLoadingMore(true);
     }
@@ -116,7 +117,6 @@ export function useFavoriteCollection(size: number, incremental = false) {
           phase: 'ready',
           items: initialPage ? items : mergeFavoriteItems(current.items, items),
           totalElements: Math.max(items.length, result.totalElements - locallyRemovedCount),
-          totalPages: result.totalPages,
         }));
         setLastLoadedPage(result.page);
         setLoadingMore(false);
@@ -129,7 +129,7 @@ export function useFavoriteCollection(size: number, incremental = false) {
           const preservesExistingItems = itemCount.current > 0;
           setState((current) => preservesExistingItems
             ? { ...current, phase: 'ready' }
-            : { phase: 'error', items: [], totalElements: 0, totalPages: 0 });
+            : { phase: 'error', items: [], totalElements: 0 });
           if (preservesExistingItems) setRefreshFeedback('FAVORITES_REFRESH_UNAVAILABLE');
         }
         else setLoadMoreError(true);

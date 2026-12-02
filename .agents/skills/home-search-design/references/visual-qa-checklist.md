@@ -3,17 +3,17 @@
 Use this checklist before accepting a Home Search design change or Figma
 translation.
 
-## Required Screens
+## Affected Screens
 
-Check screenshots or browser output at:
+Check the changed flow, applicable control states, and affected viewport widths.
+A shared layout change needs desktop exploration, desktop detail, and narrow
+bottom-sheet coverage. A local change needs only the combinations it affects.
+Map fetch changes include loading, empty, error, and ready behavior.
 
-- Desktop width with exploration panel open.
-- Desktop width with detail drawer open.
-- Narrow width with bottom-sheet behavior.
-- Marker loading, empty, error, and ready states when the change touches map
-  fetch behavior.
-- At least one interaction state for the changed control: hover, focus,
-  active, expanded, selected, or disabled.
+For visual captures, record dimensions, data state, route, browser, and the
+changed interaction. Cleanup that leaves rendering unchanged does not require
+new screenshots. Preserve applicable accessibility states using native elements
+and CSS; do not add component state or props solely for this checklist.
 
 When browser automation is available, also check:
 
@@ -73,7 +73,7 @@ Fail if the design includes:
 - Uniform card/grid styling where rows, tables, or map controls would be more
   scannable.
 
-Allowed exceptions must be functional and documented, such as a simple map
+Exceptions must support a concrete function, such as a simple map
 runtime fallback grid or a subtle active-layer shadow.
 
 ## Contract Review
@@ -84,7 +84,8 @@ Pass only if:
 - No project request or response field changes.
 - No unit changes for prices, coordinates, dates, or areas.
 - No later-scope feature enters the map path.
-- Detail and trade drawers still use `parcelId` from complex markers.
+- Detail and trade drawers preserve parcel identity and the selected complex
+  when supplied, including A→B→A selection on the same parcel.
 
 ## Completion Evidence
 

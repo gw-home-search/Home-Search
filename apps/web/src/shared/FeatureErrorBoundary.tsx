@@ -17,7 +17,6 @@ type FeatureErrorBoundaryProps = {
     | 'filters'
     | 'map'
     | 'my-page';
-  className?: string;
 };
 
 type FeatureErrorBoundaryState = {
@@ -47,13 +46,11 @@ export class FeatureErrorBoundary extends Component<
     return (
       <section
         aria-label="기능 표시 오류"
-        className={`feature-error-boundary ${this.props.className ?? ''}`.trim()}
+        className="feature-error-boundary"
         data-feature={this.props.feature}
       >
         <RequestStateNotice
           state="error"
-          loadingMessage=""
-          emptyMessage=""
           feedback={getUserFeedback('FEATURE_RENDER_FAILED')}
           onRetry={() => this.setState({ failed: false })}
         />

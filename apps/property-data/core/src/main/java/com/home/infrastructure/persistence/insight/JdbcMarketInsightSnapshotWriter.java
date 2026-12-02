@@ -40,24 +40,6 @@ class JdbcMarketInsightSnapshotWriter {
                     """).param("runDate", runDate).query(UUID.class).optional();
     }
 
-    Optional<UUID> findPublishedWeeklyNationwide(LocalDate weekStart) {
-        return jdbcClient
-                .sql("""
-                    SELECT snapshot_id
-                    FROM market_insight_snapshot
-                    WHERE period_type = 'WEEKLY'
-                      AND period_start = :weekStart
-                      AND period_end = :weekEnd
-                      AND scope_type = 'NATIONWIDE'
-                      AND region_code IS NULL
-                      AND build_status = 'PUBLISHED'
-                    """)
-                .param("weekStart", weekStart)
-                .param("weekEnd", weekStart.plusDays(6))
-                .query(UUID.class)
-                .optional();
-    }
-
     Optional<PublishedRollingSnapshot> findPublishedRollingNationwide(LocalDate periodEnd) {
         return jdbcClient
                 .sql("""
@@ -184,80 +166,6 @@ class JdbcMarketInsightSnapshotWriter {
         }
     }
 
-    WeeklySnapshotSet createWeeklyScopes(
-            LocalDate weekStart, List<MarketInsightSourceExecution> sources, Instant generatedAt) {
-        List<String> sidoCodes = rootSidoCodes();
-        Instant dataCutoff = sources.stream()
-                .map(MarketInsightSourceExecution::completedAt)
-                .max(Instant::compareTo)
-                .orElse(generatedAt);
-        int planned = sources.stream()
-                .mapToInt(source -> source.coverage().plannedCount())
-                .sum();
-        int completed = sources.stream()
-                .mapToInt(source -> source.coverage().completedCount())
-                .sum();
-        int partial = sources.stream()
-                .mapToInt(source -> source.coverage().partialCount())
-                .sum();
-        int failed = sources.stream()
-                .mapToInt(source -> source.coverage().failedCount())
-                .sum();
-        List<UUID> snapshotIds = new java.util.ArrayList<>();
-        UUID nationwideId = UUID.randomUUID();
-        snapshotIds.add(nationwideId);
-        insertWeeklySnapshot(
-                nationwideId,
-                weekStart,
-                "NATIONWIDE",
-                null,
-                "BUILDING",
-                dataCutoff,
-                planned,
-                completed,
-                partial,
-                failed,
-                null,
-                generatedAt);
-        for (String sidoCode : sidoCodes) {
-            UUID snapshotId = UUID.randomUUID();
-            snapshotIds.add(snapshotId);
-            insertWeeklySnapshot(
-                    snapshotId,
-                    weekStart,
-                    "SIDO",
-                    sidoCode,
-                    "BUILDING",
-                    dataCutoff,
-                    planned,
-                    completed,
-                    partial,
-                    failed,
-                    null,
-                    generatedAt);
-        }
-        for (UUID snapshotId : snapshotIds) {
-            for (MarketInsightSourceExecution source : sources) {
-                insertLineage(snapshotId, source);
-            }
-        }
-        return new WeeklySnapshotSet(nationwideId, List.copyOf(snapshotIds));
-    }
-
-    void publishWeekly(WeeklySnapshotSet snapshots) {
-        int updated = 0;
-        for (UUID snapshotId : snapshots.snapshotIds()) {
-            updated += jdbcClient.sql("""
-                        UPDATE market_insight_snapshot
-                        SET build_status = 'PUBLISHED'
-                        WHERE snapshot_id = :snapshotId AND build_status = 'BUILDING'
-                        """).param("snapshotId", snapshotId).update();
-        }
-        if (updated != snapshots.snapshotIds().size()) {
-            throw new IllegalStateException("weekly insight scope publication count does not match the prepared set");
-        }
-    }
-
     UUID rejectDailyNationwide(
             LocalDate runDate,
             MarketInsightSourceExecution source,
@@ -274,46 +182,6 @@ class JdbcMarketInsightSnapshotWriter {
                 source,
                 reason,
                 generatedAt);
-        return snapshotId;
-    }
-
-    UUID rejectWeeklyNationwide(
-            LocalDate weekStart,
-            List<MarketInsightSourceExecution> sources,
-            MarketInsightRejectionReason reason,
-            Instant generatedAt) {
-        UUID snapshotId = UUID.randomUUID();
-        Instant cutoff = sources.stream()
-                .map(MarketInsightSourceExecution::completedAt)
-                .filter(Objects::nonNull)
-                .max(Instant::compareTo)
-                .orElse(generatedAt);
-        int planned = sources.stream()
-                .mapToInt(source -> source.coverage().plannedCount())
-                .sum();
-        int completed = sources.stream()
-                .mapToInt(source -> source.coverage().completedCount())
-                .sum();
-        int partial = sources.stream()
-                .mapToInt(source -> source.coverage().partialCount())
-                .sum();
-        int failed = sources.stream()
-                .mapToInt(source -> source.coverage().failedCount())
-                .sum();
-        insertWeeklySnapshot(
-                snapshotId,
-                weekStart,
-                "NATIONWIDE",
-                null,
-                "REJECTED",
-                cutoff,
-                planned,
-                completed,
-                partial,
-                failed,
-                reason,
-                generatedAt);
-        for (MarketInsightSourceExecution source : sources) insertLineage(snapshotId, source);
         return snapshotId;
     }
 
@@ -342,51 +210,9 @@ class JdbcMarketInsightSnapshotWriter {
                     ORDER BY code
                     """).query(String.class).list();
         if (sidoCodes.size() != EXPECTED_SIDO_COUNT) {
-            throw new IllegalStateException("weekly insight publication requires exactly 17 si-do regions");
+            throw new IllegalStateException("rolling insight publication requires exactly 17 si-do regions");
         }
         return sidoCodes;
-    }
-
-    private void insertWeeklySnapshot(
-            UUID snapshotId,
-            LocalDate weekStart,
-            String scopeType,
-            String regionCode,
-            String buildStatus,
-            Instant dataCutoff,
-            int planned,
-            int completed,
-            int partial,
-            int failed,
-            MarketInsightRejectionReason reason,
-            Instant generatedAt) {
-        jdbcClient
-                .sql("""
-                    INSERT INTO market_insight_snapshot (
-                        snapshot_id, period_type, period_start, period_end, scope_type, region_code,
-                        build_status, data_cutoff, source_execution_id,
-                        planned_work_unit_count, completed_work_unit_count,
-                        partial_work_unit_count, failed_work_unit_count, generated_at, rejection_reason
-                    ) VALUES (
-                        :snapshotId, 'WEEKLY', :weekStart, :weekEnd, :scopeType, :regionCode,
-                        :buildStatus, :dataCutoff, NULL,
-                        :planned, :completed, :partial, :failed, :generatedAt, :reason
-                    )
-                    """)
-                .param("snapshotId", snapshotId)
-                .param("weekStart", weekStart)
-                .param("weekEnd", weekStart.plusDays(6))
-                .param("scopeType", scopeType)
-                .param("regionCode", regionCode)
-                .param("buildStatus", buildStatus)
-                .param("dataCutoff", offset(dataCutoff))
-                .param("planned", planned)
-                .param("completed", completed)
-                .param("partial", partial)
-                .param("failed", failed)
-                .param("generatedAt", offset(generatedAt))
-                .param("reason", reason == null ? null : reason.name())
-                .update();
     }
 
     private void insertRollingSnapshot(
@@ -426,19 +252,6 @@ class JdbcMarketInsightSnapshotWriter {
                 .param("failed", coverage.failedCount())
                 .param("generatedAt", offset(generatedAt))
                 .param("reason", reason == null ? null : reason.name())
-                .update();
-    }
-
-    private void insertLineage(UUID snapshotId, MarketInsightSourceExecution source) {
-        jdbcClient
-                .sql("""
-                    INSERT INTO market_insight_snapshot_execution (
-                        snapshot_id, execution_id, run_date
-                    ) VALUES (:snapshotId, :executionId, :runDate)
-                    """)
-                .param("snapshotId", snapshotId)
-                .param("executionId", source.executionId())
-                .param("runDate", source.runDate())
                 .update();
     }
 
@@ -491,8 +304,6 @@ class JdbcMarketInsightSnapshotWriter {
     }
 
     record SnapshotSet(UUID nationwideSnapshotId, UUID executionId, int scopeCount) {}
-
-    record WeeklySnapshotSet(UUID nationwideSnapshotId, List<UUID> snapshotIds) {}
 
     record PublishedRollingSnapshot(UUID snapshotId, UUID executionId) {}
 

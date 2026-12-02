@@ -38,10 +38,13 @@
   right: 12px;
   bottom: 8px;
   z-index: var(--hs-map-z-appbar);
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 0 8px;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--hs-map-color-surface) 92%, transparent);
 }
+.public-footer--compact summary { cursor: pointer; line-height: 24px; }
+.public-footer--compact details > div { position: absolute; right: 0; bottom: 32px; display: grid; min-width: 180px; gap: 16px; padding: 16px; border: 1px solid var(--hs-map-color-line); border-radius: 8px; background: var(--hs-map-color-surface); box-shadow: var(--hs-map-shadow-popover); text-align: left; }
+.public-footer--compact details > div > * { text-align: left; }
 
 .app-shell[data-chat-open="true"] .public-footer--compact {
   display: none;

@@ -1,7 +1,12 @@
 package com.home.application.ingest.normalization;
 
+import com.home.application.ingest.matching.ComplexMatchResult;
+import com.home.application.ingest.raw.RawTradeIngestRecord;
 import com.home.domain.ingest.source.IngestSource;
 import com.home.domain.ingest.source.IngestSourceKey;
+import com.home.ingestcore.rtms.OpenApiTradeItem;
+import com.home.ingestcore.rtms.ParsedRtmsTrade;
+import com.home.ingestcore.rtms.TradeExclAreaNormalizer;
 import java.time.LocalDate;
 
 /**
@@ -41,6 +46,22 @@ public record NormalizedTradeCommand(
         complexPk = complexPk.trim();
         aptSeq = trimToNull(aptSeq);
         aptDong = trimToNull(aptDong);
+    }
+
+    public static NormalizedTradeCommand from(
+            RawTradeIngestRecord raw, OpenApiTradeItem item, ParsedRtmsTrade parsedTrade, ComplexMatchResult match) {
+        return new NormalizedTradeCommand(
+                raw.id(),
+                match.complexId(),
+                parsedTrade.dealDate(),
+                parsedTrade.dealAmount(),
+                parsedTrade.floor(),
+                TradeExclAreaNormalizer.normalizeToDouble(item.exclArea()),
+                item.aptDong(),
+                raw.source(),
+                raw.sourceKey(),
+                match.complexPk(),
+                item.aptSeq());
     }
 
     private static boolean hasText(String value) {

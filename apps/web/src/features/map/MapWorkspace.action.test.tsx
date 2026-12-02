@@ -5,21 +5,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MapUiCommand, MapViewport } from '../../app/mapAppTypes';
 import { MapWorkspace } from './MapWorkspace';
 
-vi.mock('./KakaoMapSurface', async () => {
-  const React = await import('react');
-  return {
-    KakaoMapSurface: (props: {
-      onRuntimeStateChange: (state: 'ready') => void;
-    }) => {
-      const { onRuntimeStateChange } = props;
-      React.useEffect(
-        () => onRuntimeStateChange('ready'),
-        [onRuntimeStateChange],
-      );
-      return <div data-testid="kakao-map" />;
-    },
-  };
-});
+vi.mock('./kakao/useKakaoMapRuntime', () => ({
+  useKakaoMapRuntime: () => ({
+    hostRef: { current: null },
+    map: null,
+    maps: null,
+    runtimeState: 'ready',
+    runtimeError: null,
+  }),
+}));
 
 describe('지도 one-shot chatbot command', () => {
   let root: Root | undefined;
@@ -85,7 +79,7 @@ async function renderWorkspace(
 ) {
   await act(async () => root.render(
     <MapWorkspace
-      activeFilterCount={0}
+      hasActiveFilters={false}
       appKey="test-key"
       focusTarget={null}
       hiddenMarkerCount={0}

@@ -2,12 +2,9 @@ package com.home.infrastructure.persistence.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.home.application.ingest.raw.RawTradeIngestFailureQuery;
-import com.home.application.ingest.raw.RawTradeIngestFailureSummary;
 import com.home.application.ingest.raw.RawTradeIngestRecord;
 import com.home.domain.ingest.raw.RawTradeIngestStatus;
 import com.home.infrastructure.persistence.ingest.raw.JdbcRawTradeIngestRepository;
-import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -95,82 +92,21 @@ class JdbcRawTradeIngestRepositoryTest extends JdbcPostgresTestSupport {
                 RawTradeIngestStatus.MATCH_FAILED,
                 "third");
 
-        List<RawTradeIngestRecord> failures = repository.findByStatus(RawTradeIngestStatus.MATCH_FAILED, 2);
-
-        assertThat(failures).hasSize(2);
-        assertThat(failures).extracting(RawTradeIngestRecord::sourceKey).containsExactly("match-1", "match-2");
-    }
-
-    @Test
-    @DisplayName("failure inspection은 source와 deal month별 safe read-only evidence만 summarize한다")
-    void summarizesFailureEvidenceWithoutRawPayloadOrSourceKey() {
-        JdbcRawTradeIngestRepository repository = new JdbcRawTradeIngestRepository(jdbcClient);
-        mark(
-                repository,
-                raw(repository, "match-1", "11680", "202512", "{\"aptSeq\":\"APT-404\"}"),
-                RawTradeIngestStatus.MATCH_FAILED,
-                "no complex matched aptSeq=APT-404");
-        mark(
-                repository,
-                raw(repository, "match-2", "11680", "202512", "{\"aptSeq\":\"APT-405\"}"),
-                RawTradeIngestStatus.MATCH_FAILED,
-                "no complex matched aptSeq=APT-404");
-        mark(
-                repository,
-                raw(repository, "parse-1", "11680", "202512", "{\"dealAmount\":\"\"}"),
-                RawTradeIngestStatus.PARSE_FAILED,
-                "dealAmount is required");
-        mark(
-                repository,
-                raw(repository, "duplicate-1", "11680", "202512", "{\"aptSeq\":\"APT-501\"}"),
-                RawTradeIngestStatus.DUPLICATE,
-                "duplicate source/source_key");
-        mark(
-                repository,
-                raw(repository, "other-date", "11680", "202511", "{}"),
-                RawTradeIngestStatus.MATCH_FAILED,
-                "outside requested month");
-        mark(
-                repository,
-                raw(repository, "other-source", "11680", "202512", "{}"),
-                RawTradeIngestStatus.MATCH_FAILED,
-                "other source");
         jdbcClient.sql("""
-			UPDATE raw_trade_ingest
-			SET source = 'MANUAL'
-			WHERE source_key = 'other-source'
-			""").update();
+                UPDATE raw_trade_ingest SET processed_at = CASE source_key
+                    WHEN 'match-1' THEN '2025-12-02'::timestamptz ELSE '2025-12-01'::timestamptz END
+                """).update();
 
-        List<RawTradeIngestFailureSummary> summaries =
-                repository.summarizeFailures(RawTradeIngestFailureQuery.between("RTMS", "11680", "202512", "202512"));
+        assertThat(repository.findByStatus(RawTradeIngestStatus.MATCH_FAILED, 2))
+                .extracting(RawTradeIngestRecord::sourceKey)
+                .containsExactly("match-2", "match-3");
 
-        assertThat(summaries)
-                .containsExactly(
-                        new RawTradeIngestFailureSummary(
-                                RawTradeIngestStatus.DUPLICATE,
-                                "RTMS",
-                                "11680",
-                                "202512",
-                                "duplicate source/source_key",
-                                1),
-                        new RawTradeIngestFailureSummary(
-                                RawTradeIngestStatus.MATCH_FAILED,
-                                "RTMS",
-                                "11680",
-                                "202512",
-                                "no complex matched aptSeq=APT-404",
-                                2),
-                        new RawTradeIngestFailureSummary(
-                                RawTradeIngestStatus.PARSE_FAILED,
-                                "RTMS",
-                                "11680",
-                                "202512",
-                                "dealAmount is required",
-                                1));
-        assertThat(Arrays.stream(RawTradeIngestFailureSummary.class.getRecordComponents())
-                        .map(component -> component.getName()))
-                .containsExactly("status", "source", "lawdCd", "dealYmd", "failureReason", "count")
-                .doesNotContain("payload", "sourceKey");
+        jdbcClient
+                .sql("UPDATE raw_trade_ingest SET status = 'RECEIVED', failure_reason = NULL")
+                .update();
+        assertThat(repository.findByStatus(RawTradeIngestStatus.RECEIVED, 2))
+                .extracting(RawTradeIngestRecord::sourceKey)
+                .containsExactly("match-1", "match-2");
     }
 
     @Test

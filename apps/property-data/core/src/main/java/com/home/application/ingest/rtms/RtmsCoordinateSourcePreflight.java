@@ -4,8 +4,4 @@ package com.home.application.ingest.rtms;
 public interface RtmsCoordinateSourcePreflight {
 
     void verify();
-
-    public static RtmsCoordinateSourcePreflight noop() {
-        return () -> {};
-    }
 }

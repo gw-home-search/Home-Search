@@ -477,6 +477,9 @@ class SchoolSnapshot:
     source_date: date
     published_at: datetime
 
+    def is_fresh(self, today: date) -> bool:
+        return 0 <= (today - self.source_date).days <= 214
+
 
 @dataclass(frozen=True)
 class SchoolRecord:

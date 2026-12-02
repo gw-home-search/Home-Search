@@ -14,7 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 
-class JdbcBuildingRatioProjectionRepositoryTest extends JdbcMigrationTestSupport {
+class JdbcBuildingRatioProjectionRepositoryTest extends JdbcPostgresTestSupport {
     private static final UUID COLLECTION_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174140");
     private static final UUID REQUEST_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174141");
     private JdbcBuildingRatioProjectionRepository repository;
@@ -24,8 +24,6 @@ class JdbcBuildingRatioProjectionRepositoryTest extends JdbcMigrationTestSupport
 
     @BeforeEach
     void setUp() {
-        flyway(null).clean();
-        flyway(null).migrate();
         jdbcClient
                 .sql("INSERT INTO parcel(id,pnu,address) VALUES (1001,'1168010300101400001','Sample')")
                 .update();

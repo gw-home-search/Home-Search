@@ -6,45 +6,21 @@
 Redesign the frontend around map exploration while preserving the public API
 contract.
 
-Source frontend:
+구현 위치는 `apps/web`이며 현재 흐름은 [MAP_DISPLAY_FLOW.md](MAP_DISPLAY_FLOW.md)를 따른다.
+전체 리디자인의 개념·색상 후보·구현 준비는 [DESIGN.md](DESIGN.md)를 참고한다.
+해당 문서의 제안 값은 아래 현재 동작을 자동 변경하지 않는다.
 
-- `/Users/gwongwangjae/frontend/home-client`
-
-Target frontend:
-
-- `/Users/gwongwangjae/home-search/apps/web`
-
-## Current UX
-
-The current source app has:
-
-- A full-height page.
-- A top header.
-- A fixed left sidebar.
-- Filter bar above the map.
-- Kakao map as the main content.
-- Detail view inside the left sidebar.
-
-Important source files:
-
-- `src/App.jsx`
-- `src/components/Header.jsx`
-- `src/components/filters/FilterBar.jsx`
-- `src/components/sidebar/LeftSidebar.jsx`
-- `src/components/sidebar/SearchListSidebar.jsx`
-- `src/components/sidebar/region/RegionNavSidebar.jsx`
-- `src/components/sidebar/detail/DetailSidebar.jsx`
-- `src/components/sidebar/detail/TradeSidebar.jsx`
-
-## Project Target UX
+## 현재 화면
 
 Use a map-first layout:
 
 - Full-screen map as the primary surface.
-- Thin app bar for brand, environment, and account actions.
-- Collapsible exploration panel for search and region navigation.
-- Floating filter controls on top of the map.
-- Detail drawer opened from a complex marker.
+- Floating search, filter, account/help, and map controls above the map canvas.
+- Search remains visible while the information panel is collapsed.
+- One information panel switches between exploration, detail, and route content,
+  with collapsed, standard, and expanded states.
+- Horizontally scrollable filter controls with an independently visible reset action.
+- Detail opens from a complex marker; a covered selection pans only as far as needed.
 - Trade chart and list inside the detail drawer.
 - Optional authenticated favorite toggle in the detail identity header. Its
   failure state is non-blocking and never hides public detail or trade data.
@@ -56,10 +32,12 @@ Use a map-first layout:
 - Region navigation remains backed by `/api/v1/region` and
   `/api/v1/region/{regionId}`.
 - Complex markers remain backed by `/api/v1/map/complexes`.
-- Detail drawer uses `/api/v1/detail/{parcelId}` and
-  `/api/v1/trade/{parcelId}`. When a marker or search result includes
-  `complexId`, the drawer passes `?complexId={complexId}` to keep detail and
-  trade data scoped to the selected complex.
+- Detail drawer uses `/api/v1/detail/{parcelId}` when parcel identity is available,
+  adding `?complexId={complexId}` only when a complex is selected. A complex-only
+  selection uses `/api/v1/complex/{complexId}`.
+  It resolves the complex, loads `/trade-areas`, and chooses the default or user-selected
+  exclusive area before requesting `/trades` and `/trade-trend` with `exclArea`.
+  Existing parcel-scoped public API contracts remain available.
 - Favorite state uses user-service `/api/v1/favorites/{complexId}` with the
   memory-only access token. Anonymous users can still use every public map and
   detail flow and are prompted to log in only when activating the heart.
@@ -75,7 +53,7 @@ Use a map-first layout:
   applied assumptions and the omitted items. A retry action is reserved for a
   hard transient HTTP error.
 - Decision reports render in this order: direct result, representative map
-  action, primary table, applied basis, grounded candidate differences, other
+  action, applied basis, primary table, grounded candidate differences, other
   candidates, follow-up, and sources. `uiReport` does not suppress a verified
   `uiSummary.followUp`, and applied criteria are not repeated as warnings.
 - Recommendation and comparison data use native tables. Vertical rules and
@@ -92,7 +70,7 @@ Use a map-first layout:
 
 ## Component Direction
 
-Target feature groups:
+Current feature groups:
 
 - `features/map`: Kakao map, marker layers, bounds state.
 - `features/search`: search input and results.
@@ -101,8 +79,8 @@ Target feature groups:
 - `features/complex-detail`: detail drawer, trade chart, trade table.
 - `shared`: common buttons, panel shell, formatters.
 
-Do not refactor into this structure before the copied app works. First migrate
-the source frontend, then redesign.
+`MapApp` 조립부에서 각 hook의 상태와 표시 컴포넌트의 연결이 드러나게 유지한다.
+패널 배치만을 위해 feature 상태와 이벤트 타입을 복제하지 않는다.
 
 ## Visual Direction
 
@@ -114,11 +92,14 @@ the source frontend, then redesign.
 
 ## Mobile Direction
 
-Mobile is not the first project target, but the layout should not block it:
+The current mobile layout preserves map context:
 
-- Exploration panel becomes a bottom sheet.
-- Detail drawer becomes a full-height bottom sheet.
-- Floating filters become horizontally scrollable controls.
+- Exploration, detail, and route content share a bottom panel with standard and
+  expanded heights capped to preserve map space around the floating controls.
+- Short landscape layouts use a side panel with scrollable content.
+- Search and horizontally scrollable filters stay outside the panel.
+- Current viewport dimensions and panel limits are defined in the Map Canvas
+  And Floating Panels section of `apps/web/DESIGN_DECISIONS.md`.
 
 ## Acceptance Criteria
 
@@ -169,8 +150,8 @@ Mobile is not the first project target, but the layout should not block it:
 - `/insights` without a scope is replaced with Seoul SIDO scope before the first
   request. The inline region chooser reuses the existing 3-column SIDO tile
   anatomy and keeps nationwide available as an explicit scope.
-- On mobile, direct `/insights` access opens a 58dvh bottom sheet while keeping
-  at least 180px of usable map area below the filter bar.
+- On mobile, direct `/insights` access opens the shared standard bottom panel;
+  its expansion and map-space limits follow the same workspace rules.
 - `/my/insights` combines authenticated inbox and opt-in delivery settings.
 - External news strings are rendered as text. The web app never renders NAVER
   title/description HTML.

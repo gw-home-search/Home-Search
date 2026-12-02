@@ -1,1 +1,0 @@
-HTTP 200 XLSX; sanitized column-only fixture without macros or external links

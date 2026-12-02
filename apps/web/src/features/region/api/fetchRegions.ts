@@ -1,3 +1,4 @@
+import { normalizeComplexSummary, type ComplexSummary } from '../../../shared/api/complexSummary';
 import { resolveApiUrl } from '../../map/api/resolveApiUrl';
 import { readValidatedJson, requestFailureFromResponse } from '../../../shared/http/requestFailure';
 import { fetchWithTimeout } from '../../../shared/http/fetchWithTimeout';
@@ -14,17 +15,7 @@ export type RegionDetail = RegionSummary & {
   children: RegionSummary[];
 };
 
-export type RegionComplexSummary = {
-  complexId: number;
-  complexName: string;
-  parcelId: number;
-  latitude: number | null;
-  longitude: number | null;
-  address: string | null;
-  dongCnt: number | null;
-  unitCnt: number | null;
-  useDate: string | null;
-};
+export type RegionComplexSummary = ComplexSummary;
 
 type RegionSummaryResponse = {
   id?: number | string;
@@ -36,18 +27,6 @@ type RegionDetailResponse = RegionSummaryResponse & {
   latitude?: number | string;
   longitude?: number | string;
   children?: unknown;
-};
-
-type RegionComplexSummaryResponse = {
-  complexId?: number | string;
-  complexName?: string;
-  parcelId?: number | string;
-  latitude?: number | string | null;
-  longitude?: number | string | null;
-  address?: string | null;
-  dongCnt?: number | string | null;
-  unitCnt?: number | string | null;
-  useDate?: string | null;
 };
 
 type RegionComplexPageOptions = {
@@ -144,7 +123,7 @@ function normalizeRegionComplexes(payload: unknown): RegionComplexSummary[] {
   if (!Array.isArray(payload)) {
     throw new Error('Invalid public API region complexes response: expected an array');
   }
-  return payload.map((item) => normalizeRegionComplex(item as RegionComplexSummaryResponse));
+  return payload.map((item) => normalizeComplexSummary(item, 'region complexes'));
 }
 
 function normalizeRegionDetail(detail: RegionDetailResponse): RegionDetail {
@@ -162,19 +141,6 @@ function normalizeRegionDetail(detail: RegionDetailResponse): RegionDetail {
   };
 }
 
-function normalizeRegionComplex(item: RegionComplexSummaryResponse): RegionComplexSummary {
-  return {
-    complexId: toRequiredNumber(item.complexId, 'complexId', 'region complexes'),
-    complexName: toRequiredString(item.complexName, 'complexName', 'region complexes'),
-    parcelId: toRequiredNumber(item.parcelId, 'parcelId', 'region complexes'),
-    latitude: toNullableNumber(item.latitude, 'latitude', 'region complexes'),
-    longitude: toNullableNumber(item.longitude, 'longitude', 'region complexes'),
-    address: toNullableString(item.address),
-    dongCnt: toNullableNumber(item.dongCnt, 'dongCnt', 'region complexes'),
-    unitCnt: toNullableNumber(item.unitCnt, 'unitCnt', 'region complexes'),
-    useDate: toNullableString(item.useDate),
-  };
-}
 
 function normalizeRegionSummary(
   region: RegionSummaryResponse,
@@ -194,7 +160,7 @@ function isRecord(value: unknown): value is RegionDetailResponse {
 function toRequiredNumber(
   value: unknown,
   field: string,
-  responseName: 'root region' | 'region detail' | 'region child' | 'region complexes',
+  responseName: 'root region' | 'region detail' | 'region child',
 ): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw new Error(`Invalid public API ${responseName} response: ${field} must be a number`);
@@ -203,38 +169,15 @@ function toRequiredNumber(
   return value;
 }
 
-function toNullableNumber(
-  value: unknown,
-  field: string,
-  responseName: 'root region' | 'region detail' | 'region child' | 'region complexes',
-): number | null {
-  if (value == null) {
-    return null;
-  }
-
-  return toRequiredNumber(value, field, responseName);
-}
 
 function toRequiredString(
   value: unknown,
   field: string,
-  responseName: 'root region' | 'region detail' | 'region child' | 'region complexes',
+  responseName: 'root region' | 'region detail' | 'region child',
 ): string {
   if (typeof value !== 'string' || value.length === 0) {
     throw new Error(`Invalid public API ${responseName} response: ${field} must be a non-empty string`);
   }
 
   return value;
-}
-
-function toNullableString(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-
-  if (typeof value !== 'string') {
-    return null;
-  }
-
-  return value.length > 0 ? value : null;
 }

@@ -30,6 +30,7 @@ export function MyPagePanel({
 
   return (
     <aside
+      id="my-page-panel"
       aria-hidden={hidden}
       aria-label="마이페이지 패널"
       className="my-page-panel"
@@ -90,19 +91,17 @@ function MyPageSkeleton() {
 }
 
 function MyPageStatus({
-  busy = false,
   children,
   title,
 }: {
-  busy?: boolean;
-  children?: ReactNode;
+  children: ReactNode;
   title: string;
 }) {
   return (
-    <section aria-busy={busy || undefined} className="my-page-status">
+    <section className="my-page-status">
       <div>
         <h2>{title}</h2>
-        {children ?? <p>잠시만 기다려주세요.</p>}
+        {children}
       </div>
     </section>
   );

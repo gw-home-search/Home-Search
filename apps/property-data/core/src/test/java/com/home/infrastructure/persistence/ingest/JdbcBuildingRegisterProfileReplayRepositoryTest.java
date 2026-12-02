@@ -18,7 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-class JdbcBuildingRegisterProfileReplayRepositoryTest extends JdbcMigrationTestSupport {
+class JdbcBuildingRegisterProfileReplayRepositoryTest extends JdbcPostgresTestSupport {
     private static final UUID COLLECTION_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174220");
     private static final UUID PARSE_V1 = UUID.fromString("123e4567-e89b-12d3-a456-426614174221");
     private JdbcBuildingProfileReplayRepository repository;
@@ -26,8 +26,6 @@ class JdbcBuildingRegisterProfileReplayRepositoryTest extends JdbcMigrationTestS
 
     @BeforeEach
     void setUp() {
-        flyway(null).clean();
-        flyway(null).migrate();
         jdbcClient.sql("""
                     INSERT INTO building_register_collection_campaign
                       (collection_id,mode,strategy,to_complex_id,status)

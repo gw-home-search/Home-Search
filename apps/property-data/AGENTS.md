@@ -96,7 +96,9 @@ reset.
 
 ## Placement Rules
 
-Use the layer and module that owns the reason to change:
+Use the existing layer and module that owns the reason to change. This is not
+a requirement to create a new port, policy, DTO, wrapper, or package for each
+change. Add a boundary only when it serves a current caller or shared decision:
 
 - `core/src/main/java/com/home/domain/**`: durable business states, reasons,
   classifications, confidence values, source identities, matching outcomes,
@@ -130,19 +132,21 @@ feature/capability names that match the project domain.
 
 ## Workflow
 
-- Use the repo skills and agents named in root `AGENTS.md` for planning, TDD,
-  debugging, contract review, code review, and security audit.
+- Apply the relevant repo skill for the actual task; small cleanup does not
+  require every planning, TDD, and review workflow in sequence.
 - Before changing contract-adjacent code, run a contract checkpoint.
 - Before changing backend behavior, use a valid RED test when one can be
-  created. If no valid RED exists, state the reason and the follow-up seam.
+  created. Behavior-preserving refactors and unused-code deletion reuse existing
+  behavior tests without a new RED test or waiver document.
 - Keep package moves behavior-preserving and separate from public API, Flyway,
   data interpretation, or later-scope feature changes.
 - Do not claim completion without verification evidence.
 
 ## Verification
 
-Run the narrowest relevant module task first, then the aggregate gate before
-completion.
+Use focused checks when they help resolve uncertainty during implementation.
+Run the aggregate gate once on the final application changes and reuse passing
+results until a related change invalidates them.
 
 Narrow checks:
 
@@ -166,9 +170,6 @@ Additional checks when relevant:
 ```bash
 docker compose -f ../../infra/docker-compose.local.yml config
 bash -n ops/*.sh
-./ops/run-daily-batch-live-smoke.sh --self-test
-./ops/check-daily-batch-live-smoke.sh --self-test
-./ops/verify-clean-db-cutover.sh --self-test
 ./ops/test-property-deployment-preflight.sh
 ./ops/test-property-flyway-wrapper.sh
 git diff --check

@@ -10,6 +10,10 @@ import com.home.application.ingest.matching.ComplexMasterBootstrapper;
 import com.home.application.ingest.matching.TradeMatchEvidenceRecord;
 import com.home.application.ingest.raw.RawReceiptService;
 import com.home.application.ingest.raw.RawTradeIngestRecord;
+import com.home.application.ingest.rtms.RtmsApartmentTradePage;
+import com.home.application.ingest.rtms.RtmsMonthlyRefreshExecution;
+import com.home.application.ingest.rtms.RtmsMonthlyRefreshRetryPolicy;
+import com.home.application.ingest.rtms.RtmsMonthlyRefreshUseCase;
 import com.home.application.ingest.trade.IngestResult;
 import com.home.application.ingest.trade.OpenApiTradeIngestBatch;
 import com.home.application.ingest.trade.OpenApiTradeIngestService;
@@ -19,20 +23,25 @@ import com.home.application.ingest.trade.TradeIngestItemProcessor;
 import com.home.application.ingest.trade.TradeIngestMetrics;
 import com.home.domain.ingest.matching.TradeMatchStatus;
 import com.home.domain.ingest.raw.RawTradeIngestStatus;
+import com.home.domain.ingest.run.RtmsMonthlyRefreshRunStatus;
 import com.home.infrastructure.persistence.ingest.coordinate.JdbcParcelCoordinateOverrideRepository;
 import com.home.infrastructure.persistence.ingest.matching.JdbcComplexMasterBootstrapper;
 import com.home.infrastructure.persistence.ingest.matching.JdbcComplexMatcher;
 import com.home.infrastructure.persistence.ingest.matching.JdbcTradeMatchEvidenceRepository;
 import com.home.infrastructure.persistence.ingest.normalization.JdbcNormalizedTradeRepository;
 import com.home.infrastructure.persistence.ingest.raw.JdbcRawTradeIngestRepository;
+import com.home.infrastructure.persistence.ingest.run.JdbcRtmsIngestRunRepository;
 import com.home.ingestcore.rtms.OpenApiTradeItem;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.TransactionManager;
@@ -40,6 +49,54 @@ import org.springframework.transaction.annotation.AnnotationTransactionAttribute
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 class OpenApiTradeIngestServiceJdbcIntegrationTest extends JdbcPostgresTestSupport {
+
+    @ParameterizedTest
+    @ValueSource(strings = {"125,000", "126,000"})
+    @DisplayName("페이지 중간 실패도 commit된 raw와 거래 집계를 보존하고 다음 수집은 중복 없이 완료한다")
+    void preservesCommittedProgressWhenAnItemFails(String failedAmount) {
+        seedComplex();
+        JdbcRawTradeIngestRepository rawRepository = new JdbcRawTradeIngestRepository(jdbcClient);
+        var batch = new OpenApiTradeIngestBatch(
+                "RTMS", "11680", "202512", 1, List.of(rtmsItem("125,000"), rtmsItem("126,000")));
+        var runner = new RtmsMonthlyRefreshUseCase(
+                request -> RtmsApartmentTradePage.single(batch),
+                transactionalIngestService(rawRepository),
+                new JdbcRtmsIngestRunRepository(jdbcClient),
+                new RtmsMonthlyRefreshExecution(Clock.systemUTC(), new RtmsMonthlyRefreshRetryPolicy(1, 0)));
+        installRawTerminalStatusFailureTrigger(failedAmount);
+        int completedItems = failedAmount.equals("126,000") ? 1 : 0;
+        try {
+            var failed = runner.refresh("11680", "202512");
+
+            assertThat(failed.failureReason()).contains("injected raw terminal status failure");
+            assertThat(tradeCount()).isEqualTo(completedItems);
+            assertThat(rawRepository.findByStatus(RawTradeIngestStatus.RECEIVED))
+                    .hasSize(1);
+            assertThat(failed.rawSaved()).isEqualTo(completedItems + 1);
+            assertThat(failed.read()).isEqualTo(2);
+            assertThat(failed.normalizedInserted()).isEqualTo(completedItems);
+            assertThat(failed.pageCount()).isZero();
+            assertThat(failed.status())
+                    .isEqualTo(
+                            completedItems > 0
+                                    ? RtmsMonthlyRefreshRunStatus.PARTIAL
+                                    : RtmsMonthlyRefreshRunStatus.FAILED);
+            assertThat(jdbcClient
+                            .sql("SELECT raw_saved_count FROM rtms_ingest_run WHERE id = :id")
+                            .param("id", failed.runId())
+                            .query(Long.class)
+                            .single())
+                    .isEqualTo(completedItems + 1L);
+        } finally {
+            removeRawTerminalStatusFailureTrigger();
+        }
+
+        var recovered = runner.refresh("11680", "202512");
+        assertThat(recovered.status()).isEqualTo(RtmsMonthlyRefreshRunStatus.COMPLETED);
+        assertThat(recovered.normalizedInserted()).isEqualTo(2 - completedItems);
+        assertThat(recovered.duplicateSkipped()).isEqualTo(completedItems);
+        assertThat(tradeCount()).isEqualTo(2);
+    }
 
     @Test
     @DisplayName("raw terminal status 갱신 실패 시 evidence와 normalized trade를 rollback하고 RECEIVED만 남긴다")
@@ -822,19 +879,26 @@ class OpenApiTradeIngestServiceJdbcIntegrationTest extends JdbcPostgresTestSuppo
     }
 
     private void installRawTerminalStatusFailureTrigger() {
-        jdbcClient.sql("""
+        installRawTerminalStatusFailureTrigger(null);
+    }
+
+    private void installRawTerminalStatusFailureTrigger(String failedAmount) {
+        jdbcClient
+                .sql("""
 			CREATE OR REPLACE FUNCTION fail_raw_terminal_status_write()
 			RETURNS trigger
 			LANGUAGE plpgsql
 			AS $function$
 			BEGIN
-			    IF NEW.status <> 'RECEIVED' THEN
+			    IF NEW.status <> 'RECEIVED' AND (%s) THEN
 			        RAISE EXCEPTION 'injected raw terminal status failure';
 			    END IF;
 			    RETURN NEW;
 			END;
 			$function$
-			""").update();
+			""".formatted(
+                        failedAmount == null ? "TRUE" : "NEW.payload::jsonb->>'dealAmount' = '" + failedAmount + "'"))
+                .update();
         jdbcClient.sql("""
 			CREATE TRIGGER fail_raw_terminal_status_write
 			BEFORE UPDATE ON raw_trade_ingest

@@ -33,13 +33,4 @@ class VworldExternalApiConfigurationTest {
 
         assertThat(resolver.resolve("1168010300107770001")).contains(override);
     }
-
-    @Test
-    @DisplayName("일반 RTMS bootstrap coordinate resolver는 VWorld fallback property를 받지 않는다")
-    void primaryCoordinateResolverDoesNotExposeVworldFallbackSwitch() throws NoSuchMethodException {
-        VworldExternalApiConfiguration.class.getDeclaredMethod(
-                "parcelCoordinateResolver",
-                com.home.application.coordinate.lookup.ParcelCoordinateSourceRepository.class,
-                com.home.application.coordinate.lookup.ParcelCoordinateOverrideRepository.class);
-    }
 }

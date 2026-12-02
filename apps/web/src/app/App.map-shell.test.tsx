@@ -19,10 +19,11 @@ import {
 describe('App 지도 shell', () => {
   afterEach(resetAppTestState);
 
-  it('desktop exploration rail은 항상 표시하고 운영 상태·toggle 문구를 제거한다', async () => {
+  it('첫 화면은 지도를 우선하고 검색 시작과 패널 크기 변경은 같은 지도를 유지한다', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(errorResponse(500)));
 
     const { root, rootElement } = await renderApp();
+    document.body.append(rootElement);
     await flushAsyncState();
     await flushAsyncState();
 
@@ -45,8 +46,32 @@ describe('App 지도 shell', () => {
     expect(filterPanel?.closest('header')).toBeNull();
     expect(filterPanel?.closest('[data-layout-region="map-column"]')).not.toBeNull();
     expect(markerAlert?.closest('[aria-label="지도 화면"]')).toBe(mapSurface);
-    expect(rootElement.querySelector('button[aria-label="탐색 패널 접기"]')).toBeNull();
-    expect(explorationPanel?.hasAttribute('hidden')).toBe(false);
+    expect(explorationPanel?.hidden).toBe(true);
+    const searchInput = rootElement.querySelector<HTMLInputElement>('input[aria-label="단지 검색"]');
+    expect(searchInput?.closest('[hidden]')).toBeNull();
+    await act(async () => searchInput?.focus());
+    expect(explorationPanel?.hidden).toBe(false);
+    const toggle = rootElement.querySelector<HTMLButtonElement>('button[aria-label="패널 접기"]');
+    expect(toggle).not.toBeNull();
+    await act(async () => {
+      if (searchInput) searchInput.value = '보존할 검색';
+      toggle?.focus();
+      toggle?.click();
+    });
+    expect(explorationPanel?.hidden).toBe(true);
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1180 });
+    await act(async () => window.dispatchEvent(new Event('resize')));
+    expect(explorationPanel?.hidden).toBe(true);
+    await act(async () => toggle?.click());
+    expect(explorationPanel?.hidden).toBe(false);
+    expect(searchInput?.value).toBe('보존할 검색');
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="패널 넓게 보기"]')?.click());
+    expect(mapWorkspace?.getAttribute('data-panel-size')).toBe('expanded');
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="패널 작게 보기"]')?.click());
+    expect(mapWorkspace?.getAttribute('data-panel-size')).toBe('standard');
+    expect(rootElement.querySelector('[aria-label="지도 화면"]')).toBe(mapSurface);
     expect(rootElement.textContent).not.toContain('지역 보기');
     expect(rootElement.textContent).not.toContain('단지 보기');
     expect(rootElement.textContent).not.toContain('상세 미선택');
@@ -55,6 +80,7 @@ describe('App 지도 shell', () => {
     expect(rootElement.querySelector('[aria-label="지도 화면"]')).not.toBeNull();
 
     unmount(root);
+    rootElement.remove();
   });
 
   it('auth service 장애가 public map marker 요청과 지도 사용을 막지 않는다', async () => {
@@ -82,8 +108,8 @@ describe('App 지도 shell', () => {
     unmount(root);
   });
 
-  it('챗봇을 열면 중간 폭 화면에서 탐색 rail을 닫고 지도와 대화의 split 상태를 노출한다', async () => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1180 });
+  it.each([390, 1180])('%ipx에서 대화와 검색을 전환해도 지도와 접힌 상태를 유지한다', async (width) => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse([])));
     const authClient: AuthClient = {
       authenticatedRequest: async () => new Response('{}', { status: 503 }),
@@ -103,6 +129,7 @@ describe('App 지도 shell', () => {
     await flushAsyncState();
     const shell = rootElement.querySelector<HTMLElement>('.app-shell');
     expect(shell?.getAttribute('data-chat-open')).toBe('false');
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="검색 패널 열기"]')?.click());
 
     await act(async () => rootElement.querySelector<HTMLButtonElement>('.chatbot-launcher')?.click());
     await flushAsyncState();
@@ -111,6 +138,22 @@ describe('App 지도 shell', () => {
     expect(rootElement.querySelector('#exploration-panel')?.hasAttribute('hidden')).toBe(true);
 
     await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="챗봇 닫기"]')?.click());
+    expect(shell?.getAttribute('data-chat-open')).toBe('false');
+    expect(rootElement.querySelector('#exploration-panel')?.hasAttribute('hidden')).toBe(false);
+
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="패널 접기"]')?.click());
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('.chatbot-launcher')?.click());
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="챗봇 닫기"]')?.click());
+    expect(rootElement.querySelector('#exploration-panel')?.hasAttribute('hidden')).toBe(true);
+
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('.chatbot-launcher')?.click());
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="검색 패널 열기"]')?.click());
+    expect(shell?.getAttribute('data-chat-open')).toBe('false');
+    expect(rootElement.querySelector('#exploration-panel')?.hasAttribute('hidden')).toBe(false);
+    expect(rootElement.querySelector('.chatbot-panel')).toBeNull();
+
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('.chatbot-launcher')?.click());
+    await act(async () => rootElement.querySelector('form[aria-label="단지 검색"]')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
     expect(shell?.getAttribute('data-chat-open')).toBe('false');
     expect(rootElement.querySelector('#exploration-panel')?.hasAttribute('hidden')).toBe(false);
 
@@ -134,7 +177,7 @@ describe('App 지도 shell', () => {
     expect(document.activeElement).toBe(rootElement.querySelector('input[aria-label="단지 검색"]'));
 
     await act(async () => {
-      rootElement.querySelector<HTMLButtonElement>('button[aria-label="검색 패널 닫기"]')?.click();
+      rootElement.querySelector<HTMLButtonElement>('button[aria-label="패널 접기"]')?.click();
     });
     await act(async () => Promise.resolve());
 
@@ -144,7 +187,7 @@ describe('App 지도 shell', () => {
 
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
     await act(async () => window.dispatchEvent(new Event('resize')));
-    expect(explorationPanel?.hasAttribute('hidden')).toBe(false);
+    expect(explorationPanel?.hasAttribute('hidden')).toBe(true);
     unmount(root);
     rootElement.remove();
   });

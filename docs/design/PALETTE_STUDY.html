@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home Search · 리디자인 팔레트 연구</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f7f4; color: #202722; font: 16px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; }
+    main { max-width: 1120px; margin: auto; padding: 40px 24px; }
+    h1 { font-size: 28px; line-height: 1.3; margin: 0 0 12px; }
+    h2 { font-size: 18px; margin: 0 0 16px; }
+    h3 { font-size: 16px; margin: 0 0 8px; }
+    p { margin: 0 0 16px; }
+    .intro { max-width: 74ch; color: #53605a; }
+    .label { display: inline-block; margin: 0 24px 20px 4px; padding: 8px 0; font-weight: 600; cursor: pointer; }
+    input { inline-size: 18px; block-size: 18px; accent-color: #202722; }
+    input:focus-visible { outline: 2px solid #202722; outline-offset: 4px; }
+    .study { --accent: #9a4e24; --hover: #7d3d1c; --pressed: #653018; --soft: #faf0e8; }
+    #forest:checked ~ .study { --accent: #176b46; --hover: #105337; --pressed: #0d422c; --soft: #eaf4ee; }
+    .palette { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 8px 0 32px; }
+    .swatch { min-height: 92px; padding: 14px; border: 1px solid #dde2dc; border-radius: 4px; background: #fff; }
+    .swatch strong { display: block; font-size: 14px; }
+    .swatch small { font-size: 13px; }
+    .accent { color: #fff; background: var(--accent); border-color: var(--accent); }
+    .hover { color: #fff; background: var(--hover); border-color: var(--hover); }
+    .pressed { color: #fff; background: var(--pressed); border-color: var(--pressed); }
+    .soft { color: var(--accent); background: var(--soft); }
+    .surface { background: #fff; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 24px; }
+    .panel { background: #fff; border: 1px solid #dde2dc; padding: 24px; }
+    .search { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid #7b867e; border-radius: 4px; color: #53605a; margin-bottom: 12px; }
+    .sample-action { color: #fff; background: var(--accent); border-radius: 4px; padding: 8px 14px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+    .chip { border: 1px solid #7b867e; padding: 7px 10px; border-radius: 4px; font-size: 14px; }
+    .chip.selected { color: var(--accent); background: var(--soft); border-color: var(--accent); }
+    .row { padding: 14px 0; border-bottom: 1px solid #dde2dc; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+    .row.selected { margin: 0 -12px; padding: 14px 12px; background: var(--soft); box-shadow: inset 3px 0 var(--accent); }
+    .row strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+    .meta { font-size: 13px; color: #53605a; }
+    .amount { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+    .section { margin-top: 28px; }
+    .large-price { font-size: 24px; line-height: 1.3; font-weight: 600; margin: 8px 0; font-variant-numeric: tabular-nums; }
+    .unit { font-size: 14px; color: #53605a; font-weight: 400; }
+    .marker-ground { background: #edf0e9; border: 1px solid #dde2dc; padding: 24px 16px; display: flex; justify-content: center; flex-wrap: wrap; gap: 24px; }
+    .marker { background: #fff; border: 1px solid #7b867e; border-radius: 4px; padding: 8px 12px; min-width: 92px; text-align: center; box-shadow: 0 1px 3px rgb(20 30 24 / 16%); }
+    .marker.selected { color: var(--accent); border: 2px solid var(--accent); padding: 7px 11px; }
+    .marker small { display: block; color: #53605a; font-size: 12px; }
+    .marker strong { font-size: 16px; }
+    .caption { color: #647069; font-size: 13px; margin: 8px 0 20px; }
+    .help { padding-top: 20px; border-top: 1px solid #dde2dc; }
+    .help-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .help-title span { font-size: 13px; color: var(--accent); }
+    .note { font-size: 14px; padding: 12px; border-radius: 4px; margin-top: 12px; }
+    .error { color: #b42318; background: #fef3f2; }
+    .warning { color: #854d0e; background: #fffbeb; }
+    .success { color: #166534; background: #f0fdf4; }
+    .foot { font-size: 14px; color: #53605a; margin-top: 24px; max-width: 86ch; }
+    a { color: #202722; text-underline-offset: 3px; }
+    a:focus-visible { outline: 2px solid #202722; outline-offset: 3px; }
+    @media (max-width: 760px) { main { padding: 24px 16px; } .layout { grid-template-columns: 1fr; } .palette { grid-template-columns: repeat(2, minmax(0, 1fr)); } .panel { padding: 20px 16px; } }
+    @media (max-width: 360px) { .row { grid-template-columns: 1fr; } .amount { text-align: left; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Home Search · 색과 정보의 관계</h1>
+  <p class="intro">리디자인 준비용 비교 화면입니다. 아래 선택으로 같은 글자·간격·형태에 두 강조색을 비교합니다. 제품 화면과 지도 시안은 아니며, 단지·가격은 모두 가상 예시입니다. 실제 앱은 변경하지 않았습니다.</p>
+  <p id="palette-help">팔레트 선택 — Tab과 방향키로도 변경할 수 있습니다.</p>
+  <input type="radio" name="palette" id="copper" checked aria-describedby="palette-help">
+  <label class="label" for="copper">A · 웜 코퍼</label>
+  <input type="radio" name="palette" id="forest" aria-describedby="palette-help">
+  <label class="label" for="forest">B · 딥 그린</label>
+  <section class="study" aria-label="팔레트 적용 비교">
+    <div class="palette">
+      <div class="swatch accent"><strong>주요 행동</strong><small>A #9A4E24<br>B #176B46</small></div>
+      <div class="swatch hover"><strong>Hover</strong><small>A #7D3D1C<br>B #105337</small></div>
+      <div class="swatch pressed"><strong>Pressed</strong><small>A #653018<br>B #0D422C</small></div>
+      <div class="swatch soft"><strong>선택 표면</strong><small>A #FAF0E8<br>B #EAF4EE</small></div>
+      <div class="swatch surface"><strong>기본 표면</strong><small>#FFFFFF<br>글자 #202722</small></div>
+    </div>
+    <div class="layout">
+      <section class="panel" aria-label="검색과 결과 표현 예시">
+        <h2>쉽게 찾고, 분명하게 선택하기</h2>
+        <div class="search"><span>지역 또는 단지명</span><span class="sample-action">검색</span></div>
+        <div class="chips"><span class="chip selected">✓ 가격 10억 이하</span><span class="chip">평형 전체</span><span class="chip">세대수 전체</span></div>
+        <p class="meta">아래는 정보 표현 예시이며 검색 기능은 없습니다.</p>
+        <div class="row selected"><strong>예시단지 A · 선택됨</strong><span class="amount">9억 5,000만</span><span class="meta">전용 84.97㎡ · 예시 지역</span><span class="meta">2026.11.30</span></div>
+        <div class="row"><strong>예시단지 B</strong><span class="amount">8억 7,000만</span><span class="meta">전용 84.92㎡ · 예시 지역</span><span class="meta">2026.11.21</span></div>
+        <div class="row"><strong>이름이 긴 예시단지 센트럴파크 2차</strong><span class="amount">7억 8,000만</span><span class="meta">전용 59.98㎡ · 예시 지역</span><span class="meta">2026.11.13</span></div>
+        <div class="section">
+          <h3>최근 거래</h3>
+          <p class="large-price">9억 5,000만 <span class="unit">원</span></p>
+          <p class="meta">전용 84.97㎡ · 12층 · 2026.11.30 · 가상 데이터</p>
+          <p class="meta">가격 자체는 짙은 중립색으로 읽고, 선택과 행동에만 강조색을 사용합니다.</p>
+        </div>
+      </section>
+      <section class="panel" aria-label="마커와 상태 표현 예시">
+        <h2>지도 위에서도 정보가 먼저</h2>
+        <div class="marker-ground"><div class="marker"><small>전용 84.97㎡</small><strong>9.5억</strong></div><div class="marker selected"><small>✓ 선택됨 · 84.97㎡</small><strong>9.5억</strong></div></div>
+        <p class="caption">단색 배경의 마커 연구입니다. 실제 도로·공원·수역·위성 배경과의 대비는 별도 검증이 필요합니다.</p>
+        <div class="help">
+          <div class="help-title"><h3>이 지역에 대해 질문하기</h3><span>탐색 도움</span></div>
+          <p>보고 있는 단지의 거래를 이해할 수 있도록 도와드려요.</p>
+          <p class="meta">AI가 확인한 자료를 바탕으로 답해요. 답변의 기준과 출처를 함께 확인해 주세요.</p>
+        </div>
+        <div class="note error"><strong>오류</strong> · 새 정보를 불러오지 못했어요. 다시 시도해 주세요.</div>
+        <div class="note warning"><strong>확인 필요</strong> · 일부 기간의 자료가 없어요.</div>
+        <div class="note success"><strong>완료</strong> · 조건을 적용했어요.</div>
+        <p class="caption">상태색은 두 팔레트에서 동일합니다. 브랜드색과 가까워 보여도 문구·위치·표식으로 뜻을 구분합니다.</p>
+      </section>
+    </div>
+  </section>
+  <p class="foot">일반 텍스트 대비: 코퍼/흰색 6.02:1, 그린/흰색 6.51:1. 이 숫자는 해당 불투명 색 조합의 계산 결과이며 전체 접근성 검증을 뜻하지 않습니다. 시스템 폰트를 사용하며 최종 한글 폰트·제품 배치·모바일 시트는 미확정입니다.</p>
+  <p class="foot"><a href="../DESIGN.md">디자인 기반 문서</a> · <a href="REFERENCE_RESEARCH.md">조사 근거</a> · <a href="CURRENT_UI_AUDIT.md">현재 코드 연결</a></p>
+</main>
+</body>
+</html>

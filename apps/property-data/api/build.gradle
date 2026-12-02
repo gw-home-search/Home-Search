@@ -123,6 +123,7 @@ tasks.named('test') {
 }
 
 tasks.withType(Test).configureEach {
+    inputs.dir rootProject.layout.projectDirectory.dir('db/migration/api')
     systemProperty 'propertyDataMigrationLocation',
         "filesystem:${rootProject.layout.projectDirectory.dir('db/migration/api').asFile.absolutePath}"
 }

@@ -8,7 +8,6 @@ import com.home.application.ingest.buildingmetadata.BuildingMetadataBatchService
 import com.home.application.ingest.buildingprofile.BuildingProfileAnalysisService;
 import com.home.application.ingest.buildingprofile.BuildingProfileCollectionService;
 import com.home.application.ingest.buildingprofile.BuildingProfileProjectionService;
-import com.home.application.ingest.buildingprofile.BuildingProfilePublicationService;
 import com.home.application.ingest.buildingprofile.BuildingProfileRepairService;
 import com.home.application.ingest.buildingprofile.BuildingProfileReplayService;
 import com.home.application.ingest.buildingprofile.LegalDongCodeImportService;
@@ -26,7 +25,6 @@ import com.home.application.ingest.trade.TradeIngestItemProcessor;
 import com.home.application.insight.collection.RtmsCollectionExecutionService;
 import com.home.application.insight.generation.MarketInsightDailyBuildService;
 import com.home.application.insight.generation.MarketInsightRolling7dBuildService;
-import com.home.application.insight.generation.MarketInsightWeeklyBuildService;
 import com.home.application.map.MapMarkerProjectionRefreshService;
 import com.home.application.region.RegionUnitCntSynchronizationService;
 import com.home.infrastructure.event.PropertyEventRelayConfiguration;
@@ -59,7 +57,6 @@ import org.springframework.stereotype.Repository;
                             BuildingProfileCollectionService.class,
                             BuildingProfileAnalysisService.class,
                             BuildingProfileProjectionService.class,
-                            BuildingProfilePublicationService.class,
                             BuildingProfileRepairService.class,
                             LegalDongCodeImportService.class,
                             BuildingRegisterCampaignService.class,
@@ -76,7 +73,6 @@ import org.springframework.stereotype.Repository;
                             RtmsCollectionExecutionService.class,
                             MarketInsightDailyBuildService.class,
                             MarketInsightRolling7dBuildService.class,
-                            MarketInsightWeeklyBuildService.class,
                             MapMarkerProjectionRefreshService.class,
                             RegionUnitCntSynchronizationService.class
                         }))

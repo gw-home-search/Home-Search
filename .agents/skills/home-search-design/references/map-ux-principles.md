@@ -9,20 +9,10 @@ Home Search is an operational real-estate map tool. The UI should feel quiet,
 trustworthy, dense, and repeatable. It should not feel like a SaaS landing
 page, portfolio page, or generated marketing mockup.
 
-Before proposing a visual direction, state:
-
-- Purpose: the map workflow or decision the screen must support.
-- Audience: the repeating user and the first information they need to scan.
-- Tone: operational, calm, trustworthy, dense, or another explicit product
-  tone that still keeps the map primary.
-- Memorable detail: one small visual or interaction choice that helps the map
-  workflow, such as stable marker labels, a clearer active filter state, or a
-  drawer transition that preserves spatial context.
-- Constraints: public API fields, Kakao map behavior, mobile sheet limits, and
-  existing frontend components.
-
-The memorable detail must serve the workflow. Do not introduce a decorative
-theme just to make the screen look more designed.
+For a new visual direction, briefly state the map task and actual constraints.
+Existing product decisions need not be restated for a local cleanup. A distinctive
+interaction is optional and must solve a concrete usability problem; do not add
+one merely to make a screen look designed.
 
 ## Visual Hierarchy
 
@@ -41,7 +31,7 @@ markers, or makes panning feel secondary, the design is wrong.
 
 ### App Bar
 
-- Keep it thin and utilitarian, around the existing 52-56px range.
+- Keep it thin and utilitarian; read current dimensions from `apps/web/DESIGN_DECISIONS.md`.
 - Include only brand, environment/status, and necessary account or utility
   actions.
 - Do not use hero typography, slogans, large logos, or marketing copy.
@@ -93,7 +83,7 @@ markers, or makes panning feel secondary, the design is wrong.
 
 ## Visual Language
 
-- Radius: controls around 6px, panels around 8px.
+- Radius: reuse current product tokens and component anatomy from `apps/web/DESIGN_DECISIONS.md`.
 - Depth: use border first, shadow second, and only for layer separation.
 - Typography: compact operational scale; no hero type inside the app.
 - Spacing: use dense but breathable gaps. Avoid oversized empty bands.

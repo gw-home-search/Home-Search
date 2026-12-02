@@ -46,9 +46,6 @@ class GroundedGoalExecutor:
     def __init__(self, engine: GroundedEnginePort, repository: object) -> None:
         self._engine = engine
         self._repository = repository
-        self._answer_first_enabled = bool(
-            getattr(engine, "answer_first_enabled", False)
-        )
         self._resolved_records: dict[tuple[str, str | None], tuple[object, ...]] = {}
         self._resolution_states: dict[
             tuple[str, str | None], str

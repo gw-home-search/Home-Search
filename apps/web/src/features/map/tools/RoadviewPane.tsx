@@ -30,8 +30,6 @@ export const RoadviewPane = forwardRef<HTMLDivElement, RoadviewPaneProps>(functi
         <div className="roadview-feedback">
           <RequestStateNotice
             state="error"
-            loadingMessage=""
-            emptyMessage=""
             feedback={getUserFeedback('ROADVIEW_UNAVAILABLE')}
             onRetry={onClose}
           />

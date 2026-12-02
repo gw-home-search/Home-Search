@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class JdbcBuildingRegisterRawPageRepositoryTest extends JdbcMigrationTestSupport {
+class JdbcBuildingRegisterRawPageRepositoryTest extends JdbcPostgresTestSupport {
     private static final UUID COLLECTION_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174110");
     private static final UUID REQUEST_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174111");
     private JdbcBuildingRegisterRawPageRepository repository;
@@ -23,8 +23,6 @@ class JdbcBuildingRegisterRawPageRepositoryTest extends JdbcMigrationTestSupport
 
     @BeforeEach
     void setUp() {
-        flyway(null).clean();
-        flyway(null).migrate();
         jdbcClient.sql("""
                     INSERT INTO building_register_collection_campaign
                     (collection_id,mode,strategy,to_complex_id,status)

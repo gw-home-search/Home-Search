@@ -1,15 +1,17 @@
 # Home Search Migration Docs
 
 
-## Fixed Paths
+## Checkout Paths
 
-- Source backend: `/Users/gwongwangjae/IdeaProjects/home-server`
-- Source frontend: `/Users/gwongwangjae/frontend/home-client`
-- Migration target: `/Users/gwongwangjae/home-search`
+- Source backend: optional `home-server` checkout (`HOME_SEARCH_SOURCE_BACKEND`).
+- Source frontend: optional `home-client` checkout (`HOME_SEARCH_SOURCE_FRONTEND`).
+- Migration target: the current Home Search Git checkout.
 
-These paths are the anchors for every migration document. If a document
-mentions "source backend", "source frontend", or "target repository", it means
-the paths above.
+These names are the anchors for migration documents. Absolute developer paths
+in earlier migration documents record the original migration environment; they
+are not installation prerequisites. Resolve target paths against the current
+checkout and source paths through the optional references above. See
+[AGENT_WORKFLOW.md](AGENT_WORKFLOW.md) for fresh-clone setup.
 
 ## Project Goal
 
@@ -49,7 +51,7 @@ disabled by default until its per-feature rollout gates pass.
 ## Target Repository Shape
 
 ```text
-/Users/gwongwangjae/home-search
+home-search/
 ├── docs/
 ├── apps/
 │   ├── admin/
@@ -90,12 +92,10 @@ disabled by default until its per-feature rollout gates pass.
   services.
 - `infra/`: Postgres/PostGIS, Docker Compose, monitoring, and env docs.
 
-`apps/ai/`와 `apps/chat-bff/`의 Slice 1 skeleton, AI dataset lifecycle, property
-`ai_read` 경계, grounded answer kernel, Slice 5의 Redis subject rate limit과
-browser-only IndexedDB 대화/UI, OpenAI Responses adapter와 부동산 골든 질문
-검증 CLI까지 구현되었다. 운영 `ai_read` 전체 골든과 승인된 live 대표 질문,
-signed JWT JSON/SSE 검증을 통과한 `complex_identity`, `recent_trade_lookup`,
-`price_trend`가 활성화되어 있다.
+`apps/ai/`와 `apps/chat-bff/`는 dataset lifecycle, property `ai_read` 경계,
+grounded answer kernel, Redis subject rate limit, browser-only IndexedDB 대화/UI와
+OpenAI Responses adapter를 제공한다. 현재 지원 범위는
+`CHATBOT_CAPABILITY_REGISTRY.md`, 공개 JSON/SSE 계약은 `CHATBOT_API_CONTRACT.md`를 따른다.
 public gateway는 기본 stack에 포함되지 않고 preflight를 통과한 opt-in
 chatbot overlay에서만 연결된다. 두 서비스는
 `AI_SERVICE_PLAN.md`를 따르며 property-data map/trade critical path에는 들어가지 않는다.
@@ -140,7 +140,20 @@ chatbot overlay에서만 연결된다. 두 서비스는
 36. [Budget Production 비용 보고서](reports/BUDGET_PRODUCTION_COST.md)
 37. [ADR 0011](adr/0011-budget-production-single-node-profile.md)
 
+## 디자인 작업 참고
+
+공개 웹 리디자인을 준비할 때는 [DESIGN.md](DESIGN.md)를 진입점으로 사용한다.
+구조를 선택하는 이유는 [디자인 판단의 개념](design/DESIGN_REASONING.md)에 정리한다.
+디자인 개념과 구현 규칙, [참고 조사](design/REFERENCE_RESEARCH.md),
+[현재 UI 감사](design/CURRENT_UI_AUDIT.md),
+[팔레트 비교](design/PALETTE_STUDY.html)를 연결한다.
+사용자 방향과 후보 값을 구분한 준비안이며 기존 API·동작 정본을 대체하지 않는다.
+
 ## Non-Negotiable Decisions
+
+Agent workflow, service-to-check routing, and approved-scope lookup are documented
+in [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md). This operational guide does not replace
+the product/API/data authorities listed above.
 
 - Main API URLs stay stable.
 - Backend behavior outside the map and trade-data surface is not migrated

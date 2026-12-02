@@ -170,7 +170,7 @@ class RtmsApartmentTradeClientTest {
                 .build();
         RtmsPublicApartmentTradeClient client = new RtmsPublicApartmentTradeClient(restClient, properties, parser);
 
-        assertThatThrownBy(() -> client.fetch(new RtmsApartmentTradeRequest("11680", "202512", 1)))
+        assertThatThrownBy(() -> client.fetchPage(new RtmsApartmentTradeRequest("11680", "202512", 1)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("APT_SERVICE_KEY");
     }
@@ -189,7 +189,8 @@ class RtmsApartmentTradeClientTest {
                                 "https://api.example.test/rtms?_type=json&serviceKey=DUMMY&LAWD_CD=11680&DEAL_YMD=202512&pageNo=4&numOfRows=100"))
                 .andRespond(withSuccess(jsonPayload("11680-777"), MediaType.APPLICATION_JSON));
 
-        OpenApiTradeIngestBatch batch = client.fetch(new RtmsApartmentTradeRequest("11680", "202512", 4));
+        OpenApiTradeIngestBatch batch = client.fetchPage(new RtmsApartmentTradeRequest("11680", "202512", 4))
+                .batch();
 
         assertThat(batch.pageNo()).isEqualTo(4);
         assertThat(batch.items())
@@ -213,7 +214,7 @@ class RtmsApartmentTradeClientTest {
                                 "https://api.example.test/rtms?_type=json&serviceKey=abc%2Fdef%2Bghi%3D&LAWD_CD=11680&DEAL_YMD=202512&pageNo=1&numOfRows=100"))
                 .andRespond(withSuccess(jsonPayload("11680-777"), MediaType.APPLICATION_JSON));
 
-        client.fetch(new RtmsApartmentTradeRequest("11680", "202512", 1));
+        client.fetchPage(new RtmsApartmentTradeRequest("11680", "202512", 1));
 
         server.verify();
     }

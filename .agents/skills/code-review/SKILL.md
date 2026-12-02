@@ -3,65 +3,40 @@ name: code-review
 description: Review Home Search diffs, gate reviews, PRs, and completion evidence findings-first for correctness, public API compatibility, data safety, frontend map usability, security, missing tests. Use for "code review", "gate review", "PR review", "reviewer findings", "final self-review", "리뷰", "짧은 리뷰", "게이트 리뷰", "PR 리뷰", "지적사항", "검증 공백". Do not use for root-cause debugging or RED planning; route failures to systematic-debugging and RED questions to tdd/tdd-guide.
 ---
 
+# Code Review
 
-# Code Review Skill
+Review the diff and relevant evidence under `AGENTS.md` and
+`docs/AGENT_WORKFLOW.md`. Focus on correctness, API compatibility, data safety,
+security, and missing behavior protection. A cleanup review also checks that
+removed code has no required caller and that consolidation preserves meaning.
+Judge cleanup by a readable use-case flow and fewer places to change the same
+rule, not deleted lines. Keep distinct failure and transaction boundaries explicit.
 
-Use this skill for review requests or final self-review after implementation.
+## Review
 
-## Routes From Gate/PR
+- Trace changed decisions, boundary inputs, error paths, and callers.
+- Preserve URL/field/type/unit/error contracts; use the owning API document.
+- Check raw-first durability, dedupe, failure queryability, stored state and
+  `complex_id` semantics where affected.
+- Check map usability, abort/stale handling, and independent feature failure
+  where affected. Do not require UI changes or new state merely for cleanup.
+- Review security on the changed surface. PRs include `보안 영향` and
+  `security-audit: 지적사항 = none|listed` with scope; conversation reviews stay concise.
+- Request tests for concrete behavior gaps, not every function, enum, option,
+  extracted file, or formatting change. Do not restore implementation-copy
+  tests solely to reach a count or coverage number.
+- Check that new runners and verification tools serve a current recurring use.
+  One-time execution evidence belongs in the PR, not a permanent CLI and a
+  dedicated test suite. Keep regression protection in the owning behavior tests.
 
-- Use this skill for local final self-review, gate review, PR review, reviewer
-  findings triage, completion evidence review, and `검증 공백` checks.
-- This skill reviews the diff and evidence. It does not replace `reviewer` when
-  a read-only subagent is available and explicitly requested or allowed.
-- Route failing commands, hook blocks, CI failures, runtime bugs, and API
-  reproduction work to `systematic-debugging`.
-- Route First RED validity, expected RED failure, public seam, or minimum GREEN
-  questions to `tdd` or `tdd-guide`.
+## Evidence And Output
 
-## Format
+Distinguish static review from executed verification. A read-only review may
+report no findings while clearly stating unrun checks; this does not establish
+completion. Reuse valid passing results. Reviewers need not rerun the whole gate
+or create a second report. Completion still requires the affected checks.
 
-Findings first. Each finding includes severity, file/line, problem, impact, and required fix.
-
-Use Korean-first labels for user-facing review output:
-
-- 지적사항.
-- 검증 근거 확인.
-- 검증 공백.
-- 잔여 위험.
-
-Severity:
-
-- 치명(Critical).
-- 높음(High).
-- 중간(Medium).
-- 낮음(Low).
-
-## Review Axes
-
-- Correctness: logic, boundary conditions, and error paths in the changed
-  code. Verify claims against the diff and executed commands, not the
-  description of the change.
-- Public API compatibility: URL, method, request/response field names, types,
-  units, and error shape against the current `docs/API_CONTRACT.md` text.
-- Data safety: raw-first ordering, duplicate-safe ingest, failed-match
-  queryability, the `complex_id` relation, and migration reversibility.
-- Frontend map usability: the map stays usable on API failure, adapters keep
-  canonical contract fields, and loading/empty/error states are covered.
-- Security/secrets: no keys, tokens, or access codes in source, fixtures, or
-  logs. Route anything deeper than a surface check to `security-audit`.
-- Missing tests: changed behavior without a test at the right seam. Name the
-  missing test concretely. Repository/Flyway/PostGIS seams run under
-  `persistenceTest`, not plain `test` — a GREEN `test` run does not cover them.
-
-## Evidence Rule
-
-Do not report a passing review while required verification commands are
-unrun. List every unrun command under `검증 공백` with the reason, and treat
-"tests exist" claims as unverified until the run output is shown.
-
-## Rules
-
-- Report style-only comments only when they violate a documented rule or carry real risk.
-- If there are no findings, say so clearly in Korean and mention remaining test gaps or residual risk.
-- Public API, DB, and ingest invariant risks take priority over style.
+Report confirmed findings first: severity, location, impact, and a concrete
+fix. Separate pre-existing issues and unconfirmed suspicions. With no findings,
+a short Korean statement plus material verification gaps is sufficient.
+Do not expand style preferences into new layers, helpers, documents, or tests.

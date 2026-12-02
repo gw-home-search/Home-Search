@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.home.application.auth.RefreshTokenService;
 import com.home.application.auth.port.AccessTokenIssuer;
 import com.home.application.favorite.FavoriteService;
+import com.home.application.user.OAuthLoginService;
 import com.home.domain.user.OAuthProvider;
 import com.home.domain.user.UserProfile;
 import com.home.domain.user.favorite.FavoriteLimitReachedException;
@@ -24,7 +25,6 @@ import com.home.security.jwt.JwtIssueRequest;
 import com.home.security.jwt.Rs256JwtCodec;
 import com.home.security.jwt.RsaPemKeys;
 import com.home.user.UserServiceApplication;
-import com.home.user.oauth.OAuthLoginFacade;
 import com.home.user.oauth.OAuthProfile;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
@@ -129,7 +129,7 @@ class UserPersistenceConcurrencyTest {
     }
 
     @Autowired
-    OAuthLoginFacade login;
+    OAuthLoginService login;
 
     @Autowired
     RefreshTokenService refresh;
@@ -149,10 +149,10 @@ class UserPersistenceConcurrencyTest {
     @Test
     void serializesFirstLoginAndAllowsExactlyOneRefreshRotation() throws Exception {
         try (var executor = Executors.newFixedThreadPool(2)) {
-            Callable<Long> loginTask = () -> login.login(
-                            OAuthProvider.KAKAO,
-                            new OAuthProfile("concurrent-subject", new UserProfile("동시 사용자", null, null)))
-                    .userId();
+            Callable<Long> loginTask =
+                    () -> login.login(new OAuthProfile("concurrent-subject", new UserProfile("동시 사용자", null, null))
+                                    .toLoginCommand(OAuthProvider.KAKAO))
+                            .userId();
             var firstLogin = executor.submit(loginTask);
             var secondLogin = executor.submit(loginTask);
             long firstId = firstLogin.get();
@@ -181,8 +181,8 @@ class UserPersistenceConcurrencyTest {
 
     @Test
     void replacesAndRevokesTheSingleActiveRefreshToken() {
-        var user = login.login(
-                OAuthProvider.GOOGLE, new OAuthProfile("refresh-replace-user", new UserProfile("교체 사용자", null, null)));
+        var user = login.login(new OAuthProfile("refresh-replace-user", new UserProfile("교체 사용자", null, null))
+                .toLoginCommand(OAuthProvider.GOOGLE));
         String replaced = refresh.issue(user.userId()).rawToken();
         String active = refresh.issue(user.userId()).rawToken();
 
@@ -208,8 +208,8 @@ class UserPersistenceConcurrencyTest {
     @Test
     void enforcesUserJwtAndDenyAllThroughSecurityChain() throws Exception {
         var user = login.login(
-                OAuthProvider.GOOGLE,
-                new OAuthProfile("security-chain-user", new UserProfile("보안 사용자", "hidden@example.com", null)));
+                new OAuthProfile("security-chain-user", new UserProfile("보안 사용자", "hidden@example.com", null))
+                        .toLoginCommand(OAuthProvider.GOOGLE));
         String accessToken = accessTokens.issue(user.userId());
 
         mockMvc.perform(get("/api/v1/users/me"))
@@ -253,8 +253,8 @@ class UserPersistenceConcurrencyTest {
 
     @Test
     void rotatesRefreshOnlyForAllowedOriginThroughSecurityChain() throws Exception {
-        var user = login.login(
-                OAuthProvider.NAVER, new OAuthProfile("refresh-chain-user", new UserProfile("갱신 사용자", null, null)));
+        var user = login.login(new OAuthProfile("refresh-chain-user", new UserProfile("갱신 사용자", null, null))
+                .toLoginCommand(OAuthProvider.NAVER));
         String raw = refresh.issue(user.userId()).rawToken();
 
         mockMvc.perform(post("/auth/access")
@@ -275,10 +275,10 @@ class UserPersistenceConcurrencyTest {
 
     @Test
     void favoriteApiUsesJwtUserOnlyAndKeepsCorsOnAuthenticationFailure() throws Exception {
-        var first = login.login(
-                OAuthProvider.GOOGLE, new OAuthProfile("favorite-user-a", new UserProfile("관심 사용자 A", null, null)));
-        var second = login.login(
-                OAuthProvider.GOOGLE, new OAuthProfile("favorite-user-b", new UserProfile("관심 사용자 B", null, null)));
+        var first = login.login(new OAuthProfile("favorite-user-a", new UserProfile("관심 사용자 A", null, null))
+                .toLoginCommand(OAuthProvider.GOOGLE));
+        var second = login.login(new OAuthProfile("favorite-user-b", new UserProfile("관심 사용자 B", null, null))
+                .toLoginCommand(OAuthProvider.GOOGLE));
         String firstToken = accessTokens.issue(first.userId());
         String secondToken = accessTokens.issue(second.userId());
 
@@ -323,9 +323,9 @@ class UserPersistenceConcurrencyTest {
 
     @Test
     void insightSubscriptionAndInboxRequireJwtAndUseOnlyItsUserId() throws Exception {
-        var user = login.login(
-                OAuthProvider.GOOGLE,
-                new OAuthProfile("insight-user", new UserProfile("인사이트 사용자", "insight@example.com", null)));
+        var user =
+                login.login(new OAuthProfile("insight-user", new UserProfile("인사이트 사용자", "insight@example.com", null))
+                        .toLoginCommand(OAuthProvider.GOOGLE));
         String accessToken = accessTokens.issue(user.userId());
         String body = """
                 {
@@ -374,8 +374,8 @@ class UserPersistenceConcurrencyTest {
 
     @Test
     void serializesConcurrentFavoriteAtTheTwoHundredItemLimit() throws Exception {
-        var user = login.login(
-                OAuthProvider.NAVER, new OAuthProfile("favorite-limit-user", new UserProfile("한도 사용자", null, null)));
+        var user = login.login(new OAuthProfile("favorite-limit-user", new UserProfile("한도 사용자", null, null))
+                .toLoginCommand(OAuthProvider.NAVER));
         jdbc.sql(
                         "INSERT INTO users.favorite_complex(user_id,complex_id,saved_at) SELECT :userId, value, now() FROM generate_series(1,199) value")
                 .param("userId", user.userId())

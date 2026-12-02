@@ -7,31 +7,8 @@ import java.util.List;
 import java.util.Set;
 
 public final class BuildingProfileRatioCalculator {
+    public static final BigDecimal RATIO_TOLERANCE = new BigDecimal("0.01");
     private static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
-
-    public BuildingProfileCalculatedRatios calculate(
-            BigDecimal consensusPlatArea, List<BuildingProfileAreaContribution> titles, boolean completeTitleSet) {
-        List<BuildingProfileAreaContribution> safe = titles == null ? List.of() : List.copyOf(titles);
-        if (!completeTitleSet || consensusPlatArea == null || consensusPlatArea.signum() <= 0 || safe.isEmpty()) {
-            return new BuildingProfileCalculatedRatios(null, null, false);
-        }
-        Set<String> keys = new HashSet<>();
-        BigDecimal architectural = BigDecimal.ZERO;
-        BigDecimal floorEstimate = BigDecimal.ZERO;
-        for (BuildingProfileAreaContribution title : safe) {
-            if (!keys.add(title.managementKey())
-                    || title.architecturalArea() == null
-                    || title.floorRatioEstimateArea() == null) {
-                return new BuildingProfileCalculatedRatios(null, null, false);
-            }
-            architectural = architectural.add(title.architecturalArea());
-            floorEstimate = floorEstimate.add(title.floorRatioEstimateArea());
-        }
-        return new BuildingProfileCalculatedRatios(
-                architectural.multiply(ONE_HUNDRED).divide(consensusPlatArea, MathContext.DECIMAL128),
-                floorEstimate.multiply(ONE_HUNDRED).divide(consensusPlatArea, MathContext.DECIMAL128),
-                true);
-    }
 
     public BigDecimal buildingCoverageRatio(
             BigDecimal consensusPlatArea, List<BuildingProfileAreaContribution> titles, boolean completeTitleSet) {

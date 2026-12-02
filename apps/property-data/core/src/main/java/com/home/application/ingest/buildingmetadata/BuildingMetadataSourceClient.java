@@ -9,18 +9,4 @@ public interface BuildingMetadataSourceClient {
     default boolean isConfigured() {
         return true;
     }
-
-    static BuildingMetadataSourceClient noop() {
-        return new BuildingMetadataSourceClient() {
-            @Override
-            public BuildingMetadataSourceResponse fetch(BuildingMetadataSourceKind sourceKind, String pnu) {
-                throw new IllegalStateException("building metadata source client is not configured");
-            }
-
-            @Override
-            public boolean isConfigured() {
-                return false;
-            }
-        };
-    }
 }

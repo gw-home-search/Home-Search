@@ -35,6 +35,7 @@ export function useRegionExplorer({
   const lastRegionSelection = useRef<{
     region: RegionTrailItem;
     parentTrail: RegionTrailItem[];
+    mapLevel: number;
   } | null>(null);
   const regionPending = useRef(false);
 
@@ -47,7 +48,7 @@ export function useRegionExplorer({
   }, [initialRegionLoad]);
 
   function loadRootRegions() {
-    if (regionPending.current) return;
+    if (regionPending.current && lastRegionSelection.current == null) return;
     lastRegionSelection.current = null;
     regionPending.current = true;
     const requestSeq = regionRequestSeq.current + 1;
@@ -97,13 +98,13 @@ export function useRegionExplorer({
   }
 
   function loadRegion(region: RegionTrailItem, parentTrail: RegionTrailItem[], mapLevelOverride?: number) {
-    if (regionPending.current) return;
-    lastRegionSelection.current = { region, parentTrail };
+    if (regionPending.current && lastRegionSelection.current?.region.id === region.id) return;
     regionPending.current = true;
     const requestSeq = regionRequestSeq.current + 1;
     regionRequestSeq.current = requestSeq;
     const nextTrail = [...parentTrail, region];
     const nextMapLevel = mapLevelOverride ?? regionFocusLevel(nextTrail.length);
+    lastRegionSelection.current = { region, parentTrail, mapLevel: nextMapLevel };
     setRegionState('loading');
     setRegionError(null);
     fetchRegionDetail(region.id)
@@ -164,7 +165,7 @@ export function useRegionExplorer({
     retryRegion: () => {
       if (regionPending.current) return;
       const selection = lastRegionSelection.current;
-      if (selection) loadRegion(selection.region, selection.parentTrail);
+      if (selection) loadRegion(selection.region, selection.parentTrail, selection.mapLevel);
       else loadRootRegions();
     },
     rootRegions,

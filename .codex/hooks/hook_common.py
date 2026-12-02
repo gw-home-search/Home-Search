@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-FALLBACK_REPO_ROOT = Path("/Users/gwongwangjae/home-search")
+FALLBACK_REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def load_payload() -> dict[str, Any]:

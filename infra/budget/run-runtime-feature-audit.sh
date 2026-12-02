@@ -7,12 +7,10 @@ release_tag="${1:?release tag is required}"
 commit_sha="${2:?commit SHA is required}"
 rtms_first_id="${3:?first RTMS execution id is required}"
 rtms_repeat_id="${4:?repeat RTMS execution id is required}"
-news_bootstrap_id="${5:?news bootstrap request id is required}"
-review_set_id="${6:?news review set id is required}"
 
 [[ "${release_tag}" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
 [[ "${commit_sha}" =~ ^[0-9a-f]{40}$ ]]
-for id in "${rtms_first_id}" "${rtms_repeat_id}" "${news_bootstrap_id}" "${review_set_id}"; do
+for id in "${rtms_first_id}" "${rtms_repeat_id}"; do
   [[ "${id}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
 done
 for name in HOME_BACKUP_PGHOST HOME_BACKUP_PGPORT HOME_BACKUP_PGUSER HOME_BACKUP_PGPASSWORD HOME_RUNTIME_AUDIT_S3_URI; do
@@ -79,41 +77,6 @@ SELECT json_build_object(
 );
 SQL
 
-news_checks="${tmp_dir}/news-checks.json"
-psql_readonly -v bootstrap_id="BOOTSTRAP:${news_bootstrap_id}" -v review_id="${review_set_id}" >"${news_checks}" <<'SQL'
-WITH bootstrap AS (
-    SELECT * FROM public.market_news_collection_execution WHERE request_id = :'bootstrap_id'
-), current_snapshots AS (
-    SELECT snapshot_id, scope_type, region_code, item_count
-    FROM public.market_news_snapshot
-    WHERE build_status = 'PUBLISHED'
-), raw_first_violations AS (
-    SELECT count(*) AS count
-    FROM current_snapshots snapshot
-    JOIN public.market_news_snapshot_item item USING (snapshot_id)
-    JOIN public.market_news_article article USING (article_id)
-    WHERE NOT EXISTS (
-      SELECT 1 FROM public.market_news_raw_item raw
-      WHERE raw.article_id = article.article_id AND raw.received_at <= article.created_at
-    )
-)
-SELECT json_build_object(
-  'bootstrap_execution_count', (SELECT count(*) FROM bootstrap),
-  'bootstrap_terminal', (SELECT count(*) = 1 AND bool_and(state = 'COMPLETED' OR (state = 'PARTIAL' AND bootstrap_truncated)) FROM bootstrap),
-  'provider_failures', coalesce((SELECT sum(failed_work_unit_count) FROM bootstrap), 0),
-  'bootstrap_raw_item_count', coalesce((SELECT sum(raw_item_count) FROM bootstrap), 0),
-  'bootstrap_article_count', coalesce((SELECT sum(article_count) FROM bootstrap), 0),
-  'scope_snapshot_count', (SELECT count(*) FROM current_snapshots),
-  'nation_item_count', coalesce((SELECT max(item_count) FROM current_snapshots WHERE scope_type = 'NATIONWIDE'), 0),
-  'seoul_item_count', coalesce((SELECT max(item_count) FROM current_snapshots WHERE scope_type = 'SIDO' AND region_code = '11'), 0),
-  'raw_first_violations', (SELECT count FROM raw_first_violations),
-  'duplicate_articles', (SELECT count(*) FROM (SELECT provider, canonical_url_hash FROM public.market_news_article GROUP BY provider, canonical_url_hash HAVING count(*) > 1) duplicate),
-  'invalid_titles_or_urls', (SELECT count(*) FROM public.market_news_article WHERE nullif(btrim(title), '') IS NULL OR nullif(btrim(public_url), '') IS NULL),
-  'quality_review_count', (SELECT count(*) FROM public.market_news_quality_review_set WHERE review_set_id = :'review_id'::uuid AND policy_version = 'NEWS_V5'),
-  'quality_snapshot_count', coalesce((SELECT source_snapshot_count FROM public.market_news_quality_review_set WHERE review_set_id = :'review_id'::uuid AND policy_version = 'NEWS_V5'), 0)
-);
-SQL
-
 rtms_evidence="${tmp_dir}/rtms-catchup.json"
 jq -n --arg tag "${release_tag}" --arg sha "${commit_sha}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --arg execution_id "manual-catchup:${rtms_first_id}" --slurpfile audit "${rtms_checks}" '
@@ -133,25 +96,6 @@ jq -n --arg tag "${release_tag}" --arg sha "${commit_sha}" --arg created_at "$(d
       seoul_rolling_item_count:$a.seoul_rolling_item_count},redactions_applied:true
   }' >"${rtms_evidence}"
 
-news_evidence="${tmp_dir}/news-bootstrap.json"
-jq -n --arg tag "${release_tag}" --arg sha "${commit_sha}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  --slurpfile audit "${news_checks}" '
-  ($audit[0]) as $a | {
-    status:(if $a.bootstrap_execution_count == 1 and $a.bootstrap_terminal and $a.provider_failures == 0
-      and $a.bootstrap_raw_item_count > 0 and $a.bootstrap_article_count > 0 and $a.scope_snapshot_count == 18
-      and $a.nation_item_count > 0 and $a.seoul_item_count > 0 and $a.raw_first_violations == 0
-      and $a.duplicate_articles == 0 and $a.invalid_titles_or_urls == 0
-      and $a.quality_review_count == 1 and $a.quality_snapshot_count == 18
-      then "pass" else "fail" end),
-    release_tag:$tag,commit_sha:$sha,created_at:$created_at,
-    checks:{provider_failures:$a.provider_failures,scope_snapshot_count:$a.scope_snapshot_count,
-      nation_non_empty:($a.nation_item_count > 0),seoul_non_empty:($a.seoul_item_count > 0),
-      raw_first:($a.raw_first_violations == 0),duplicate_articles:$a.duplicate_articles,
-      quality_policy:(if $a.quality_review_count == 1 then "NEWS_V5" else "invalid" end),
-      quality_snapshot_count:$a.quality_snapshot_count},redactions_applied:true
-  }' >"${news_evidence}"
-
 prefix="${HOME_RUNTIME_AUDIT_S3_URI}/${release_tag}"
 aws s3 cp "${rtms_evidence}" "${prefix}/rtms-catchup.json" --sse aws:kms --sse-kms-key-id alias/aws/s3 --only-show-errors
-aws s3 cp "${news_evidence}" "${prefix}/news-bootstrap.json" --sse aws:kms --sse-kms-key-id alias/aws/s3 --only-show-errors
-echo '상태: Complete - RTMS와 뉴스 read-only 감사 증거를 저장했습니다.'
+echo '상태: Complete - RTMS read-only 감사 결과를 저장했습니다.'

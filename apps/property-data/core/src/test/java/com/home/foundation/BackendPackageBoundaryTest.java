@@ -1,13 +1,7 @@
 package com.home.foundation;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.home.application.boundaryfixture.ForbiddenApplicationFixture;
-import com.home.domain.boundaryfixture.ForbiddenDomainFixture;
-import com.home.infrastructure.persistence.boundaryfixture.ForbiddenJpaPersistenceFixture;
-import com.home.infrastructure.persistence.boundaryfixture.JdbcPersistenceFixture;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
@@ -85,25 +79,5 @@ class BackendPackageBoundaryTest {
         JDBC_PERSISTENCE_BOUNDARY.check(productionClasses);
         EXTERNAL_ADAPTER_BOUNDARY.check(productionClasses);
         EXISTING_PUBLIC_READS_DO_NOT_DEPEND_ON_INSIGHT.check(productionClasses);
-    }
-
-    @Test
-    @DisplayName("domain과 application의 forbidden dependency fixture를 거부한다")
-    void roleRulesRejectForbiddenDependencyFixtures() {
-        JavaClasses domainFixture = new ClassFileImporter().importClasses(ForbiddenDomainFixture.class);
-        JavaClasses applicationFixture = new ClassFileImporter().importClasses(ForbiddenApplicationFixture.class);
-
-        assertThatThrownBy(() -> DOMAIN_BOUNDARY.check(domainFixture)).isInstanceOf(AssertionError.class);
-        assertThatThrownBy(() -> APPLICATION_BOUNDARY.check(applicationFixture)).isInstanceOf(AssertionError.class);
-    }
-
-    @Test
-    @DisplayName("현재 persistence는 JDBC를 허용하지만 JPA fixture는 거부한다")
-    void persistenceAllowsJdbcButRejectsJpaFixture() {
-        JavaClasses jdbcFixture = new ClassFileImporter().importClasses(JdbcPersistenceFixture.class);
-        JavaClasses jpaFixture = new ClassFileImporter().importClasses(ForbiddenJpaPersistenceFixture.class);
-
-        assertThatCode(() -> JDBC_PERSISTENCE_BOUNDARY.check(jdbcFixture)).doesNotThrowAnyException();
-        assertThatThrownBy(() -> JDBC_PERSISTENCE_BOUNDARY.check(jpaFixture)).isInstanceOf(AssertionError.class);
     }
 }

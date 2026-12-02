@@ -10,6 +10,7 @@ import com.home.domain.user.insight.InsightSubscription;
 import java.sql.DriverManager;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -54,7 +55,10 @@ class JdbcInsightRepositoryTest {
             var runtime = new DriverManagerDataSource(url, "home_search_user_runtime", "runtime-test-only");
             var jdbc = JdbcClient.create(runtime);
             long userId = insertUser(url);
-            Instant now = Instant.parse("2026-07-25T03:00:00Z");
+            OffsetDateTime databaseNow = jdbc.sql("SELECT CURRENT_TIMESTAMP")
+                    .query(OffsetDateTime.class)
+                    .single();
+            Instant now = databaseNow.toInstant();
             new JdbcInsightSubscriptionRepository(jdbc)
                     .save(new InsightSubscription(userId, true, false, false, true, List.of("11")), null, now);
             var repository = new JdbcInsightEventRepository(jdbc);
@@ -106,8 +110,8 @@ class JdbcInsightRepositoryTest {
                         """)
                     .param("inboxId", expiredInboxId)
                     .param("userId", userId)
-                    .param("createdAt", java.time.OffsetDateTime.parse("2026-04-01T03:00:00Z"))
-                    .param("expiresAt", java.time.OffsetDateTime.parse("2026-07-24T03:00:00Z"))
+                    .param("createdAt", databaseNow.minusDays(115))
+                    .param("expiresAt", databaseNow.minusDays(1))
                     .update();
             jdbc.sql("""
                         INSERT INTO users.event_consumer_inbox(
@@ -119,9 +123,9 @@ class JdbcInsightRepositoryTest {
                             :receivedAt, :processedAt, :expiresAt
                         )
                         """)
-                    .param("receivedAt", java.time.OffsetDateTime.parse("2026-05-01T03:00:00Z"))
-                    .param("processedAt", java.time.OffsetDateTime.parse("2026-05-01T03:00:00Z"))
-                    .param("expiresAt", java.time.OffsetDateTime.parse("2026-07-24T03:00:00Z"))
+                    .param("receivedAt", databaseNow.minusDays(85))
+                    .param("processedAt", databaseNow.minusDays(85))
+                    .param("expiresAt", databaseNow.minusDays(1))
                     .update();
 
             var page = new JdbcInsightInboxRepository(jdbc).list(userId, 0, 20);

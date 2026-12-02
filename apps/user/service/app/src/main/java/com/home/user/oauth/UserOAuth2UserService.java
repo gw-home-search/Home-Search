@@ -1,5 +1,6 @@
 package com.home.user.oauth;
 
+import com.home.application.user.OAuthLoginService;
 import com.home.domain.user.OAuthProvider;
 import java.util.Collection;
 import java.util.Map;
@@ -14,10 +15,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class UserOAuth2UserService implements OAuth2UserService<OAuth2UserRequest, OAuth2User> {
     private final DefaultOAuth2UserService delegate = new DefaultOAuth2UserService();
-    private final OAuthLoginFacade facade;
+    private final OAuthLoginService loginService;
 
-    public UserOAuth2UserService(OAuthLoginFacade facade) {
-        this.facade = facade;
+    public UserOAuth2UserService(OAuthLoginService loginService) {
+        this.loginService = loginService;
     }
 
     @Override
@@ -33,7 +34,7 @@ public class UserOAuth2UserService implements OAuth2UserService<OAuth2UserReques
             provider = OAuthProvider.NAVER;
             profile = OAuthProfileMapping.map(() -> new NaverOAuth2ProfileMapper().map(source.getAttributes()));
         } else throw new OAuth2AuthenticationException("unsupported_provider");
-        long userId = facade.login(provider, profile).userId();
+        long userId = loginService.login(profile.toLoginCommand(provider)).userId();
         return new Principal(source, userId);
     }
 

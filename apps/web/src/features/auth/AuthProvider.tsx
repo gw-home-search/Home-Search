@@ -16,12 +16,9 @@ import {
 
 type AuthContextValue = {
   authenticatedRequest(path: string, init?: RequestInit, target?: 'user' | 'public'): Promise<Response>;
-  closeDialog(): void;
   currentUser: CurrentUser | null;
   dialogError: UserFeedbackId | null;
-  isDialogOpen: boolean;
   isLoggingOut: boolean;
-  login(provider: OAuthProvider): void;
   logout(): Promise<void>;
   notice: string | null;
   openDialog(trigger?: HTMLElement): void;
@@ -149,8 +146,6 @@ export function AuthProvider({
     setDialogError(null);
     try {
       await authClient.logout();
-      setCurrentUser(null);
-      setStatus('anonymous');
     } catch {
       setDialogError('LOGOUT_FAILED');
       setNotice(getUserFeedback('LOGOUT_FAILED').title);
@@ -178,18 +173,15 @@ export function AuthProvider({
 
   const value = useMemo<AuthContextValue>(() => ({
     authenticatedRequest,
-    closeDialog,
     currentUser,
     dialogError,
-    isDialogOpen,
     isLoggingOut,
-    login,
     logout,
     notice,
     openDialog,
     retry,
     status,
-  }), [authenticatedRequest, closeDialog, currentUser, dialogError, isDialogOpen, isLoggingOut, login, logout, notice, openDialog, retry, status]);
+  }), [authenticatedRequest, currentUser, dialogError, isLoggingOut, logout, notice, openDialog, retry, status]);
 
   return (
     <AuthContext.Provider value={value}>

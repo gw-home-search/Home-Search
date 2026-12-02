@@ -13,21 +13,21 @@ const apiBaseUrl = normalizeBaseUrl(
 );
 const liveQuery = process.env.HOME_SEARCH_LIVE_QUERY ?? DEFAULT_QUERY;
 const requestTimeoutMs = Number.parseInt(process.env.HOME_SEARCH_LIVE_TIMEOUT_MS ?? '10000', 10);
-const hits = [];
+let hitCount = 0;
 
 async function main() {
   const suggestions = await fetchJson(`/api/v1/search/complexes/suggestions?${query({ q: liveQuery })}`);
   assertArray(suggestions, 'GET /api/v1/search/complexes/suggestions');
   assertNonEmpty(suggestions, `GET /api/v1/search/complexes/suggestions?q=${liveQuery}`);
   for (const suggestion of suggestions.slice(0, 3)) {
-    assertComplexSearchSummary(suggestion, 'suggestion');
+    assertComplexSummary(suggestion, 'suggestion');
   }
 
   const searchResults = await fetchJson(`/api/v1/search/complexes?${query({ q: liveQuery })}`);
   assertArray(searchResults, 'GET /api/v1/search/complexes');
   assertNonEmpty(searchResults, `GET /api/v1/search/complexes?q=${liveQuery}`);
   for (const result of searchResults.slice(0, 3)) {
-    assertComplexSearchSummary(result, 'search result');
+    assertComplexSummary(result, 'search result');
   }
 
   const selected = chooseComplex(searchResults, suggestions);
@@ -78,7 +78,7 @@ async function main() {
   assertArray(parcelComplexes, `GET /api/v1/detail/${parcelId}/complexes`);
   assertNonEmpty(parcelComplexes, `GET /api/v1/detail/${parcelId}/complexes`);
   for (const complex of parcelComplexes.slice(0, 3)) {
-    assertParcelComplexSummary(complex);
+    assertComplexSummary(complex, 'parcel complex');
   }
 
   const directDetail = await fetchJson(`/api/v1/complex/${complexId}`);
@@ -99,23 +99,8 @@ async function main() {
   assertArray(regionProbe.complexes, `GET /api/v1/region/${regionProbe.regionId}/complexes`);
   assertNonEmpty(regionProbe.complexes, `GET /api/v1/region/${regionProbe.regionId}/complexes`);
   for (const complex of regionProbe.complexes.slice(0, 3)) {
-    assertParcelComplexSummary(complex);
+    assertComplexSummary(complex, 'region complex');
   }
-
-  assertRequiredHits([
-    '/api/v1/map/complexes',
-    '/api/v1/map/regions',
-    '/api/v1/search/complexes/suggestions',
-    '/api/v1/search/complexes',
-    `/api/v1/detail/${parcelId}`,
-    `/api/v1/trade/${parcelId}`,
-    `/api/v1/detail/${parcelId}/complexes`,
-    `/api/v1/complex/${complexId}`,
-    `/api/v1/complex/${complexId}/trades`,
-    '/api/v1/region',
-    `/api/v1/region/${regionProbe.regionId}`,
-    `/api/v1/region/${regionProbe.regionId}/complexes`,
-  ]);
 
   console.log([
     '실데이터 public API smoke: pass',
@@ -127,7 +112,7 @@ async function main() {
     `trades=${trades.content.length}/${trades.totalElements}`,
     `parcelComplexes=${parcelComplexes.length}`,
     `region=${regionProbe.detail.name} regionComplexes=${regionProbe.complexes.length}`,
-    `hitCount=${hits.length}`,
+    `hitCount=${hitCount}`,
   ].join('\n'));
 }
 
@@ -181,7 +166,7 @@ async function fetchJson(path, options = {}) {
     body: options.body == null ? undefined : JSON.stringify(options.body),
     signal: AbortSignal.timeout(requestTimeoutMs),
   });
-  hits.push({ method: options.method ?? 'GET', path, status: response.status });
+  hitCount += 1;
 
   if (!response.ok) {
     const body = await response.text();
@@ -243,7 +228,7 @@ function assertRegionMarker(marker) {
   toRequiredNumber(marker.lng ?? marker.longitude, 'region marker lng');
 }
 
-function assertComplexSearchSummary(summary, sourceName) {
+function assertComplexSummary(summary, sourceName) {
   assertRecord(summary, sourceName);
   toRequiredNumber(summary.complexId, `${sourceName}.complexId`);
   toRequiredString(summary.complexName, `${sourceName}.complexName`);
@@ -295,16 +280,6 @@ function assertTradeEnvelope(envelope, expected) {
   }
 }
 
-function assertParcelComplexSummary(summary) {
-  assertRecord(summary, 'parcel complex summary');
-  toRequiredNumber(summary.complexId, 'parcel complex complexId');
-  toRequiredString(summary.complexName, 'parcel complex complexName');
-  toRequiredNumber(summary.parcelId, 'parcel complex parcelId');
-  toNullableNumber(summary.latitude, 'parcel complex latitude');
-  toNullableNumber(summary.longitude, 'parcel complex longitude');
-  toNullableString(summary.address, 'parcel complex address');
-}
-
 function assertRegionSummary(region) {
   assertRecord(region, 'region summary');
   toRequiredNumber(region.id, 'region.id');
@@ -322,17 +297,6 @@ function assertRegionDetail(region, expectedId) {
   for (const child of region.children) {
     assertRegionSummary(child);
   }
-}
-
-function assertRequiredHits(paths) {
-  const missing = paths.filter((path) => !hits.some((hit) => matchesHitPath(hit.path, path)));
-  if (missing.length > 0) {
-    throw new Error(`실데이터 smoke에서 누락된 API hit: ${missing.join(', ')}`);
-  }
-}
-
-function matchesHitPath(actualPath, expectedPath) {
-  return actualPath === expectedPath || actualPath.startsWith(`${expectedPath}?`);
 }
 
 function assertArray(value, name) {

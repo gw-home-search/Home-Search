@@ -17,7 +17,6 @@ import com.home.application.insight.generation.MarketInsightBuildRepository;
 import com.home.application.insight.generation.MarketInsightDailyBuildService;
 import com.home.application.insight.generation.MarketInsightRolling7dBuildService;
 import com.home.application.insight.generation.MarketInsightSourceExecution;
-import com.home.application.insight.generation.MarketInsightWeeklyBuildService;
 import com.home.application.insight.read.InvalidInsightQueryException;
 import com.home.application.insight.read.MarketInsightQueryService;
 import com.home.application.insight.read.MarketInsightReadRepository;
@@ -28,7 +27,6 @@ import com.home.domain.insight.MarketInsightBuildStatus;
 import com.home.domain.insight.MarketInsightCoverage;
 import com.home.domain.insight.MarketInsightDataStatus;
 import com.home.domain.insight.MarketInsightMetricType;
-import com.home.domain.insight.MarketInsightPeriodType;
 import com.home.domain.insight.MarketInsightRejectionReason;
 import com.home.domain.insight.MarketInsightScopeType;
 import com.home.domain.insight.MarketInsightTradeStatus;
@@ -39,7 +37,6 @@ import com.home.domain.insight.RtmsCollectionWorkUnitState;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -100,46 +97,6 @@ class MarketInsightApplicationServicesTest {
         assertThat(published.published()).isTrue();
         assertThat(published.rejectionReason()).isNull();
         assertThatThrownBy(() -> service.build(null)).isInstanceOf(NullPointerException.class);
-    }
-
-    @Test
-    @DisplayName("weekly build는 ISO Monday의 완전한 7개 DAILY execution만 발행한다")
-    void weeklyBuildRequiresSevenCompleteDailyExecutions() {
-        LocalDate weekStart = LocalDate.parse("2026-07-13");
-        MarketInsightBuildRepository repository = mock(MarketInsightBuildRepository.class);
-        MarketInsightWeeklyBuildService service = new MarketInsightWeeklyBuildService(repository);
-        List<MarketInsightSourceExecution> sixDays = java.util.stream.IntStream.range(0, 6)
-                .mapToObj(day -> source(
-                        weekStart.plusDays(day),
-                        new MarketInsightCoverage(
-                                RtmsCollectionMode.DAILY, RtmsCollectionScopeType.NATIONWIDE, 1, 1, 0, 0)))
-                .toList();
-        UUID rejectedId = UUID.fromString("123e4567-e89b-12d3-a456-426614174084");
-        when(repository.findLatestDailyNationwideForWeek(weekStart)).thenReturn(sixDays);
-        when(repository.rejectWeeklyNationwide(
-                        eq(weekStart),
-                        eq(sixDays),
-                        eq(MarketInsightRejectionReason.INCOMPLETE_WORKSET),
-                        any(Instant.class)))
-                .thenReturn(rejectedId);
-
-        assertThat(service.build(weekStart).published()).isFalse();
-
-        List<MarketInsightSourceExecution> sevenDays = java.util.stream.IntStream.range(0, 7)
-                .mapToObj(day -> source(
-                        weekStart.plusDays(day),
-                        new MarketInsightCoverage(
-                                RtmsCollectionMode.DAILY, RtmsCollectionScopeType.NATIONWIDE, 1, 1, 0, 0)))
-                .toList();
-        UUID publishedId = UUID.fromString("123e4567-e89b-12d3-a456-426614174085");
-        when(repository.findLatestDailyNationwideForWeek(weekStart)).thenReturn(sevenDays);
-        when(repository.publishWeeklyNationwide(eq(weekStart), eq(sevenDays), any(Instant.class)))
-                .thenReturn(publishedId);
-
-        assertThat(service.build(weekStart).snapshotId()).isEqualTo(publishedId);
-        assertThatThrownBy(() -> service.build(LocalDate.parse("2026-07-14")))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Monday");
     }
 
     @Test
@@ -275,38 +232,8 @@ class MarketInsightApplicationServicesTest {
     }
 
     @Test
-    @DisplayName("persisted insight enum은 한국어 metadata와 상태 predicate를 제공한다")
-    void persistedEnumsExposeMetadataAndPredicates() {
-        assertThat(Arrays.stream(MarketInsightMetricType.values()).map(MarketInsightMetricType::titleKo))
-                .allSatisfy(title -> assertThat(title).isNotBlank());
-        assertThat(Arrays.stream(MarketInsightMetricType.values()).map(MarketInsightMetricType::descriptionKo))
-                .allSatisfy(description -> assertThat(description).isNotBlank());
-        assertThat(Arrays.stream(MarketInsightRejectionReason.values()).map(MarketInsightRejectionReason::titleKo))
-                .allSatisfy(title -> assertThat(title).isNotBlank());
-        assertThat(Arrays.stream(RtmsCollectionMode.values()).map(RtmsCollectionMode::descriptionKo))
-                .allSatisfy(description -> assertThat(description).isNotBlank());
-        assertThat(Arrays.stream(RtmsCollectionScopeType.values()).map(RtmsCollectionScopeType::titleKo))
-                .allSatisfy(title -> assertThat(title).isNotBlank());
-        assertThat(Arrays.stream(MarketInsightScopeType.values()).map(MarketInsightScopeType::descriptionKo))
-                .allSatisfy(description -> assertThat(description).isNotBlank());
-        assertThat(Arrays.stream(MarketInsightDataStatus.values()).map(MarketInsightDataStatus::titleKo))
-                .allSatisfy(title -> assertThat(title).isNotBlank());
-        assertThat(Arrays.stream(MarketInsightTradeStatus.values()).map(MarketInsightTradeStatus::descriptionKo))
-                .allSatisfy(description -> assertThat(description).isNotBlank());
-        assertThat(Arrays.stream(MarketInsightPeriodType.values()).map(MarketInsightPeriodType::descriptionKo))
-                .allSatisfy(description -> assertThat(description).isNotBlank());
-        assertThat(Arrays.stream(MarketInsightBuildStatus.values()).map(MarketInsightBuildStatus::titleKo))
-                .allSatisfy(title -> assertThat(title).isNotBlank());
-        assertThat(Arrays.stream(RtmsCollectionExecutionState.values()).map(RtmsCollectionExecutionState::titleKo))
-                .allSatisfy(title -> assertThat(title).isNotBlank());
-        assertThat(Arrays.stream(RtmsCollectionExecutionState.values())
-                        .map(RtmsCollectionExecutionState::descriptionKo))
-                .allSatisfy(description -> assertThat(description).isNotBlank());
-        assertThat(Arrays.stream(RtmsCollectionWorkUnitState.values()).map(RtmsCollectionWorkUnitState::titleKo))
-                .allSatisfy(title -> assertThat(title).isNotBlank());
-        assertThat(Arrays.stream(RtmsCollectionWorkUnitState.values()).map(RtmsCollectionWorkUnitState::descriptionKo))
-                .allSatisfy(description -> assertThat(description).isNotBlank());
-
+    @DisplayName("인사이트 저장 상태는 수집 자격과 발행 전이 규칙을 유지한다")
+    void persistedEnumsOwnEligibilityAndTransitions() {
         assertThat(RtmsCollectionMode.DAILY.qualifiesForDailyInsight()).isTrue();
         assertThat(RtmsCollectionMode.BACKFILL.qualifiesForDailyInsight()).isFalse();
         assertThat(RtmsCollectionScopeType.NATIONWIDE.qualifiesForNationwideInsight())

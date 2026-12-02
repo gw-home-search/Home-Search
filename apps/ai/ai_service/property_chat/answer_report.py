@@ -13,25 +13,18 @@ def build_answer_report(
     artifacts: tuple[dict[str, object], ...],
     actions: tuple[dict[str, object], ...],
     facts: tuple[EvidenceFact, ...],
-    preferred_primary_artifact_id: str | None = None,
 ) -> tuple[dict[str, object] | None, tuple[dict[str, object], ...]]:
     """Builds a bounded presentation report without becoming a fact owner."""
     fact_by_id = {fact.fact_id: fact for fact in facts}
     allowed_fact_ids = set(fact_by_id)
     primary = next((
         artifact for artifact in artifacts
-        if preferred_primary_artifact_id is not None
-        and _artifact_id(artifact) == preferred_primary_artifact_id
+        if artifact.get("type") in {
+            "tradeTable", "trendTable", "comparisonTable",
+            "recommendationTable", "recommendationCards",
+        }
+        and _artifact_id(artifact)
     ), None)
-    if primary is None:
-        primary = next((
-            artifact for artifact in artifacts
-            if artifact.get("type") in {
-                "tradeTable", "trendTable", "comparisonTable",
-                "recommendationTable", "recommendationCards",
-            }
-            and _artifact_id(artifact)
-        ), None)
     if primary is None:
         primary = next((artifact for artifact in artifacts if _artifact_id(artifact)), None)
     profiles: tuple[dict[str, object], ...] = ()
@@ -330,8 +323,6 @@ def _basis(
     result = []
     for item in criteria[:4]:
         if not isinstance(item, dict):
-            continue
-        if item.get("key") == "representativeSelection":
             continue
         label, value = item.get("label"), item.get("value")
         ids = item.get("factIds")

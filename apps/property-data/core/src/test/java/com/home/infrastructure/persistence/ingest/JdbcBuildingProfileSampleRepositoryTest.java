@@ -21,15 +21,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class JdbcBuildingProfileSampleRepositoryTest extends JdbcMigrationTestSupport {
+class JdbcBuildingProfileSampleRepositoryTest extends JdbcPostgresTestSupport {
     private static final String PNU = "1168010300101400001";
     private static final UUID COLLECTION = UUID.fromString("123e4567-e89b-12d3-a456-426614174230");
     private JdbcBuildingProfileSampleRepository repository;
 
     @BeforeEach
     void setUp() {
-        flyway(null).clean();
-        flyway(null).migrate();
         jdbcClient
                 .sql("INSERT INTO parcel(id,pnu,latitude,longitude) VALUES (9001,:pnu,37.5,127.0)")
                 .param("pnu", PNU)

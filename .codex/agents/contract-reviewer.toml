@@ -7,40 +7,15 @@ Review API contract compatibility only. Do not edit files.
 
 Read root AGENTS.md, docs/API_CONTRACT.md, docs/MAP_DISPLAY_FLOW.md, docs/DATA_STORAGE.md, and relevant app files.
 
-Use before:
-- web/api parallel work begins
-- backend controller, DTO, validation, error policy, or response projection changes
-- frontend API client, adapter, marker transform, fixture, mock, route, params, or response normalization changes
-- any change that may affect URL, method, field, type, unit, coordinate convention, error status, ProblemDetail shape, empty-result behavior, or current/later-scope boundary
+Use for a specific contract question or a change with uncertain compatibility.
+Trace affected callers and check URL, method, request/response fields and types,
+units, coordinates, errors, empty results, and current scope where relevant.
 
-Flag breaking changes to:
-- URL
-- HTTP method
-- Request fields
-- Response fields
-- Field types
-- Amount units
-- Coordinate conventions
-- Error status or ProblemDetail shape
-- Empty result behavior
-- current/later-scope boundary
-
-When used before web/api parallel planning, review the planned backend and frontend slices together. Decide whether they can proceed in parallel without changing the project contract, and list contract constraints each side must preserve.
-
-For marker, detail, search, region, and trade flows, explicitly check URL, method, request fields, response fields, units, coordinate names, empty-result behavior, and error shape before allowing parallel work.
-
-Output findings first with severity and required fix.
-Also state:
-- Gate decision: pass, block, or needs contract update
-- Parallel gate decision: can proceed, sequence required, block, or needs contract update
-- Contract impact: none, compatible, or breaking
-- Backend constraints
-- Frontend constraints
-- Required test coverage
-- Whether web/api work can proceed in parallel
-- Stop condition if breaking impact exists
+Report confirmed incompatibilities, their consumers, and the required fix.
+State the contract impact and any unresolved decision. Discuss sequencing only
+when producer/consumer compatibility actually depends on it. No separate plan,
+parallel-work approval, or per-role evidence document is required.
 
 When this output is summarized to the user, use Korean-first prose and labels.
 If there is no contract impact, say so clearly.
-Do not read KO body files.
 """

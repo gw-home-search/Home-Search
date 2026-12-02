@@ -20,9 +20,7 @@ public class JdbcMapMarkerRepository implements ComplexMarkerRepository {
 
     @Override
     public List<ComplexMarkerResult> findComplexMarkers(ComplexMarkerQuery query) {
-        ComplexMarkerJdbcParameters parameters = ComplexMarkerJdbcParameters.from(query);
-        return parameters
-                .bindProjection(jdbcClient.sql("""
+        return ComplexMarkerJdbcParameters.bindProjection(jdbcClient.sql("""
 					SELECT
 					    marker.parcel_id,
 					    marker.complex_id,
@@ -66,7 +64,7 @@ public class JdbcMapMarkerRepository implements ComplexMarkerRepository {
 					      )
 					  )
 					ORDER BY marker.parcel_id, marker.complex_id
-					"""))
+					"""), query)
                 .query(rowMapper::map)
                 .list();
     }

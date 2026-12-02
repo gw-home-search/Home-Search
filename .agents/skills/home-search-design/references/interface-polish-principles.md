@@ -20,8 +20,8 @@ Prefer concrete improvements:
 
 ## Radius And Layering
 
-- Keep controls around 6px radius and panels around 8px unless existing tokens
-  say otherwise.
+- Reuse radius tokens and component anatomy from `apps/web/DESIGN_DECISIONS.md`;
+  do not maintain a second numeric scale here.
 - For nested rounded surfaces, keep the inner radius optically smaller than the
   outer radius.
 - Avoid card-inside-card structures. If two surfaces need separation, prefer a
@@ -50,7 +50,8 @@ Prefer concrete improvements:
 
 ## Interaction States
 
-Every interactive control touched by a design pass should define or preserve:
+Preserve the states that apply to the changed control. Native elements and CSS
+usually suffice; do not add React state or a prop matrix solely for this list:
 
 - default
 - hover where pointer input exists

@@ -1,5 +1,6 @@
 package com.home.user.oauth;
 
+import com.home.application.user.OAuthLoginService;
 import com.home.domain.user.OAuthProvider;
 import java.util.Collection;
 import java.util.Map;
@@ -14,10 +15,10 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class UserOidcUserService extends OidcUserService {
-    private final OAuthLoginFacade facade;
+    private final OAuthLoginService loginService;
 
-    public UserOidcUserService(OAuthLoginFacade facade) {
-        this.facade = facade;
+    public UserOidcUserService(OAuthLoginService loginService) {
+        this.loginService = loginService;
     }
 
     @Override
@@ -26,7 +27,8 @@ public class UserOidcUserService extends OidcUserService {
         if (!"google".equals(request.getClientRegistration().getRegistrationId()))
             throw new OAuth2AuthenticationException("unsupported_provider");
         OAuthProfile profile = OAuthProfileMapping.map(() -> new GoogleOidcProfileMapper().map(source.getClaims()));
-        long userId = facade.login(OAuthProvider.GOOGLE, profile).userId();
+        long userId =
+                loginService.login(profile.toLoginCommand(OAuthProvider.GOOGLE)).userId();
         return new Principal(source, userId);
     }
 

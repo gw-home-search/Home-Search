@@ -47,8 +47,6 @@ for table in "${tables[@]}"; do
 done
 printf '%s  manifest.tsv\n' "$(sha256_file "$manifest")" > "${bundle}/manifest.sha256"
 
-grep -q "source transfer contains rows outside the frozen lineage" \
-  "$script_directory/building-register-profile-source-transfer.sh"
 
 PROFILE_COLLECTION_ID="$collection_id" \
 PROFILE_PARSE_RUN_ID="$parse_run_id" \

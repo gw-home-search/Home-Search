@@ -24,8 +24,6 @@ type UseKakaoMapRuntimeArgs = {
   level: number;
   mapDisplayMode: MapDisplayMode;
   retrySequence: number;
-  onRuntimeErrorChange: (failure: RequestFailure | null) => void;
-  onRuntimeStateChange: (state: KakaoMapRuntimeState) => void;
   onViewportChange: (viewport: MapViewport) => void;
 };
 
@@ -38,14 +36,13 @@ export function useKakaoMapRuntime({
   level,
   mapDisplayMode,
   retrySequence,
-  onRuntimeErrorChange,
-  onRuntimeStateChange,
   onViewportChange,
 }: UseKakaoMapRuntimeArgs) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<KakaoMap | null>(null);
   const [maps, setMaps] = useState<KakaoMapsApi | null>(null);
   const [runtimeState, setRuntimeState] = useState<KakaoMapRuntimeState>('loading');
+  const [runtimeError, setRuntimeError] = useState<RequestFailure | null>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -58,8 +55,7 @@ export function useKakaoMapRuntime({
     setMap(null);
     setMaps(null);
     setRuntimeState('loading');
-    onRuntimeStateChange('loading');
-    onRuntimeErrorChange(null);
+    setRuntimeError(null);
 
     loadKakaoMapSdk(appKey)
       .then((nextMaps) => {
@@ -79,7 +75,6 @@ export function useKakaoMapRuntime({
         setMap(nextMap);
         setMaps(nextMaps);
         setRuntimeState('ready');
-        onRuntimeStateChange('ready');
         notifyViewport();
       })
       .catch((error: unknown) => {
@@ -87,8 +82,7 @@ export function useKakaoMapRuntime({
         setMap(null);
         setMaps(null);
         setRuntimeState('error');
-        onRuntimeStateChange('error');
-        onRuntimeErrorChange(toRequestFailure(error, {
+        setRuntimeError(toRequestFailure(error, {
           service: 'kakao-map',
           operation: 'map-runtime',
         }));
@@ -100,7 +94,7 @@ export function useKakaoMapRuntime({
         loadedMaps?.event.removeListener?.(idleMap, 'idle', idleHandler);
       }
     };
-  }, [appKey, initialLevel, onRuntimeErrorChange, onRuntimeStateChange, onViewportChange, retrySequence]);
+  }, [appKey, initialLevel, onViewportChange, retrySequence]);
 
   useEffect(() => {
     if (runtimeState !== 'ready' || !focusTarget || !map || !maps) return;
@@ -151,7 +145,7 @@ export function useKakaoMapRuntime({
     });
   }, [activeTool, map, runtimeState]);
 
-  return { hostRef, map, maps, runtimeState };
+  return { hostRef, map, maps, runtimeState, runtimeError };
 }
 
 function viewportFromMap(map: KakaoMap): MapViewport {

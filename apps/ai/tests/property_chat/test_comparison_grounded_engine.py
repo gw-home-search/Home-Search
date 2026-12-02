@@ -476,14 +476,24 @@ def test_comparison_stops_before_observation_when_a_name_is_ambiguous() -> None:
     assert any("동명 단지" in item for item in response["limitations"])
 
 
-def test_answer_first_comparison_selects_one_candidate_per_explicit_name() -> None:
+@pytest.mark.parametrize(
+    ("preferred", "alternative"),
+    [
+        ({"match_tier": 1, "unit_count": 20}, {"match_tier": 2, "unit_count": 9_510}),
+        ({"marker_safe": True, "unit_count": 20}, {"marker_safe": False, "unit_count": 9_510}),
+        ({"unit_count": 20}, {"unit_count": None}),
+        ({"unit_count": 9_510}, {"unit_count": 20}),
+        ({"unit_count": 20}, {"unit_count": 20}),
+    ],
+    ids=["name-match", "marker-safe", "known-households", "households", "stable-id"],
+)
+def test_answer_first_comparison_selects_one_candidate_per_explicit_name(
+    preferred: dict[str, object], alternative: dict[str, object],
+) -> None:
     repository = PropertyRepository()
     repository.complexes["헬리오시티"] = (
-        replace(repository.complexes["헬리오시티"][0], unit_count=9_510),
-        replace(
-            _complex(503, "다른 지역 헬리오시티", 37.4, 127.0),
-            unit_count=20,
-        ),
+        replace(_complex(503, "다른 지역 헬리오시티", 37.4, 127.0), **alternative),
+        replace(repository.complexes["헬리오시티"][0], **preferred),
     )
 
     response, property_repository, _, _ = _query(

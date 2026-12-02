@@ -22,7 +22,7 @@ git init -b main "${tmp_dir}/repo" >/dev/null
   sha="$(git rev-parse HEAD)"
 
   checks=(
-    changes test-display-name-policy event-contract-test backend-test source-data-test ai-service-test
+    changes event-contract-test backend-test source-data-test ai-service-test
     chat-bff-test frontend-test-build
     infra-contract-test ml-image-test property-image-test platform-image-test edge-image-test
     image-manifest-test terraform-test admin-service-test admin-web-test-build user-service-test diff-check
@@ -37,6 +37,7 @@ git init -b main "${tmp_dir}/repo" >/dev/null
     exit 1
   fi
   "${script}" v2.3.4 "${sha}" "${tmp_dir}/checks.json" >/dev/null
+  cat "${tmp_dir}/checks.json" | "${script}" v2.3.4 "${sha}" - >/dev/null
 
   jq '(.check_runs[] | select(.name == "terraform-test")).conclusion = "failure"' \
     "${tmp_dir}/checks.json" >"${tmp_dir}/failed.json"

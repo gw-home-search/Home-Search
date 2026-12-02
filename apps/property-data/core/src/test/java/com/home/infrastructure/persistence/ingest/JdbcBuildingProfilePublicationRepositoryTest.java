@@ -11,7 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class JdbcBuildingProfilePublicationRepositoryTest extends JdbcMigrationTestSupport {
+class JdbcBuildingProfilePublicationRepositoryTest extends JdbcPostgresTestSupport {
     private static final UUID COLLECTION = UUID.fromString("223e4567-e89b-12d3-a456-426614174300");
     private static final UUID PARSE = UUID.fromString("223e4567-e89b-12d3-a456-426614174301");
     private static final UUID ANALYSIS = UUID.fromString("223e4567-e89b-12d3-a456-426614174302");
@@ -24,8 +24,6 @@ class JdbcBuildingProfilePublicationRepositoryTest extends JdbcMigrationTestSupp
 
     @BeforeEach
     void setUp() {
-        flyway(null).clean();
-        flyway(null).migrate();
         seedLineage();
     }
 
@@ -157,8 +155,7 @@ class JdbcBuildingProfilePublicationRepositoryTest extends JdbcMigrationTestSupp
                         .single())
                 .isEqualTo("(PARCEL,PNU_FALLBACK,25.00000000)");
 
-        flyway(null).clean();
-        flyway(null).migrate();
+        resetDatabase();
         seedLineage();
         addSharedComplex(9203);
         long conflictingRoot = record(rawPage, 2, "RECAP_TITLE", "ROOT-2", null, "1");

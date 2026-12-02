@@ -295,11 +295,15 @@ describe('챗봇 패널', () => {
     await waitFor(() => host?.querySelectorAll('.chatbot-assistant-retry').length === 2);
     const retryButtons = host.querySelectorAll<HTMLButtonElement>('.chatbot-assistant-retry');
     await click(retryButtons[0]);
-    await waitFor(async () => (await store.get('targeted-retry-conversation'))?.messages[1]?.content === '근거가 확인된 답변입니다.');
+    await waitFor(async () => {
+      const saved = (await store.list()).find(({ id }) => id === 'targeted-retry-conversation');
+      return saved?.messages[1]?.content === '근거가 확인된 답변입니다.';
+    });
 
-    const saved = await store.get('targeted-retry-conversation');
+    const saved = (await store.list()).find(({ id }) => id === 'targeted-retry-conversation');
     expect(saved?.messages).toHaveLength(4);
     expect(saved?.messages[1]?.id).toBe('assistant-1');
+    expect(saved?.messages[1]?.content).toBe('근거가 확인된 답변입니다.');
     expect(saved?.messages[1]?.terminalOutcome).toBeUndefined();
     expect(saved?.messages[3]?.id).toBe('assistant-2');
     expect(saved?.messages[3]?.content).toBe('둘째 safe final');

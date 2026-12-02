@@ -2,6 +2,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createFakeKakaoSdk,
+  deferred,
   errorResponse,
   flushAsyncState,
   jsonResponse,
@@ -16,11 +17,12 @@ import {
 describe('App 검색과 지역', () => {
   afterEach(resetAppTestState);
 
-  it('초기 탐색 패널은 검색 입력과 지역 내비게이션을 기본으로 연다', async () => {
+  it('검색 진입점에서 지역 내비게이션을 열 수 있다', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse([])));
 
     const { root, rootElement } = await renderApp();
     await flushAsyncState();
+    await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="검색 패널 열기"]')?.click());
 
     const explorationPanel = rootElement.querySelector<HTMLElement>('#exploration-panel');
     const regionPanel = rootElement.querySelector<HTMLElement>('#exploration-panel-region');
@@ -688,6 +690,72 @@ describe('App 검색과 지역', () => {
     unmount(root);
   });
 
+  it.each(['region', 'root'] as const)(
+    '지역 재시도 중 새 선택(%s)을 적용하고 이전 응답은 무시한다',
+    async (selection) => {
+      const pendingSeoul = deferred<Response>();
+      const regions = [
+        { id: 1, name: 'Seoul', code: '11' },
+        { id: 2, name: 'Busan', code: '26' },
+      ];
+      const detail = (index: number) => ({
+        ...regions[index], latitude: 37.5 + index, longitude: 127 + index,
+        children: [{ id: 10 + index, name: 'Child', code: '11110' }],
+      });
+      let seoulRequests = 0;
+      const fetchMock = vi.fn((url: RequestInfo | URL) => {
+        const path = String(url);
+        if (path === resolveApiUrl('/api/v1/region')) return Promise.resolve(jsonResponse(regions));
+        if (path === resolveApiUrl('/api/v1/region/1')) {
+          seoulRequests += 1;
+          return seoulRequests === 1 ? Promise.resolve(errorResponse(503)) : pendingSeoul.promise;
+        }
+        if (path === resolveApiUrl('/api/v1/region/2')) return Promise.resolve(jsonResponse(detail(1)));
+        return Promise.resolve(jsonResponse([]));
+      });
+      const sdk = createFakeKakaoSdk({
+        bounds: { swLat: 37.45, swLng: 126.85, neLat: 37.7, neLng: 127.2 },
+        level: 10,
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      vi.stubGlobal('kakao', sdk.kakao);
+      const { root, rootElement } = await renderApp({ initialRegionLoad: true });
+      await flushAsyncState();
+      await act(async () => rootElement.querySelector<HTMLButtonElement>('button[aria-label="검색 패널 열기"]')?.click());
+      await act(async () => {
+        rootElement.querySelector<HTMLButtonElement>('button[aria-label="지역 이동 Seoul"]')?.click();
+      });
+      await flushAsyncState();
+      const retry = [...rootElement.querySelectorAll<HTMLButtonElement>('button')]
+        .find((button) => button.textContent === '지역 다시 불러오기');
+      expect(retry).toBeDefined();
+      await act(async () => retry?.click());
+      await flushAsyncState();
+      await act(async () => {
+        rootElement.querySelector<HTMLButtonElement>('button[aria-label="지역 이동 Seoul"]')?.click();
+      });
+      expect(seoulRequests).toBe(2);
+      const next = rootElement.querySelector<HTMLButtonElement>(selection === 'region'
+        ? 'button[aria-label="지역 이동 Busan"]' : 'button[aria-label="지역 처음으로"]');
+      expect(next).not.toBeNull();
+      await act(async () => next?.click());
+      await flushAsyncState();
+      const navigationRequests = fetchMock.mock.calls.map(([url]) => String(url));
+      if (selection === 'region') expect(navigationRequests).toContain(resolveApiUrl('/api/v1/region/2'));
+      else expect(navigationRequests.filter((url) => url === resolveApiUrl('/api/v1/region'))).toHaveLength(2);
+      await act(async () => pendingSeoul.resolve(jsonResponse(detail(0))));
+      await flushAsyncState();
+      const trail = rootElement.querySelector('[aria-label="지역 단계"]')?.textContent ?? '';
+      expect(trail).not.toContain('Seoul');
+      expect(sdk.map.setCenter.mock.calls.some(([center]) =>
+        center.getLat() === 37.5 && center.getLng() === 127,
+      )).toBe(false);
+      if (selection === 'region') expect(trail).toContain('Busan');
+      else expect(rootElement.querySelector('button[aria-label="지역 이동 Busan"]')).not.toBeNull();
+      unmount(root);
+    },
+  );
+
   it('단지 검색 입력은 suggestion API를 사용하고 suggestion 선택으로 detail을 연다', async () => {
     const fetchMock = vi
       .fn()
@@ -908,65 +976,82 @@ describe('App 검색과 지역', () => {
     unmount(root);
   });
 
-  it('Kakao CustomOverlay region marker 클릭은 바로 다음 지도 단계로 이동한다', async () => {
-    const fetchMock = vi.fn((url: RequestInfo | URL) => {
-      const requestUrl = String(url);
-      if (requestUrl === resolveApiUrl('/api/v1/map/regions')) return Promise.resolve(jsonResponse([
-          {
-            id: 1,
-            name: 'Seoul',
-            lat: 37.5663,
-            lng: 126.978,
-            unitCntSum: 1200,
-          },
-        ]));
-      if (requestUrl === resolveApiUrl('/api/v1/region/1')) return Promise.resolve(jsonResponse({ id: 1, name: 'Seoul', code: '11', latitude: 37.5663, longitude: 126.978, children: [{ id: 11, name: 'Gangnam-gu', code: '11680' }] }));
-      return Promise.resolve(jsonResponse([]));
-    });
-    const sdk = createFakeKakaoSdk({
-      bounds: {
-        swLat: 37.45,
-        swLng: 126.85,
-        neLat: 37.7,
-        neLng: 127.2,
-      },
-      level: 10,
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    vi.stubGlobal('kakao', sdk.kakao);
+  it.each([{ level: 10, retry: false, targetLevel: 9 }, { level: 6, retry: true, targetLevel: 4 }])(
+    '지역 마커 선택은 재시도 후에도 같은 지도 단계로 이동한다 (level=$level, retry=$retry)',
+    async ({ level, retry, targetLevel }) => {
+      let detailAttempts = 0;
+      const fetchMock = vi.fn((url: RequestInfo | URL) => {
+        const requestUrl = String(url);
+        if (requestUrl === resolveApiUrl('/api/v1/map/regions')) return Promise.resolve(jsonResponse([
+            {
+              id: 1,
+              name: 'Seoul',
+              lat: 37.5663,
+              lng: 126.978,
+              unitCntSum: 1200,
+            },
+          ]));
+        if (requestUrl === resolveApiUrl('/api/v1/region/1')) {
+          detailAttempts += 1;
+          if (retry && detailAttempts === 1) return Promise.reject(new Error('offline'));
+          return Promise.resolve(jsonResponse({ id: 1, name: 'Seoul', code: '11', latitude: 37.5663, longitude: 126.978, children: [{ id: 11, name: 'Gangnam-gu', code: '11680' }] }));
+        }
+        return Promise.resolve(jsonResponse([]));
+      });
+      const sdk = createFakeKakaoSdk({
+        bounds: {
+          swLat: 37.45,
+          swLng: 126.85,
+          neLat: 37.7,
+          neLng: 127.2,
+        },
+        level,
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      vi.stubGlobal('kakao', sdk.kakao);
 
-    const { root, rootElement } = await renderApp({ initialMapLevel: 10 });
-    await flushAsyncState();
-    await flushAsyncState();
+      const { root, rootElement } = await renderApp({ initialMapLevel: level });
+      await flushAsyncState();
+      await flushAsyncState();
 
-    const regionOverlayButton = sdk.overlays[0]?.content as HTMLButtonElement | undefined;
-    expect(regionOverlayButton).not.toBeNull();
-    expect(regionOverlayButton?.getAttribute('aria-label')).toBe('지역 이동 Seoul');
-    expect(regionOverlayButton?.dataset.markerDensity).toBe('standard');
-    expect(regionOverlayButton?.textContent).toContain('1,200세대');
-    expect(rootElement.querySelector('[aria-label="지역 마커"]')).toBeNull();
+      const regionOverlayButton = sdk.overlays[0]?.content as HTMLButtonElement | undefined;
+      expect(regionOverlayButton).not.toBeNull();
+      expect(regionOverlayButton?.getAttribute('aria-label')).toBe('지역 이동 Seoul');
+      expect(regionOverlayButton?.textContent).toContain('1,200세대');
+      expect(rootElement.querySelector('[aria-label="지역 마커"]')).toBeNull();
 
-    await act(async () => {
-      regionOverlayButton?.click();
-    });
-    await flushAsyncState();
-    await flushAsyncState();
+      await act(async () => {
+        regionOverlayButton?.click();
+      });
+      await flushAsyncState();
+      await flushAsyncState();
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      resolveApiUrl('/api/v1/region/1'),
-      expect.objectContaining({ method: 'GET', signal: expect.any(AbortSignal) }),
-    );
-    expect(rootElement.querySelector('[aria-label="지역 단계"]')?.textContent).toContain('Seoul');
-    expect(sdk.map.setCenter).toHaveBeenCalled();
-    expect(sdk.map.setLevel).toHaveBeenLastCalledWith(9);
-    expect(fetchMock).toHaveBeenLastCalledWith(
-      resolveApiUrl('/api/v1/map/regions'),
-      expect.objectContaining({
-        method: 'POST',
-        body: expect.stringContaining('"region":"si-gun-gu"'),
-      }),
-    );
+      if (retry) {
+        const retryButton = [...rootElement.querySelectorAll<HTMLButtonElement>('button')]
+          .find((button) => button.textContent === '지역 다시 불러오기');
+        expect(retryButton).toBeDefined();
+        await act(async () => retryButton?.click());
+        await flushAsyncState();
+        await flushAsyncState();
+        expect(detailAttempts).toBe(2);
+      }
 
-    unmount(root);
-  });
+      expect(fetchMock).toHaveBeenCalledWith(
+        resolveApiUrl('/api/v1/region/1'),
+        expect.objectContaining({ method: 'GET', signal: expect.any(AbortSignal) }),
+      );
+      expect(rootElement.querySelector('[aria-label="지역 단계"]')?.textContent).toContain('Seoul');
+      expect(sdk.map.setCenter).toHaveBeenCalled();
+      expect(sdk.map.setLevel).toHaveBeenLastCalledWith(targetLevel);
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        resolveApiUrl(targetLevel === 4 ? '/api/v1/map/complexes' : '/api/v1/map/regions'),
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.stringContaining(targetLevel === 4 ? '"pyeongMin":null' : '"region":"si-gun-gu"'),
+        }),
+      );
+
+      unmount(root);
+    },
+  );
 });

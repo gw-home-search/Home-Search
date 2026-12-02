@@ -47,12 +47,14 @@ export function useKakaoMarkerOverlays({
 }: UseKakaoMarkerOverlaysArgs): void {
   const entriesRef = useRef(new Map<string, MarkerOverlayEntry>());
   const ownerMapRef = useRef<KakaoMap | null>(null);
+  const revealedLayoutRef = useRef('');
 
   useEffect(() => {
     const entries = entriesRef.current;
     if (ownerMapRef.current !== map) {
       clearEntries(entries);
       ownerMapRef.current = map;
+      revealedLayoutRef.current = '';
     }
     if (runtimeState !== 'ready' || !map || !maps || !markers) {
       clearEntries(entries);
@@ -88,6 +90,53 @@ export function useKakaoMarkerOverlays({
       }
     }
   }, [activeTool, level, map, maps, markers, onComplexMarkerSelect, onRegionMarkerSelect, runtimeState, selectedComplex]);
+
+  useEffect(() => {
+    if (!selectedComplex) { revealedLayoutRef.current = ''; return; }
+    if (activeTool !== 'none' || !map?.panBy) return;
+    const selected = Array.from(entriesRef.current.values())
+      .find(entry => entry.element.getAttribute('aria-pressed') === 'true')?.element;
+    const workspace = selected?.closest<HTMLElement>('.map-workspace');
+    const panel = workspace?.querySelector<HTMLElement>('.workspace-panel');
+    if (!selected || !workspace || !panel) return;
+    let frame = 0;
+    const reveal = () => {
+      const viewport = workspace.getBoundingClientRect();
+      const panelBox = panel.getBoundingClientRect();
+      const marker = selected.getBoundingClientRect();
+      if (!viewport.width || !marker.width) return;
+      const layout = [selectedComplex.parcelId, selectedComplex.complexId,
+        viewport.width, viewport.height, panelBox.x, panelBox.y, panelBox.width, panelBox.height].join(':');
+      if (revealedLayoutRef.current === layout) return;
+      revealedLayoutRef.current = layout;
+      // Never pull an off-screen selection back after the user pans away.
+      if (panel.hidden || marker.right < viewport.left || marker.left > viewport.right
+        || marker.bottom < viewport.top || marker.top > viewport.bottom) return;
+      const filters = workspace.querySelector('.filter-panel')?.getBoundingClientRect();
+      const controls = workspace.querySelector('.map-control-rail')?.getBoundingClientRect();
+      const safe = { left: viewport.left + 12, right: viewport.right - 12,
+        top: (filters?.bottom ?? viewport.top) + 12, bottom: viewport.bottom - 32 };
+      if (controls && controls.width > 0) safe.right = controls.left - 12;
+      if (panelBox.width > viewport.width * 0.75) safe.bottom = panelBox.top - 12;
+      else safe.left = panelBox.right + 12;
+      if (controls && safe.right - safe.left < marker.width) {
+        safe.right = viewport.right - 12;
+        safe.top = Math.max(safe.top, controls.bottom + 12);
+      }
+      const dx = marker.left < safe.left ? marker.left - safe.left : Math.max(0, marker.right - safe.right);
+      const dy = marker.top < safe.top ? marker.top - safe.top : Math.max(0, marker.bottom - safe.bottom);
+      if (dx || dy) map.panBy?.(dx, dy);
+    };
+    const scheduleReveal = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(reveal);
+    };
+    scheduleReveal();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleReveal);
+    observer?.observe(workspace);
+    observer?.observe(panel);
+    return () => { cancelAnimationFrame(frame); observer?.disconnect(); };
+  }, [activeTool, map, markers, selectedComplex]);
 
   useEffect(() => () => {
     clearEntries(entriesRef.current);

@@ -8,14 +8,19 @@ import type {
   MapViewport,
 } from '../../app/mapAppTypes';
 import type { MapMarkersResult } from './api/fetchMapMarkers';
-import { KakaoMapSurface, type KakaoMapRuntimeState } from './KakaoMapSurface';
+import { useKakaoMapRuntime } from './kakao/useKakaoMapRuntime';
+import { useKakaoMarkerOverlays } from './kakao/useKakaoMarkerOverlays';
+import { useKakaoNearbyPlaceOverlays } from './kakao/useKakaoNearbyPlaceOverlays';
+import { useKakaoRoadview } from './kakao/useKakaoRoadview';
+import { useKakaoDistanceMeasure } from './kakao/useKakaoDistanceMeasure';
+import { RoadviewPane } from './tools/RoadviewPane';
 import { MapOverlayPanels } from './MapOverlayPanels';
 import { MapControlRail } from './controls/MapControlRail';
 import { DistanceMeasureBar } from './tools/DistanceMeasureBar';
 import type { MapPoint } from './tools/mapToolTypes';
 import { useMapToolState } from './tools/useMapToolState';
 import { NearbyPlaceInfoBar } from '../nearby-places/NearbyPlaceInfoBar';
-import type { NearbyPlaceCategory } from '../nearby-places/api/fetchNearbyPlaces';
+import type { NearbyPlaceCategory } from '../nearby-places/api/nearbyPlaces';
 import { createMapNearbyPlaces } from '../nearby-places/mapNearbyPlaces';
 import { useViewportNearbyPlaces } from '../nearby-places/useViewportNearbyPlaces';
 import type { RequestFailure } from '../../shared/http/requestFailure';
@@ -24,7 +29,7 @@ type ComplexMapMarker = Extract<MapMarkersResult, { kind: 'complex' }>['markers'
 type RegionMapMarker = Extract<MapMarkersResult, { kind: 'region' }>['markers'][number];
 
 type MapWorkspaceProps = {
-  activeFilterCount: number;
+  hasActiveFilters: boolean;
   appKey: string;
   focusTarget: MapFocusTarget | null;
   initialLevel: number;
@@ -47,7 +52,7 @@ type MapWorkspaceProps = {
 };
 
 export function MapWorkspace({
-  activeFilterCount,
+  hasActiveFilters,
   appKey,
   focusTarget,
   initialLevel,
@@ -68,8 +73,7 @@ export function MapWorkspace({
   onUiCommandConsumed,
   suppressMarkerFeedback = false,
 }: MapWorkspaceProps) {
-  const [mapRuntimeState, setMapRuntimeState] = useState<KakaoMapRuntimeState>('loading');
-  const [mapRuntimeError, setMapRuntimeError] = useState<RequestFailure | null>(null);
+  const [roadviewHost, setRoadviewHost] = useState<HTMLDivElement | null>(null);
   const [mapRuntimeRetrySequence, setMapRuntimeRetrySequence] = useState(0);
   const [mapDisplayMode, setMapDisplayMode] = useState<MapDisplayMode>('roadmap');
   const toolToggleRef = useRef<HTMLButtonElement>(null);
@@ -77,7 +81,18 @@ export function MapWorkspace({
   const exitActiveTool = mapTools.exitActiveTool;
   const [facilityCategories, setFacilityCategories] = useState<NearbyPlaceCategory[]>([]);
   const [selectedNearbyPlaceId, setSelectedNearbyPlaceId] = useState<string | null>(null);
-  const facilitiesEnabled = mapRuntimeState === 'ready'
+  const { hostRef, map, maps, runtimeState, runtimeError } = useKakaoMapRuntime({
+    activeTool: mapTools.activeTool,
+    appKey,
+    cadastralEnabled: mapTools.cadastralEnabled,
+    focusTarget,
+    initialLevel,
+    level: viewport.level,
+    mapDisplayMode,
+    retrySequence: mapRuntimeRetrySequence,
+    onViewportChange,
+  });
+  const facilitiesEnabled = runtimeState === 'ready'
     && facilityCategories.length > 0
     && mapTools.activeTool !== 'roadview';
   const nearbyPlaces = useViewportNearbyPlaces(viewport, facilityCategories, facilitiesEnabled);
@@ -91,6 +106,43 @@ export function MapWorkspace({
     () => resolveRoadviewInitialPoint(markers, selectedComplex, focusTarget),
     [focusTarget, markers, selectedComplex],
   );
+
+  useKakaoMarkerOverlays({
+    activeTool: mapTools.activeTool,
+    level: viewport.level,
+    map,
+    maps,
+    markers,
+    runtimeState,
+    selectedComplex,
+    onComplexMarkerSelect,
+    onRegionMarkerSelect,
+  });
+  useKakaoNearbyPlaceOverlays({
+    facilitiesEnabled,
+    map,
+    maps,
+    nearbyPlaces: visibleNearbyPlaces,
+    runtimeState,
+    selectedNearbyPlaceId,
+    onNearbyPlaceSelect: setSelectedNearbyPlaceId,
+  });
+  useKakaoRoadview({
+    active: mapTools.activeTool === 'roadview',
+    initialPoint: roadviewInitialPoint,
+    map,
+    maps,
+    roadviewHost,
+    onStateChange: mapTools.setRoadviewState,
+  });
+  useKakaoDistanceMeasure({
+    active: mapTools.activeTool === 'distance',
+    map,
+    maps,
+    state: mapTools.distance,
+    onLengthChange: mapTools.setDistanceLength,
+    onPointAdd: mapTools.addDistancePoint,
+  });
 
   useEffect(() => {
     if (mapTools.activeTool === 'roadview') setSelectedNearbyPlaceId(null);
@@ -114,34 +166,22 @@ export function MapWorkspace({
       data-map-tool={mapTools.activeTool}
       data-facilities-active={facilityCategories.length > 0}
     >
-      <KakaoMapSurface
-        appKey={appKey}
-        focusTarget={focusTarget}
-        initialLevel={initialLevel}
-        level={viewport.level}
-        activeTool={mapTools.activeTool}
-        cadastralEnabled={mapTools.cadastralEnabled}
-        distanceState={mapTools.distance}
-        mapDisplayMode={mapDisplayMode}
-        markers={markers}
-        facilitiesEnabled={facilitiesEnabled}
-        nearbyPlaces={visibleNearbyPlaces}
-        roadviewInitialPoint={roadviewInitialPoint}
-        roadviewState={mapTools.roadviewState}
-        runtimeRetrySequence={mapRuntimeRetrySequence}
-        selectedComplex={selectedComplex}
-        selectedNearbyPlaceId={selectedNearbyPlaceId}
-        onDistanceLengthChange={mapTools.setDistanceLength}
-        onDistancePointAdd={mapTools.addDistancePoint}
-        onExitRoadview={mapTools.exitActiveTool}
-        onComplexMarkerSelect={onComplexMarkerSelect}
-        onRegionMarkerSelect={onRegionMarkerSelect}
-        onNearbyPlaceSelect={setSelectedNearbyPlaceId}
-        onRuntimeErrorChange={setMapRuntimeError}
-        onRuntimeStateChange={setMapRuntimeState}
-        onRoadviewStateChange={mapTools.setRoadviewState}
-        onViewportChange={onViewportChange}
-      />
+      <div className="kakao-map-stage">
+        <div
+          ref={hostRef}
+          aria-label="카카오 지도 화면"
+          className="kakao-map-host"
+          data-kakao-map-state={runtimeState}
+          hidden={mapTools.activeTool === 'roadview'}
+        />
+        {mapTools.activeTool === 'roadview' ? (
+          <RoadviewPane
+            ref={setRoadviewHost}
+            state={mapTools.roadviewState}
+            onClose={mapTools.exitActiveTool}
+          />
+        ) : null}
+      </div>
 
       {mapTools.activeTool === 'roadview' ? null : (
         <MapControlRail
@@ -149,7 +189,7 @@ export function MapWorkspace({
           cadastralEnabled={mapTools.cadastralEnabled}
           facilityCategories={facilityCategories}
           facilityLoading={nearbyPlaces.state === 'loading'}
-          disabled={mapRuntimeState !== 'ready'}
+          disabled={runtimeState !== 'ready'}
           displayMode={mapDisplayMode}
           level={viewport.level}
           toolToggleRef={toolToggleRef}
@@ -177,7 +217,6 @@ export function MapWorkspace({
 
       {facilityCategories.length > 0 && mapTools.activeTool !== 'roadview' ? (
         <NearbyPlaceInfoBar
-          error={nearbyPlaces.error}
           place={selectedNearbyPlace}
           state={nearbyPlaces.state}
           onRetry={nearbyPlaces.retry}
@@ -186,11 +225,11 @@ export function MapWorkspace({
 
       {mapTools.activeTool === 'roadview' ? null : (
         <MapOverlayPanels
-          activeFilterCount={activeFilterCount}
+          hasActiveFilters={hasActiveFilters}
           bounds={viewport.bounds}
           cadastralEnabled={mapTools.cadastralEnabled}
-          mapRuntimeError={mapRuntimeError}
-          mapRuntimeState={mapRuntimeState}
+          mapRuntimeError={runtimeError}
+          mapRuntimeState={runtimeState}
           markerError={markerError}
           markerState={markerState}
           suppressMarkerFeedback={suppressMarkerFeedback}

@@ -1,5 +1,7 @@
 package com.home.application.ingest.trade;
 
+import static org.mockito.Mockito.mock;
+
 import com.home.application.ingest.matching.ComplexMasterBootstrapper;
 import com.home.application.ingest.matching.ComplexMatcher;
 import com.home.application.ingest.matching.TradeMatchEvidenceRepository;
@@ -29,7 +31,7 @@ public final class OpenApiTradeIngestServiceFixture {
                 normalizedTradeRepository,
                 complexMatcher,
                 complexMasterBootstrapper,
-                TradeMatchEvidenceRepository.noop());
+                mock(TradeMatchEvidenceRepository.class));
     }
 
     public static OpenApiTradeIngestService service(
@@ -59,7 +61,7 @@ public final class OpenApiTradeIngestServiceFixture {
                 complexMatcher,
                 complexMasterBootstrapper,
                 tradeIngestMetrics,
-                TradeMatchEvidenceRepository.noop());
+                mock(TradeMatchEvidenceRepository.class));
     }
 
     public static OpenApiTradeIngestService service(

@@ -62,9 +62,10 @@ final class ChatbotTerminalRecorder {
         ObjectNode payload = objectMapper.createObjectNode();
         payload.put("event", "chatbot_terminal");
         payload.put("requestId", requestId);
-        payload.put("intent", inferredIntent(response));
-        ArrayNode capabilities = payload.putArray("capabilities");
-        inferredCapabilities(response).forEach(capabilities::add);
+        Set<String> capabilities = inferredCapabilities(response);
+        payload.put("intent", inferredIntent(capabilities));
+        ArrayNode capabilityValues = payload.putArray("capabilities");
+        capabilities.forEach(capabilityValues::add);
         payload.put("outcome", outcome.name());
         payload.put("safeFinal", safeFinal);
         payload.put("latencyMs", Math.max(latencyMs, 0));
@@ -85,8 +86,7 @@ final class ChatbotTerminalRecorder {
         return capabilities;
     }
 
-    private String inferredIntent(JsonNode response) {
-        Set<String> capabilities = inferredCapabilities(response);
+    private String inferredIntent(Set<String> capabilities) {
         if (capabilities.contains("recommendation")) return "RECOMMENDATION";
         if (capabilities.contains("comparison")) return "COMPARISON";
         if (capabilities.contains("price_trend")) return "TREND";

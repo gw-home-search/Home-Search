@@ -32,7 +32,6 @@ from ai_service.property_chat.models import (
     QueryPlan,
     TradeRecord,
 )
-from ai_service.property_chat.candidate_selection import CandidateObservationSummary
 
 ALL_PROPERTY_CAPABILITIES = frozenset(
     {"complex_identity", "recent_trade_lookup", "price_trend"}
@@ -973,23 +972,8 @@ def test_answer_first_overview_clarifies_multiple_long_partial_names() -> None:
     assert repository.trade_query is None
 
 
-def test_answer_first_overview_keeps_unique_alias_before_trade_activity() -> None:
-    class AliasRepository(FakeRepository):
-        def candidate_observation_summaries(
-            self, complex_ids, start_date, end_date, area, capability
-        ):
-            del start_date, end_date, area
-            return tuple(
-                CandidateObservationSummary(
-                    complex_id,
-                    3 if complex_id == 2 else 0,
-                    date(2026, 7, 1) if complex_id == 2 else None,
-                    (capability,) if complex_id == 2 else (),
-                )
-                for complex_id in complex_ids
-            )
-
-    repository = AliasRepository()
+def test_answer_first_overview_selects_unique_alias() -> None:
+    repository = FakeRepository()
     repository.complexes = [
         replace(complex_record(1, "래미안퍼스티지"), match_tier=2),
         replace(complex_record(2, "퍼스티지자이"), match_tier=3),
@@ -1016,20 +1000,6 @@ def test_answer_first_overview_keeps_unique_alias_before_trade_activity() -> Non
 
 def test_answer_first_multi_candidate_trade_requires_clarification() -> None:
     class MultiCandidateRepository(FakeRepository):
-        def candidate_observation_summaries(
-            self, complex_ids, start_date, end_date, area, capability
-        ):
-            del start_date, end_date, area
-            return tuple(
-                CandidateObservationSummary(
-                    complex_id,
-                    2 if complex_id == 7756 else 0,
-                    date(2026, 6, 20) if complex_id == 7756 else None,
-                    (capability,) if complex_id == 7756 else (),
-                )
-                for complex_id in complex_ids
-            )
-
         def recent_trades(self, complex_id, start_date, end_date, area, limit):
             self.trade_query = (complex_id, start_date, end_date, area, limit)
             if complex_id != 7756:
@@ -1102,17 +1072,6 @@ def test_answer_first_multi_candidate_trade_requires_clarification() -> None:
 def test_answer_first_helio_trend_counts_month_rows_not_candidates() -> None:
     class HelioRepository(FakeRepository):
         selected_complex_id: int | None = None
-
-        def candidate_observation_summaries(
-            self, complex_ids, start_date, end_date, area, capability
-        ):
-            del start_date, end_date, area
-            return tuple(CandidateObservationSummary(
-                complex_id,
-                20 if complex_id == 12416 else 0,
-                date(2026, 7, 1) if complex_id == 12416 else None,
-                (capability,) if complex_id == 12416 else (),
-            ) for complex_id in complex_ids)
 
         def monthly_trends(self, complex_id, start_date, end_date, area):
             del start_date, end_date, area

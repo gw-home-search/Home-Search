@@ -17,9 +17,7 @@ from .models import (
     ComplexRecord,
     MonthlyTrendRecord,
     TradeRecord,
-    QueryCapability,
 )
-from .candidate_selection import CandidateObservationSummary
 from .property_search_fallback import PropertySearchCandidateDiscovery
 
 _AREA_TOLERANCE_SQUARE_METERS = Decimal("1.0")
@@ -600,60 +598,6 @@ class PostgresPropertyFactRepository:
         for row in rows:
             result[int(row["complex_id"])] = _trade_record(row)
         return result
-
-    def candidate_observation_summaries(
-        self,
-        complex_ids: tuple[int, ...],
-        start_date: date | None,
-        end_date: date | None,
-        exclusive_area_square_meters: float | None,
-        capability: QueryCapability,
-    ) -> tuple[CandidateObservationSummary, ...]:
-        if (
-            not 1 <= len(complex_ids) <= 6
-            or len(complex_ids) != len(set(complex_ids))
-            or any(isinstance(value, bool) or value <= 0 for value in complex_ids)
-            or capability not in {"recent_trade_lookup", "price_trend"}
-        ):
-            raise ValueError("candidate observation query is outside the supported range")
-        _validate_trade_query(
-            complex_ids[0], start_date, end_date, exclusive_area_square_meters
-        )
-        area = _optional_decimal(exclusive_area_square_meters)
-        with self._pool.connection() as connection:
-            rows = connection.execute(
-                """
-                SELECT requested.complex_id,
-                       count(trade.trade_id)::integer AS observation_count,
-                       max(trade.deal_date) AS latest_observation_date
-                FROM unnest(%s::bigint[]) requested(complex_id)
-                LEFT JOIN ai_read.trade_fact trade
-                  ON trade.complex_id = requested.complex_id
-                 AND (%s::date IS NULL OR trade.deal_date >= %s)
-                 AND (%s::date IS NULL OR trade.deal_date <= %s)
-                 AND (
-                    %s::numeric IS NULL
-                    OR trade.exclusive_area_square_meters BETWEEN %s - %s AND %s + %s
-                 )
-                GROUP BY requested.complex_id
-                ORDER BY array_position(%s::bigint[], requested.complex_id)
-                """,
-                (
-                    list(complex_ids), start_date, start_date, end_date, end_date,
-                    area, area, _AREA_TOLERANCE_SQUARE_METERS,
-                    area, _AREA_TOLERANCE_SQUARE_METERS, list(complex_ids),
-                ),
-            ).fetchall()
-        return tuple(
-            CandidateObservationSummary(
-                complex_id=int(row["complex_id"]),
-                exact_observation_count=int(row["observation_count"]),
-                latest_observation_date=row["latest_observation_date"],
-                supported_capabilities=(capability,)
-                if int(row["observation_count"]) > 0 else (),
-            )
-            for row in rows
-        )
 
     def recommendation_candidates(
         self,

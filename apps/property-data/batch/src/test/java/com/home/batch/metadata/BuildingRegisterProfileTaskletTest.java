@@ -16,7 +16,7 @@ import com.home.application.ingest.buildingprofile.BuildingProfileProjectionComm
 import com.home.application.ingest.buildingprofile.BuildingProfileProjectionService;
 import com.home.application.ingest.buildingprofile.BuildingProfileProjectionSummary;
 import com.home.application.ingest.buildingprofile.BuildingProfilePublicationCommand;
-import com.home.application.ingest.buildingprofile.BuildingProfilePublicationService;
+import com.home.application.ingest.buildingprofile.BuildingProfilePublicationRepository;
 import com.home.application.ingest.buildingprofile.BuildingProfilePublicationSummary;
 import com.home.application.ingest.buildingprofile.BuildingProfileRepairCommand;
 import com.home.application.ingest.buildingprofile.BuildingProfileRepairService;
@@ -30,7 +30,6 @@ import com.home.application.ingest.buildingregister.BuildingRegisterDailyRequest
 import com.home.domain.complex.buildingprofile.BuildingProfilePublicationStatus;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -84,7 +83,7 @@ class BuildingRegisterProfileTaskletTest {
 
         BuildingProfileAnalysisService analyze = mock(BuildingProfileAnalysisService.class);
         given(analyze.analyze(org.mockito.ArgumentMatchers.any(BuildingProfileAnalysisCommand.class)))
-                .willReturn(new BuildingProfileAnalysisSummary(1, 1, 1, 1, List.of(), false));
+                .willReturn(new BuildingProfileAnalysisSummary(1, 1, 1, 1, false));
         new BuildingProfileAnalyzeTasklet(analyze, lock)
                 .execute(
                         null,
@@ -92,8 +91,7 @@ class BuildingRegisterProfileTaskletTest {
                                 "collectionId", "123e4567-e89b-12d3-a456-426614174210",
                                 "parseRunId", "123e4567-e89b-12d3-a456-426614174211",
                                 "analysisRunId", "123e4567-e89b-12d3-a456-426614174212",
-                                "rulesVersion", "PROFILE_V1",
-                                "outputDirectory", "/tmp/home-search-profile-test")));
+                                "rulesVersion", "PROFILE_V1")));
         verify(analyze).analyze(org.mockito.ArgumentMatchers.any(BuildingProfileAnalysisCommand.class));
 
         BuildingProfileProjectionService project = mock(BuildingProfileProjectionService.class);
@@ -111,11 +109,11 @@ class BuildingRegisterProfileTaskletTest {
 
     @Test
     void publicationUsesFrozenInputsAndSharedLock() throws Exception {
-        BuildingProfilePublicationService service = mock(BuildingProfilePublicationService.class);
-        given(service.publish(org.mockito.ArgumentMatchers.any(BuildingProfilePublicationCommand.class)))
+        BuildingProfilePublicationRepository repository = mock(BuildingProfilePublicationRepository.class);
+        given(repository.publish(org.mockito.ArgumentMatchers.any(BuildingProfilePublicationCommand.class)))
                 .willReturn(new BuildingProfilePublicationSummary(
                         1, 2, 3, 249, 1, "a".repeat(64), BuildingProfilePublicationStatus.PUBLISHED, false));
-        BuildingProfilePublicationTasklet tasklet = new BuildingProfilePublicationTasklet(service, lock());
+        BuildingProfilePublicationTasklet tasklet = new BuildingProfilePublicationTasklet(repository, lock());
 
         tasklet.execute(
                 null,
@@ -128,7 +126,7 @@ class BuildingRegisterProfileTaskletTest {
 
         ArgumentCaptor<BuildingProfilePublicationCommand> command =
                 ArgumentCaptor.forClass(BuildingProfilePublicationCommand.class);
-        verify(service).publish(command.capture());
+        verify(repository).publish(command.capture());
         assertThat(command.getValue().publicationId())
                 .isEqualTo(java.util.UUID.fromString("123e4567-e89b-12d3-a456-426614174216"));
         assertThat(command.getValue().publish()).isTrue();

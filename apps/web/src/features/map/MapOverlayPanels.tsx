@@ -6,7 +6,7 @@ import type {
   MapBoundsRequest,
   MapMarkersResult,
 } from './api/fetchMapMarkers';
-import type { KakaoMapRuntimeState } from './KakaoMapSurface';
+import type { KakaoMapRuntimeState } from './kakao/useKakaoMapRuntime';
 import type { RequestFailure } from '../../shared/http/requestFailure';
 import { feedbackForFailure } from '../../shared/feedback/feedbackForFailure';
 import { MapToolNotice } from './tools/MapToolNotice';
@@ -21,7 +21,7 @@ import {
 
 type MarkerRequestState = 'loading' | 'ready' | 'empty' | 'error';
 type MapOverlayPanelsProps = {
-  activeFilterCount: number;
+  hasActiveFilters: boolean;
   bounds: MapBoundsRequest;
   cadastralEnabled: boolean;
   mapRuntimeError: RequestFailure | null;
@@ -41,7 +41,7 @@ type MapOverlayPanelsProps = {
 };
 
 export function MapOverlayPanels({
-  activeFilterCount,
+  hasActiveFilters,
   bounds,
   cadastralEnabled,
   mapRuntimeError,
@@ -80,13 +80,13 @@ export function MapOverlayPanels({
             className="map-feedback"
             state={markerState}
             loadingMessage="이 지역의 단지를 불러오는 중"
-            emptyMessage={activeFilterCount > 0
+            emptyMessage={hasActiveFilters
               ? '조건에 맞는 단지가 없습니다'
               : '이 지도 영역에는 표시할 단지가 없습니다'}
             feedback={feedbackForFailure(markerError, 'MAP_MARKERS_UNAVAILABLE')}
             retryAriaLabel="단지 다시 불러오기"
             onRetry={onRetryMarkers}
-            secondaryAction={activeFilterCount > 0 ? (
+            secondaryAction={hasActiveFilters ? (
               <button type="button" onClick={onResetFilters}>필터 전체 초기화</button>
             ) : null}
           />
@@ -97,7 +97,6 @@ export function MapOverlayPanels({
             className="map-feedback"
             state="error"
             loadingMessage="지도를 불러오는 중"
-            emptyMessage=""
             feedback={feedbackForFailure(mapRuntimeError, 'MAP_RUNTIME_UNAVAILABLE')}
             onRetry={onRetryMap}
           />

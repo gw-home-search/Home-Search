@@ -1,19 +1,32 @@
 # Architecture Baseline
 
 
-## Source System
+## 현재 책임과 호출 흐름
 
-Backend source:
+| 경계 | 책임 | 코드에서 따라갈 경로 |
+|---|---|---|
+| `apps/property-data/api` | 공개 지도·검색·단지·거래 조회 | Controller → 기능별 application service → reader → JDBC/cache → 응답 DTO |
+| `apps/property-data/batch` | RTMS 수집과 projection 발행 | Tasklet → workset → 월별 수집 → raw/정규화 저장 → 실행 결과 |
+| `apps/source-data` | 좌표 원천 snapshot과 schema | 명시적 migration/import → staging·checkpoint → 검증 → publish |
+| `apps/web` | 지도 탐색과 공개 조회 화면 | 사용자 이벤트 → feature hook → API adapter → 실제 표시 컴포넌트 |
+| `apps/user/service` | OAuth·토큰·관심단지·사용자 구독 | app/worker → application → 소유 DB |
+| `apps/admin` | 관리자 화면과 운영 명령 | Session/RBAC/CSRF → 계정·권한·감사는 소유 DB, property 운영은 내부 JWT → property-data |
+| `apps/chat-bff` / `apps/ai` | 인증된 챗봇과 근거 기반 답변 | JWT·요청 제한 → engine → 허용된 도구·근거 검증 → JSON/SSE |
+| `apps/ml` | 모델 추론 | prediction request → F37 predictor → prediction response |
+| `libs` | 여러 실행 단위가 사용하는 명시적 계약·정책 | 실제 소비자가 있는 JWT/auth/ingest 규칙 |
 
-- `/Users/gwongwangjae/IdeaProjects/home-server`
+수집의 핵심은 `RtmsMonthlyRefreshTasklet` → `RtmsRefreshWorksetPlanner` →
+`RtmsMonthlyRefreshUseCase` → `OpenApiTradeIngestService` →
+`TradeIngestItemProcessor`다. `RawReceiptService`는 별도 transaction으로 원본을
+먼저 저장하고, `TradeIngestFinalizer`가 취소·중복·파싱·매칭 결과와 정규화 거래를
+저장한다. Batch workset이 월별 실행 순서와 재시작을 소유한다.
 
-Frontend source:
+지도 읽기는 `MapController` → `MapQueryUseCase` → marker repository다.
+요청은 active projection generation만 읽고, projection 작성·발행은 별도 Batch가
+담당한다. 단지 상세·거래·검색은 각자의 service와 reader로 바로 연결한다.
 
-- `/Users/gwongwangjae/frontend/home-client`
-
-Migration target:
-
-- `/Users/gwongwangjae/home-search`
+배포·데이터 소유권은 아래 경계를 따른다. 선택적 원본 저장소의 위치는
+[AGENT_WORKFLOW.md](AGENT_WORKFLOW.md)에 있으며 일반 개발에 필요하지 않다.
 
 Current Java platform baseline:
 
@@ -25,36 +38,9 @@ Current Java platform baseline:
 - Property/user runtime artifacts remain Flyway-free. Admin/source migration
   operations own explicit Flyway execution.
 
-## Backend Current Shape
-
-The source backend follows a layered Spring Boot structure:
-
-```text
-src/main/java/com/home
-├── application/
-├── domain/
-├── global/
-└── infrastructure/
-```
-
-Important project packages:
-
-- `application/map`: map marker use case.
-- `application/region`: region navigation use case.
-- `application/search`: complex search use case.
-- `application/detail`: complex detail and trade list use case.
-- `domain/region`: region hierarchy.
-- `domain/parcel`: parcel, coordinates, and map bounds queries.
-- `domain/complex`: apartment complex metadata.
-- `domain/trade`: trade data model.
-- `infrastructure/external/apis`: RTMS and building public data client.
-- `infrastructure/batch/trade`: trade collection and bulk insert flow.
-- `infrastructure/web`: HTTP API controllers.
-
 ## Implemented Property-data Shape
 
-In `/Users/gwongwangjae/home-search/apps/property-data`, keep the backend layered but
-make the project boundary clearer:
+`apps/property-data`의 현재 모듈과 실행 경계:
 
 ```text
 apps/property-data
@@ -141,8 +127,7 @@ metadata 물리 DB 분리는 실제 운영 격리 요구가 생길 때 후속 AD
 
 ## Coordinate Source Boundary
 
-Home Search separates three databases even when one PostgreSQL cluster hosts
-them:
+Home Search separates databases even when one PostgreSQL cluster hosts them:
 
 - `home_search`: property-data API, Batch, and domain evidence.
 - `home_search_admin`: admin accounts, RBAC, Session, and security audit.
@@ -270,7 +255,9 @@ the all-time maximum after that comparability gate passes.
 The job does not schedule work in the API runtime and does
 not make map/search/detail repositories depend on snapshot state.
 A rejected daily insight result fails the batch step, so the rolling step never
-runs after an incomplete daily publication.
+runs after an incomplete daily publication. The calendar-week generation and read
+pipeline has been retired; the public `/weekly` route reads rolling snapshots.
+Historical `WEEKLY` snapshots and their V18 execution lineage remain intact.
 
 User-service keeps subscription/inbox/delivery domain and persistence in
 `core`, authenticated subscription/inbox HTTP in `app`, and delivery execution
@@ -342,63 +329,25 @@ Renderer는 prediction, ranking, favorite, mail state에 의존하지 않는다.
 Nginx는 SEO URL을 SPA fallback으로 바꾸지 않고 `503 + noindex`로 반환한다.
 Public JSON API와 `/internal/**` ingress 차단 경계는 유지된다.
 
-## Frontend Current Shape
+## 현재 화면 구성
 
-The source frontend is a Vite React app:
+`apps/web/src/app/MapApp.tsx`가 feature hook과 화면 컴포넌트를 직접 조립한다.
 
-```text
-src
-├── App.jsx
-├── axiosInstance/
-├── components/
-│   ├── filters/
-│   ├── map/
-│   └── sidebar/
-├── data/
-└── store/
-```
+- 지도: `useMapViewport` → `useMapMarkers` → `MapWorkspace`.
+- 검색·지역: `useComplexSearch` / `useRegionExplorer` → 탐색 목록 → 단지 선택.
+- 상세: `useComplexDetail` → `DetailSidebar`. 상세에서 확정한 `complexId`와
+  전용면적으로 거래·추세를 조회한다.
+- 인증·관심단지: `AuthProvider`와 favorite hook이 소유하며 공개 조회를 막지 않는다.
+- 채팅: `ChatbotPanel` → 브라우저 IndexedDB 저장 → 인증 요청 → 응답 검증 → 표시.
+- SEO: `seo-renderer/server.ts` → `seoDocument.tsx` → `renderSeoLandingMarkup`.
 
-Important project files:
+요청 취소·오래된 응답 배제는 각 feature hook, 응답 정규화는 API adapter,
+표시는 실제 컴포넌트가 맡는다. 별도 상태나 정책 없이 값을 전달하기만 하는
+중간 계층을 추가하지 않는다. 화면의 상세 동작은
+[MAP_DISPLAY_FLOW.md](MAP_DISPLAY_FLOW.md)와 [UI_UX_MIGRATION.md](UI_UX_MIGRATION.md)를 따른다.
 
-- `src/App.jsx`: map level logic and marker API calls.
-- `src/axiosInstance/AxiosInstance.jsx`: `VITE_API_SERVER_IP` base URL.
-- `src/store/uiSlice.js`: map state, filters, selected parcel, sidebar mode.
-- `src/components/map/KakaoMap.jsx`: Kakao map wrapper.
-- `src/components/map/RegionMarkers.jsx`: region marker rendering.
-- `src/components/map/ComplexMarkers.jsx`: complex marker rendering.
-- `src/components/sidebar/LeftSidebar.jsx`: search and region navigation shell.
-- `src/components/sidebar/detail/DetailSidebar.jsx`: detail API consumer.
-- `src/components/sidebar/detail/TradeSidebar.jsx`: trade API consumer.
+## 거래 식별자 경계
 
-## Frontend Project Target
-
-In `/Users/gwongwangjae/home-search/apps/web`, keep API calls compatible while
-reworking UI/UX around map exploration:
-
-```text
-apps/web/src
-├── app/
-├── api/
-├── features/
-│   ├── map/
-│   ├── search/
-│   ├── region/
-│   └── complex-detail/
-├── shared/
-└── store/
-```
-
-This is the target direction, not a mandatory first-copy layout. If copying
-source code first is faster, migrate source code as-is, then refactor toward
-this shape after API compatibility is verified.
-
-## Critical Risk
-
-The source backend mixes two trade relationship models:
-
-- Detail and JPA paths use `trade.complex_id -> complex.id`.
-- Batch insert paths use `trade.complex_pk -> complex.complex_pk`.
-
-Home Search must not carry this ambiguity forward silently. The target operational query
-model should use `complex_id`, while retaining `complex_pk`, `apt_seq`,
-`source`, and `source_key` as source tracking columns.
+운영 조회 관계는 `trade.complex_id → complex.id`다. `complex_pk`, `apt_seq`,
+`source`, `source_key`는 원천 추적·매칭·중복 방지 근거로 보존한다.
+원천 식별자를 운영 관계로 다시 해석하지 않는다.

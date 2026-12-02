@@ -22,7 +22,7 @@ describe('주변시설 정보 바', () => {
       root = createRoot(host);
 
       await act(async () => root?.render(
-        <NearbyPlaceInfoBar error={null} place={null} state={state} onRetry={vi.fn()} />,
+        <NearbyPlaceInfoBar place={null} state={state} onRetry={vi.fn()} />,
       ));
 
       expect(host.querySelector('.nearby-place-info-bar')).toBeNull();
@@ -35,7 +35,7 @@ describe('주변시설 정보 바', () => {
     const onRetry = vi.fn();
 
     await act(async () => root?.render(
-      <NearbyPlaceInfoBar error="NEARBY_UNAVAILABLE" place={null} state="error" onRetry={onRetry} />,
+      <NearbyPlaceInfoBar place={null} state="error" onRetry={onRetry} />,
     ));
     await act(async () => host?.querySelector<HTMLButtonElement>('button')?.click());
 

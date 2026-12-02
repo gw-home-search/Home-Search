@@ -122,11 +122,11 @@ final class OdcComplexMetadataAdapter {
 
     private List<OdcloudAptResponse.Item> exactMatches(String pnu) {
         OdcloudAptResponse response = getBody(pnu);
-        return response == null || response.getData() == null
+        return response == null || response.data() == null
                 ? List.of()
-                : response.getData().stream()
+                : response.data().stream()
                         .filter(Objects::nonNull)
-                        .filter(item -> pnu.equals(trimToNull(item.getPnu())))
+                        .filter(item -> pnu.equals(trimToNull(item.pnu())))
                         .toList();
     }
 
@@ -150,14 +150,14 @@ final class OdcComplexMetadataAdapter {
         return ComplexMetadataResolution.classify(
                 "ODC",
                 new ComplexMetadata(
-                        selected.getDongCnt(),
-                        selected.getUnitCnt(),
+                        selected.dongCnt(),
+                        selected.unitCnt(),
                         null,
                         null,
                         null,
                         null,
                         null,
-                        parseUseDate(selected.getUseaprDt())));
+                        parseUseDate(selected.useaprDt())));
     }
 
     private ComplexMetadataLookupEvidence evidence(
@@ -190,8 +190,7 @@ final class OdcComplexMetadataAdapter {
     }
 
     private int scoreName(String target, OdcloudAptResponse.Item candidate) {
-        for (String name :
-                new String[] {candidate.getComplexNm1(), candidate.getComplexNm2(), candidate.getComplexNm3()}) {
+        for (String name : new String[] {candidate.complexNm1(), candidate.complexNm2(), candidate.complexNm3()}) {
             String normalized = normalizeName(name);
             if (!normalized.isEmpty() && target.equals(normalized)) return 3;
         }

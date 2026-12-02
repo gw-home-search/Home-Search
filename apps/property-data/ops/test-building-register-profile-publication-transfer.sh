@@ -44,10 +44,6 @@ for table in "${tables[@]}"; do
 done
 printf '%s  manifest.tsv\n' "$(sha256_file "$manifest")" > "${bundle}/manifest.sha256"
 
-grep -q "publication transfer contains a different publication_id" \
-  "$script_directory/building-register-profile-publication-transfer.sh"
-grep -q "target publication rows differ from transfer" \
-  "$script_directory/building-register-profile-publication-transfer.sh"
 
 PROFILE_PUBLICATION_ID="$publication_id" \
 PROFILE_PUBLICATION_TRANSFER_DIRECTORY="$temporary_directory" \

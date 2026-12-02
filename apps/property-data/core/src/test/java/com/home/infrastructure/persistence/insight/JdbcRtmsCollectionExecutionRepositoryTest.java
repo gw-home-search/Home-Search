@@ -8,7 +8,7 @@ import com.home.domain.ingest.run.ExecutionCorrelationId;
 import com.home.domain.insight.RtmsCollectionMode;
 import com.home.domain.insight.RtmsCollectionScopeType;
 import com.home.domain.insight.RtmsCollectionWorkUnitState;
-import com.home.infrastructure.persistence.ingest.JdbcMigrationTestSupport;
+import com.home.infrastructure.persistence.ingest.JdbcPostgresTestSupport;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -18,14 +18,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class JdbcRtmsCollectionExecutionRepositoryTest extends JdbcMigrationTestSupport {
+class JdbcRtmsCollectionExecutionRepositoryTest extends JdbcPostgresTestSupport {
 
     private JdbcRtmsCollectionExecutionRepository repository;
 
     @BeforeEach
-    void migrate() {
-        flyway(null).clean();
-        flyway(null).migrate();
+    void setUp() {
         repository = new JdbcRtmsCollectionExecutionRepository(jdbcClient);
     }
 

@@ -1,7 +1,6 @@
 package com.home.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 
 import com.home.admin.config.AdminSessionProperties;
 import com.home.admin.config.InternalAdminClientProperties;
@@ -12,18 +11,6 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class AdminSpringModernizationTest {
-    @Test
-    void usesTypedAdminRuntimePropertiesAndACommonProblemFactory() {
-        assertThatCode(() -> Class.forName("com.home.admin.config.AdminSessionProperties"))
-                .doesNotThrowAnyException();
-        assertThatCode(() -> Class.forName("com.home.admin.config.InternalAdminClientProperties"))
-                .doesNotThrowAnyException();
-        assertThatCode(() -> Class.forName("com.home.admin.config.InternalAdminJwtProperties"))
-                .doesNotThrowAnyException();
-        assertThatCode(() -> Class.forName("com.home.admin.AdminProblemFactory"))
-                .doesNotThrowAnyException();
-    }
-
     @Test
     void validatesEnabledInternalConfigurationButAllowsDisabledSecretsToStayBlank() {
         try (var factory = Validation.buildDefaultValidatorFactory()) {

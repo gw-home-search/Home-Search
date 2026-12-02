@@ -61,16 +61,16 @@ final class BuildingComplexMetadataAdapter {
     private ComplexMetadataResolution fetch(String path, String pnu) {
         ApisBldRecapResponse response = getBody(path, buildingQuery(pnu));
         if (response == null
-                || response.getResponse() == null
-                || response.getResponse().getBody() == null
-                || response.getResponse().getBody().getItems() == null
-                || response.getResponse().getBody().getItems().getItem() == null
-                || response.getResponse().getBody().getItems().getItem().isEmpty()) {
+                || response.response() == null
+                || response.response().body() == null
+                || response.response().body().items() == null
+                || response.response().body().items().item() == null
+                || response.response().body().items().item().isEmpty()) {
             return ComplexMetadataResolution.unavailable("BLD", "building metadata candidate unavailable");
         }
-        List<ApisBldRecapResponse.Item> apartmentItems = response.getResponse().getBody().getItems().getItem().stream()
+        List<ApisBldRecapResponse.Item> apartmentItems = response.response().body().items().item().stream()
                 .filter(Objects::nonNull)
-                .filter(item -> "02000".equals(item.getMainPurpsCd()))
+                .filter(item -> "02000".equals(item.mainPurpsCd()))
                 .toList();
         if (apartmentItems.size() > 1) {
             return ComplexMetadataResolution.ambiguous("BLD", "building apartment candidate ambiguous pnu=" + pnu);
@@ -83,12 +83,12 @@ final class BuildingComplexMetadataAdapter {
                 "BLD",
                 new ComplexMetadata(
                         null,
-                        item.getHhldCnt(),
-                        decimal(item.getPlatArea()),
-                        decimal(item.getArchArea()),
-                        decimal(item.getTotArea()),
-                        decimal(item.getBcRat()),
-                        decimal(item.getVlRat()),
+                        item.hhldCnt(),
+                        decimal(item.platArea()),
+                        decimal(item.archArea()),
+                        decimal(item.totArea()),
+                        decimal(item.bcRat()),
+                        decimal(item.vlRat()),
                         null));
     }
 

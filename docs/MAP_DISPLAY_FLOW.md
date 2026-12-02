@@ -5,57 +5,40 @@
 
 Display real-estate trade data on a Kakao map using stable public APIs.
 
-Source frontend:
+구현은 `apps/web/src/app/MapApp.tsx`에서 시작한다.
 
-- `/Users/gwongwangjae/frontend/home-client`
-
-Target frontend:
-
-- `/Users/gwongwangjae/home-search/apps/web`
-
-## Current Source Flow
-
-Current central file:
-
-- `src/App.jsx`
-
-Current behavior:
-
-1. Kakao Map is created by `KakaoMap.jsx`.
-2. `onCreate` and `onIdle` call `fetchMarkers`.
-3. `fetchMarkers` reads map center, level, and bounds.
-4. Map level chooses endpoint:
-   - `level <= 4`: `/api/v1/map/complexes`
-   - otherwise: `/api/v1/map/regions`
-5. The response is normalized into marker coordinates.
-6. Complex markers or region markers are rendered.
-
-## Project Flow
+## 현재 호출 흐름
 
 ```text
-Kakao map idle
-  -> read bounds and level
-  -> abort the previous in-flight marker request
-  -> if detailed level, call /api/v1/map/complexes
-  -> else call /api/v1/map/regions
-  -> render markers
-  -> complex marker click
-  -> open detail drawer
-  -> call /api/v1/detail/{parcelId}?complexId={complexId} when marker has complexId
-  -> call /api/v1/trade/{parcelId}?complexId={complexId} when marker has complexId
+Kakao idle → useMapViewport → useMapMarkers
+  → 이전 요청 취소 → level에 맞는 지도 API → marker 정규화 → MapWorkspace
+
+단지 선택 → useComplexDetail
+  → parcelId가 있으면 /api/v1/detail/{parcelId} (선택된 complexId가 있을 때 query 추가)
+  → complexId만 있으면 /api/v1/complex/{complexId}
+  → 상세에서 확정된 complexId의 /trade-areas 조회 → 전용면적 선택
+  → /api/v1/complex/{complexId}/trades?exclArea=...
+  → /api/v1/complex/{complexId}/trade-trend?exclArea=...
+  → DetailSidebar의 거래 목록·추세 표시
 ```
+
+`MapApp`은 검색·지역·상세 hook의 결과와 이벤트를 실제 표시 컴포넌트에 직접
+연결한다. 상세만 선택 여부에 따라 mount하고 검색·지역 패널은 `hidden`으로
+전환한다. 각 hook이 요청 취소와 오래된 응답 배제를 소유한다.
+
+`/api/v1/trade/{parcelId}` 등 parcel 단위 서버 API도
+[API_CONTRACT.md](API_CONTRACT.md)의 공개 계약으로 계속 제공한다.
 
 ## Level Rules
 
-Keep current source behavior for compatibility:
+현재 지도 레벨 규칙:
 
 - `level <= 4`: show complex markers.
 - `level >= 10`: request `si-do`.
 - `level >= 7`: request `si-gun-gu`.
 - `level >= 4`: request `eup-myeon-dong`.
 
-The level thresholds can be tuned later, but project baseline should preserve them
-until map display is stable.
+레벨 기준을 바꿀 때는 지도 조회와 표시를 함께 검증한다.
 
 ## Complex Marker Contract
 
@@ -104,8 +87,9 @@ markers when the backend has enough coordinate confidence:
 - Marker click uses `parcelId` plus optional `complexId`.
 - The detail drawer shows the selected complex when `complexId` is present;
   otherwise it shows the parcel representative complex.
-- The trade list is scoped to the selected `complexId` when present; otherwise
-  it shows normalized trades for all complexes under the parcel.
+- The drawer trade list uses the `complexId` resolved by the detail response
+  and the selected exclusive area. Parcel-wide trades remain available through
+  the separate public parcel trade API.
 - Search results remain complex-level results, so multiple search results may
   point to the same `parcelId` and should pass their `complexId` into the
   detail/trade flow.
@@ -185,7 +169,8 @@ Do not require:
 
 On marker API failure:
 
-- Clear current markers.
+- Keep previously loaded markers when available, with a local failure state
+  and retry action. An initial failure has no previous markers to retain.
 - Keep map usable.
 - Do not navigate away from the map.
 - Show a small non-blocking error state in the redesigned UI.

@@ -47,7 +47,7 @@ bootstrap_plan_evidence_uri=s3://.../deployment-evidence/bootstrap/<release-sha>
 ```
 
 market-news public enablement는 입력으로 받지 않고 배포 직전 live 값을 보존한다. 네
-schedule은 항상 `false`로 유지하며 bootstrap은 `skipped` evidence로 기록한다.
+schedule은 항상 `false`로 유지하며 bootstrap은 실행하지 않는다.
 
 `rtms_resume_request_id`는 직전 실행과 **같은 KST 날짜 안에서만** 유효하다. daily job의 식별 파라미터는
 `runDate`와 `requestId` 두 개이고 `runDate`는 KST 당일로 결정되므로, KST 자정을 넘긴 뒤 같은 requestId를 넘기면
@@ -63,9 +63,8 @@ schedule은 항상 `false`로 유지하며 bootstrap은 `skipped` evidence로 �
 `rtms_ingest_run`을 DB에서 직접 조회하므로 `rtms-catchup.json` 증거는 동일하게
 생성되고 반복 실행의 `normalized_inserted_count == 0` 검증도 그대로 수행된다.
 
-재사용 여부는 `deployment-evidence/rtms-catchup-source.json`의
-`rtms_catchup_reused`에 기록한다. `rtms_resume_request_id`와 동시에 지정할 수
-없다. 실행 id는 `public.rtms_collection_execution`에서 확인한다.
+`rtms_catchup_execution_ids`와 `rtms_resume_request_id`는 동시에 지정할 수 없다.
+실행 id는 `public.rtms_collection_execution`에서 확인한다.
 
 이 입력은 공공 API 호출 쿼터를 아끼기 위한 것이며, 다른 날짜의 실행 id를 넘기면
 감사 SQL이 당일 데이터와 맞지 않아 실패한다.
@@ -105,18 +104,21 @@ commit으로 release를 다시 실행하면 먼저 push된 repository에서
 새 commit이 필요하다. Gradle wrapper 잠금 timeout이나 OIDC token 만료처럼 build 환경
 문제로 실패한 경우에도 동일하다.
 
-prep plan은 현재 application task definition ARN과 desired count를 exact pin하고 schedule을 disabled로 둔다. saved full plan 적용 뒤 V39/V40→V41 migrate 또는 live V41 validate-only, F37 install, ML health, RTMS first/repeat catch-up, news bootstrap skipped evidence, AI canary 순서로 진행한다. Application 교체 순서는 `ml → property-api → user-api → ai → chat-bff → admin-api → admin-gateway → public-gateway`이다.
+prep plan은 현재 application task definition ARN과 desired count를 exact pin하고 schedule을 disabled로 둔다. saved full plan 적용 뒤 V39/V40→V41 migrate 또는 live V41 validate-only, F37 install, AI canary, ML health, RTMS first/repeat catch-up 순서로 진행한다. Application 교체 순서는 `ml → property-api → user-api → ai → chat-bff → admin-api → admin-gateway → public-gateway`이다.
 
 Workflow는 routine rollout에서 Google·Kakao·Naver 실제 login evidence를 기다리지 않는다.
 각 authorization endpoint의 redirect status와 provider host까지만 확인하고 redirect를
-따라가지 않으며, invalid callback이 controlled 4xx인지 확인한다. 생성 evidence는
-`status=skipped`, `reason=routine rollout excludes live provider login acceptance`,
-`syntheticContractPassed=true`를 기록하고 query, `state`, `code`, client id를 저장하지 않는다.
+따라가지 않으며, invalid callback이 controlled 4xx인지 확인한다.
+query, `state`, `code`, client id는 저장하지 않는다.
 provider console이나 실제 secret 조합 drift는 잔여 위험으로 남는다.
 
-## 증거와 중단 조건
+## 검증과 중단 조건
 
-최종 builder는 source/live/diagnosis/RED, bootstrap/prep/final Terraform, application/platform 분리, migration, model, ML, RTMS, news, OAuth, canary, service, feature, observation 증거를 모두 요구한다. 각 증거는 credential, JWT, cookie, OAuth `code`/`state`, 검색어 원문을 포함하지 않는다.
+각 단계가 실제 응답을 검사하고 실패하면 workflow를 중단한다. 배포 성공은 workflow
+결과로 확인하며 변경·검증·잔여 위험은 PR에 기록한다. 별도의 readiness 선언 파일은 만들지 않는다.
+검토된 plan, rollback용 서비스 상태, 단계 간 설정, DB 전후 비교와 runtime 감사 결과는
+후속 단계와 장애 복구가 직접 읽으므로 유지한다. 최종 artifact는 비밀값 검사를 통과해야
+업로드하며 credential, JWT, cookie, OAuth `code`/`state`, 검색어 원문을 포함하지 않는다.
 
 15분 hard gate에서 public 5xx, task crash, readiness failure, secret 노출, platform 변경 중 하나라도 발생하면 rollback한다. p95 및 순간 CPU/memory는 단독 rollback 사유가 아니며 60분 후속 관찰에 누적한다.
 

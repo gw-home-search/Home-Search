@@ -15,6 +15,7 @@ import com.home.application.insight.collection.RtmsCollectionExecutionTracker;
 import com.home.application.insight.collection.RtmsCollectionWorkUnitPlan;
 import com.home.application.region.RegionSiGunGuCodeReader;
 import com.home.domain.ingest.run.ExecutionCorrelationId;
+import com.home.domain.ingest.run.RtmsMonthlyRefreshRunStatus;
 import com.home.domain.insight.RtmsCollectionMode;
 import com.home.domain.insight.RtmsCollectionScopeType;
 import com.home.domain.insight.RtmsCollectionWorkUnitState;
@@ -40,11 +41,23 @@ class RtmsMonthlyRefreshTaskletTest {
         RtmsMonthlyRefreshUseCase useCase = mock(RtmsMonthlyRefreshUseCase.class);
         ExecutionCorrelationId correlationId = ExecutionCorrelationId.from("123e4567-e89b-12d3-a456-426614174004");
         when(useCase.refresh("11680", "202607", correlationId))
-                .thenReturn(RtmsMonthlyRefreshRunSummary.completed(
-                        "11680", "202607", 1, new IngestResult(1, 1, 1, 0, 0, 0), 1L));
+                .thenReturn(RtmsMonthlyRefreshRunSummary.of(
+                        "11680",
+                        "202607",
+                        1,
+                        new IngestResult(1, 1, 1, 0, 0, 0),
+                        RtmsMonthlyRefreshRunStatus.COMPLETED,
+                        null,
+                        1L));
         when(useCase.refresh("11680", "202606", correlationId))
-                .thenReturn(RtmsMonthlyRefreshRunSummary.completed(
-                        "11680", "202606", 1, new IngestResult(1, 1, 0, 1, 0, 0), 2L));
+                .thenReturn(RtmsMonthlyRefreshRunSummary.of(
+                        "11680",
+                        "202606",
+                        1,
+                        new IngestResult(1, 1, 0, 1, 0, 0),
+                        RtmsMonthlyRefreshRunStatus.COMPLETED,
+                        null,
+                        2L));
         RtmsMonthlyRefreshTasklet tasklet = new RtmsMonthlyRefreshTasklet(
                 useCase, new RtmsRefreshWorksetPlanner(RegionSiGunGuCodeReader.empty()), "11680", 1, true);
         StepExecution stepExecution = stepExecution(new JobParameters(Set.of(
@@ -71,8 +84,14 @@ class RtmsMonthlyRefreshTaskletTest {
         RtmsCollectionExecutionTracker tracker = mock(RtmsCollectionExecutionTracker.class);
         ExecutionCorrelationId correlationId = ExecutionCorrelationId.from("123e4567-e89b-12d3-a456-426614174005");
         when(useCase.refresh("11680", "202607", correlationId))
-                .thenReturn(RtmsMonthlyRefreshRunSummary.completed(
-                        "11680", "202607", 1, new IngestResult(0, 0, 0, 0, 0, 0), 91L));
+                .thenReturn(RtmsMonthlyRefreshRunSummary.of(
+                        "11680",
+                        "202607",
+                        1,
+                        new IngestResult(0, 0, 0, 0, 0, 0),
+                        RtmsMonthlyRefreshRunStatus.COMPLETED,
+                        null,
+                        91L));
         when(tracker.state(correlationId, "11680", "202607")).thenReturn(RtmsCollectionWorkUnitState.PLANNED);
         RtmsMonthlyRefreshTasklet tasklet = new RtmsMonthlyRefreshTasklet(
                 useCase, new RtmsRefreshWorksetPlanner(RegionSiGunGuCodeReader.empty()), "11680", 0, true, tracker);
@@ -105,8 +124,14 @@ class RtmsMonthlyRefreshTaskletTest {
         RtmsCollectionExecutionTracker tracker = mock(RtmsCollectionExecutionTracker.class);
         ExecutionCorrelationId correlationId = ExecutionCorrelationId.from("123e4567-e89b-12d3-a456-426614174006");
         when(useCase.refresh("11680", "202607", correlationId))
-                .thenReturn(RtmsMonthlyRefreshRunSummary.failed(
-                        "11680", "202607", 0, new IngestResult(0, 0, 0, 0, 0, 0), "Read timed out", 92L));
+                .thenReturn(RtmsMonthlyRefreshRunSummary.of(
+                        "11680",
+                        "202607",
+                        0,
+                        new IngestResult(0, 0, 0, 0, 0, 0),
+                        RtmsMonthlyRefreshRunStatus.FAILED,
+                        "Read timed out",
+                        92L));
         when(tracker.state(correlationId, "11680", "202607")).thenReturn(RtmsCollectionWorkUnitState.PLANNED);
         RtmsMonthlyRefreshTasklet tasklet = new RtmsMonthlyRefreshTasklet(
                 useCase, new RtmsRefreshWorksetPlanner(RegionSiGunGuCodeReader.empty()), "11680", 0, true, tracker);
@@ -137,8 +162,14 @@ class RtmsMonthlyRefreshTaskletTest {
         when(tracker.state(correlationId, "11680", "202607")).thenReturn(RtmsCollectionWorkUnitState.COMPLETED);
         when(tracker.state(correlationId, "11680", "202606")).thenReturn(RtmsCollectionWorkUnitState.FAILED);
         when(useCase.refresh("11680", "202606", correlationId))
-                .thenReturn(RtmsMonthlyRefreshRunSummary.completed(
-                        "11680", "202606", 1, new IngestResult(0, 0, 0, 0, 0, 0), 93L));
+                .thenReturn(RtmsMonthlyRefreshRunSummary.of(
+                        "11680",
+                        "202606",
+                        1,
+                        new IngestResult(0, 0, 0, 0, 0, 0),
+                        RtmsMonthlyRefreshRunStatus.COMPLETED,
+                        null,
+                        93L));
         RtmsMonthlyRefreshTasklet tasklet = new RtmsMonthlyRefreshTasklet(
                 useCase, new RtmsRefreshWorksetPlanner(RegionSiGunGuCodeReader.empty()), "11680", 1, true, tracker);
         StepExecution stepExecution = stepExecution(new JobParameters(Set.of(

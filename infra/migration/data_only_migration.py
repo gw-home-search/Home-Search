@@ -80,17 +80,15 @@ def validate_catalog(catalog: dict[str, Any]) -> dict[str, Any]:
         raise MigrationError("catalog formatVersion/datasets is invalid")
     if not catalog["datasets"]:
         raise MigrationError("catalog datasets must not be empty")
-    orders: set[int] = set()
     names: set[str] = set()
     previous_order = -1
     for item in catalog["datasets"]:
         if not isinstance(item, dict):
             raise MigrationError("catalog dataset must be an object")
         order = item.get("order")
-        if not isinstance(order, int) or order <= previous_order or order in orders:
+        if not isinstance(order, int) or order <= previous_order:
             raise MigrationError("catalog dataset order must be unique and strictly increasing")
         previous_order = order
-        orders.add(order)
         logical = item.get("logicalDatabase")
         if logical not in {"property", "reference"}:
             raise MigrationError(f"unsupported logical database: {logical}")
@@ -253,13 +251,7 @@ def load_manifest(path: Path, allowed_datasets: set[str]) -> dict[str, Any]:
     return validate_manifest(value, allowed_datasets)
 
 
-def validate_manifest_artifacts(path: Path, expected_catalog_sha256: str, allowed_datasets: set[str] | None = None) -> dict[str, Any]:
-    if allowed_datasets is None:
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-            allowed_datasets = {str(chunk.get("dataset")) for chunk in raw.get("chunks", [])}
-        except (OSError, json.JSONDecodeError, AttributeError) as exception:
-            raise MigrationError(f"cannot read manifest: {path}") from exception
+def validate_manifest_artifacts(path: Path, expected_catalog_sha256: str, allowed_datasets: set[str]) -> dict[str, Any]:
     manifest = load_manifest(path, allowed_datasets)
     if manifest["catalogSha256"] != expected_catalog_sha256:
         raise MigrationError("catalog checksum mismatch")

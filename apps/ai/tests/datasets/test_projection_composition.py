@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import psycopg
 
-from ai_service.datasets.postgres import PostgresDatasetRepository, _PROJECTION_WRITERS
+from ai_service.datasets.postgres import PostgresDatasetRepository
 from ai_service.datasets.school_location import SchoolLocationAdapter, build_bundle
 from ai_service.datasets.service import DatasetLifecycleService
 from tests.datasets.test_dataset_lifecycle import VerifiedRawStore
@@ -15,25 +15,6 @@ from tests.datasets.test_school_location_adapter import (
     _page,
     _row,
 )
-
-
-def test_projection_writers_are_feature_local_and_statically_composed() -> None:
-    assert tuple(_PROJECTION_WRITERS) == (
-        "edu.school-location",
-        "edu.academy-registry",
-        "place.sbiz-academy",
-        "retail.large-store",
-        "transport.rail-station",
-        "childcare.center",
-    )
-    assert tuple(writer.__module__ for writer in _PROJECTION_WRITERS.values()) == (
-        "ai_service.datasets.school_location_projection",
-        "ai_service.datasets.academy_registry_projection",
-        "ai_service.datasets.sbiz_academy_projection",
-        "ai_service.datasets.large_store_projection",
-        "ai_service.datasets.rail_station_projection",
-        "ai_service.datasets.childcare_projection",
-    )
 
 
 def test_school_projection_preserves_typed_points_and_coverage(

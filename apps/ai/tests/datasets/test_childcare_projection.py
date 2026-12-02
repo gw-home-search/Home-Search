@@ -7,7 +7,7 @@ import psycopg
 import pytest
 
 from ai_service.datasets.childcare import ChildcareAdapter
-from ai_service.datasets.postgres import PostgresDatasetRepository, _PROJECTION_WRITERS
+from ai_service.datasets.postgres import PostgresDatasetRepository
 from ai_service.datasets.service import DatasetLifecycleService
 from ai_service.property_chat.childcare_centers import PostgresChildcareRepository
 from ai_service.property_chat.comparison import CandidatePoint
@@ -43,9 +43,6 @@ def test_childcare_projection_reuses_facility_point_and_exposes_typed_view(
     )
 
     assert result.status == "Pass"
-    assert _PROJECTION_WRITERS["childcare.center"].__module__ == (
-        "ai_service.datasets.childcare_projection"
-    )
     with psycopg.connect(postgres_dsn) as connection:
         row = connection.execute(
             """

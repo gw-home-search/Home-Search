@@ -6,7 +6,7 @@ import type {
   MapBoundsRequest,
   MapMarkersResult,
 } from './api/fetchMapMarkers';
-import type { KakaoMapRuntimeState } from './KakaoMapSurface';
+import type { KakaoMapRuntimeState } from './kakao/useKakaoMapRuntime';
 import type { RequestFailure } from '../../shared/http/requestFailure';
 import { feedbackForFailure } from '../../shared/feedback/feedbackForFailure';
 import { MapToolNotice } from './tools/MapToolNotice';

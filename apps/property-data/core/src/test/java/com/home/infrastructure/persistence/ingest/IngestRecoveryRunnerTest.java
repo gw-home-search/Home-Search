@@ -12,8 +12,6 @@ import com.home.application.ingest.matching.TradeMatchRematchFinalizer;
 import com.home.application.ingest.matching.TradeMatchRematchService;
 import com.home.application.ingest.normalization.NormalizedTradeCommand;
 import com.home.application.ingest.normalization.NormalizedTradeRepository;
-import com.home.application.ingest.raw.RawTradeIngestFailureQuery;
-import com.home.application.ingest.raw.RawTradeIngestFailureSummary;
 import com.home.application.ingest.raw.RawTradeIngestRecord;
 import com.home.application.ingest.raw.RawTradeIngestRepository;
 import com.home.application.ingest.raw.RawTradeItemParser;
@@ -157,11 +155,6 @@ class IngestRecoveryRunnerTest {
         @Override
         public List<RawTradeIngestRecord> findByStatus(RawTradeIngestStatus status) {
             return List.of();
-        }
-
-        @Override
-        public List<RawTradeIngestFailureSummary> summarizeFailures(RawTradeIngestFailureQuery query) {
-            throw new UnsupportedOperationException();
         }
     }
 

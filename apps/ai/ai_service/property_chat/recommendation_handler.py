@@ -616,12 +616,9 @@ class RecommendationHandler:
             )
             for record, _ in qualified
         )
-        observations = await self._criteria_observations(
+        metrics_by_complex, metric_facts, unavailable_criteria = await self._criteria_observations(
             plan.recommendation_criteria, points, plan.school_levels
         )
-        if isinstance(observations, CapabilityResult):
-            return observations
-        metrics_by_complex, metric_facts, unavailable_criteria = observations
         available_criteria = tuple(
             key for key in plan.recommendation_criteria
             if key not in unavailable_criteria
@@ -886,12 +883,9 @@ class RecommendationHandler:
             )
             for record in rankable_records
         )
-        observations = await self._criteria_observations(
+        metrics_by_complex, metric_facts, unavailable_criteria = await self._criteria_observations(
             plan.recommendation_criteria, points, plan.school_levels
         )
-        if isinstance(observations, CapabilityResult):
-            return observations
-        metrics_by_complex, metric_facts, unavailable_criteria = observations
         available_criteria = tuple(
             key for key in plan.recommendation_criteria
             if key not in unavailable_criteria
@@ -1057,14 +1051,11 @@ class RecommendationHandler:
         criteria: tuple[str, ...],
         points: tuple[CandidatePoint, ...],
         school_levels: tuple[str, ...],
-    ) -> (
-        tuple[
-            dict[int, dict[str, RecommendationMetric]],
-            dict[tuple[int, str], EvidenceFact],
-            tuple[str, ...],
-        ]
-        | CapabilityResult
-    ):
+    ) -> tuple[
+        dict[int, dict[str, RecommendationMetric]],
+        dict[tuple[int, str], EvidenceFact],
+        tuple[str, ...],
+    ]:
         results = await asyncio.gather(
             *(self._observe_criterion_batches(key, points, school_levels) for key in criteria),
             return_exceptions=True,
@@ -1123,10 +1114,6 @@ class RecommendationHandler:
                 for point in points:
                     metrics[point.complex_id].pop(key, None)
                     facts.pop((point.complex_id, key), None)
-        if len(unavailable) == len(criteria) and not any(
-            point for point in points
-        ):
-            return _source_unavailable("추천 기준")
         return metrics, facts, tuple(dict.fromkeys(unavailable))
 
     async def _observe_criterion_batches(

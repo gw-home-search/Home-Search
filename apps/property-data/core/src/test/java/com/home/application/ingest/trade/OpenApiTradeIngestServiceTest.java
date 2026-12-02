@@ -9,8 +9,6 @@ import com.home.application.ingest.matching.TradeMatchEvidenceRecord;
 import com.home.application.ingest.matching.TradeMatchEvidenceRepository;
 import com.home.application.ingest.normalization.NormalizedTradeCommand;
 import com.home.application.ingest.normalization.NormalizedTradeRepository;
-import com.home.application.ingest.raw.RawTradeIngestFailureQuery;
-import com.home.application.ingest.raw.RawTradeIngestFailureSummary;
 import com.home.application.ingest.raw.RawTradeIngestRecord;
 import com.home.application.ingest.raw.RawTradeIngestRepository;
 import com.home.domain.ingest.raw.RawTradeIngestStatus;
@@ -380,11 +378,6 @@ class OpenApiTradeIngestServiceTest {
                             && record.sourceKey().equals(sourceKey)
                             && record.payloadHash().equals(payloadHash)
                             && record.status() != RawTradeIngestStatus.RECEIVED);
-        }
-
-        @Override
-        public List<RawTradeIngestFailureSummary> summarizeFailures(RawTradeIngestFailureQuery query) {
-            return List.of();
         }
     }
 

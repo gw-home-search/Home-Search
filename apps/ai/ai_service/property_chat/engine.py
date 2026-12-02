@@ -399,7 +399,6 @@ class GroundedChatbotEngine:
     async def plan_goals(self, request: ChatbotQueryRequest) -> tuple[QueryPlan, ...]:
         return await self._plan_goals(
             request,
-            apply_dependent_context=True,
             preserve_same_turn_recommendation=False,
         )
 
@@ -408,7 +407,6 @@ class GroundedChatbotEngine:
     ) -> tuple[QueryPlan, ...]:
         return await self._plan_goals(
             request,
-            apply_dependent_context=True,
             preserve_same_turn_recommendation=True,
         )
 
@@ -416,7 +414,6 @@ class GroundedChatbotEngine:
         self,
         request: ChatbotQueryRequest,
         *,
-        apply_dependent_context: bool,
         preserve_same_turn_recommendation: bool,
     ) -> tuple[QueryPlan, ...]:
         router = DeterministicQueryRouter(today=self._today())
@@ -436,14 +433,7 @@ class GroundedChatbotEngine:
                     _exclusive_area_from_question(request.question),
                 )
         if planned is None:
-            try:
-                planned = await self._language_model.plan_query(request)
-            except ChatbotProviderUnavailable:
-                if not self._answer_first_enabled:
-                    raise
-                planned = router.plan(request)
-                if planned is None:
-                    raise
+            planned = await self._language_model.plan_query(request)
         has_same_turn_recommendation = (
             planned.capability == "recommendation"
             if isinstance(planned, QueryPlan)
@@ -454,7 +444,6 @@ class GroundedChatbotEngine:
         )
         if (
             self._dependent_workflow_enabled
-            and apply_dependent_context
             and not (
                 preserve_same_turn_recommendation
                 and has_same_turn_recommendation
@@ -846,21 +835,7 @@ class GroundedChatbotEngine:
                 assumptions=result.assumptions,
                 fallback_steps=result.fallback_steps,
                 recoverable=result.recoverable,
-                primary_artifact_id=(
-                    result.primary_artifact_id
-                    or next((
-                        artifact.get("artifactId")
-                        for artifact in artifacts
-                        if artifact.get("type") in {
-                            "tradeTable", "trendTable", "comparisonTable",
-                            "recommendationTable", "recommendationCards",
-                        }
-                        and isinstance(artifact.get("artifactId"), str)
-                    ), None)
-                ),
                 suggested_questions=result.suggested_questions,
-                selection_reason=result.selection_reason,
-                selection_reason_fact_ids=result.selection_reason_fact_ids,
             )
         except Exception as exception:
             if plan.capability == "recommendation":
@@ -990,11 +965,8 @@ class GroundedChatbotEngine:
             artifact_fact_ids=(),
             result_facts=tuple(result.facts),
             selection_facts=(primary_fact,),
-            alternative_facts=(),
             no_exact_result=result.state == "EMPTY",
             suggested_questions=suggested,
-            selection_reason=None,
-            selection_reason_fact_ids=(),
         )
 
     def _fallback_enabled(self, capability: QueryCapability) -> bool:

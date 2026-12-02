@@ -167,12 +167,8 @@ class CapabilityOutcome:
     recoverable: bool = True
     result_facts: tuple[EvidenceFact, ...] | None = None
     selection_facts: tuple[EvidenceFact, ...] = ()
-    alternative_facts: tuple[EvidenceFact, ...] = ()
-    primary_artifact_id: str | None = None
     no_exact_result: bool = False
     suggested_questions: tuple[str, ...] = ()
-    selection_reason: str | None = None
-    selection_reason_fact_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.readiness not in {"supported", "partial", "unavailable"}:

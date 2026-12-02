@@ -5,8 +5,6 @@ import static org.mockito.Mockito.mock;
 
 import com.home.application.ingest.normalization.NormalizedTradeCommand;
 import com.home.application.ingest.normalization.NormalizedTradeRepository;
-import com.home.application.ingest.raw.RawTradeIngestFailureQuery;
-import com.home.application.ingest.raw.RawTradeIngestFailureSummary;
 import com.home.application.ingest.raw.RawTradeIngestRecord;
 import com.home.application.ingest.raw.RawTradeIngestRepository;
 import com.home.application.ingest.raw.RawTradeItemParser;
@@ -370,11 +368,6 @@ class TradeMatchRematchServiceTest {
                     .filter(record -> record.status() == status)
                     .limit(limit)
                     .toList();
-        }
-
-        @Override
-        public List<RawTradeIngestFailureSummary> summarizeFailures(RawTradeIngestFailureQuery query) {
-            throw new UnsupportedOperationException();
         }
     }
 

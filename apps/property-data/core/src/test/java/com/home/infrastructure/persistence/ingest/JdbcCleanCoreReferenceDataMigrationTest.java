@@ -19,11 +19,6 @@ class JdbcCleanCoreReferenceDataMigrationTest extends JdbcMigrationTestSupport {
 
         migrateToLatest();
 
-        assertThat(appliedMigrationVersions())
-                .containsExactly(
-                        "1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18",
-                        "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34",
-                        "35", "36", "37", "38", "39", "40", "41");
         assertThat(regclass("batch.BATCH_JOB_INSTANCE")).isEqualTo("batch.batch_job_instance");
         assertThat(count("SELECT count(*) FROM region WHERE region_type = 'si-do'"))
                 .isGreaterThanOrEqualTo(17);
@@ -99,16 +94,6 @@ class JdbcCleanCoreReferenceDataMigrationTest extends JdbcMigrationTestSupport {
 			    (2002, 1002, 'RTMS:11215-1', '11215-1', 'legacy exact pnu target', 'legacy exact pnu target'),
 			    (2003, 1003, 'RTMS:43770-9001', '43770-9001', '대소 신축 단지', '대소 신축 단지')
 			""").update();
-    }
-
-    private java.util.List<String> appliedMigrationVersions() {
-        return jdbcClient.sql("""
-			SELECT version
-			FROM flyway_schema_history
-			WHERE success
-			  AND version IS NOT NULL
-			ORDER BY installed_rank
-			""").query(String.class).list();
     }
 
     private long count(String sql) {

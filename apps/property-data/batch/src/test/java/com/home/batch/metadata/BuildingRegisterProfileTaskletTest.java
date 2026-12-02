@@ -96,7 +96,7 @@ class BuildingRegisterProfileTaskletTest {
 
         BuildingProfileProjectionService project = mock(BuildingProfileProjectionService.class);
         given(project.project(org.mockito.ArgumentMatchers.any(BuildingProfileProjectionCommand.class)))
-                .willReturn(new BuildingProfileProjectionSummary(55, 44_200, 38_310, 260_197, "a".repeat(64), false));
+                .willReturn(new BuildingProfileProjectionSummary(55, 44_200, 38_310, 260_197, false));
         new BuildingProfileProjectTasklet(project, lock)
                 .execute(
                         null,

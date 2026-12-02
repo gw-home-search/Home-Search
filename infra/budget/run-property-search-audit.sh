@@ -16,9 +16,7 @@ tmp_dir="$(mktemp -d)"
 cleanup() { find "${tmp_dir}" -depth -delete 2>/dev/null || true; }
 trap cleanup EXIT
 snapshot="${tmp_dir}/${phase}.json"
-versions_through_39='[1,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39]'
-versions_through_40="$(jq '. + [40]' <<<"${versions_through_39}")"
-versions_through_41="$(jq '. + [41]' <<<"${versions_through_40}")"
+versions_through_42='[1,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42]'
 
 PGSSLMODE=require PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=180s' \
   PGPASSWORD="${HOME_BACKUP_PGPASSWORD}" psql -X -Atq -v ON_ERROR_STOP=1 \
@@ -37,10 +35,12 @@ SELECT json_build_object(
 );
 SQL
 
-jq -e --arg phase "${phase}" --argjson v39 "${versions_through_39}" --argjson v40 "${versions_through_40}" --argjson v41 "${versions_through_41}" '
+jq -e --arg phase "${phase}" --argjson versions "${versions_through_42}" '
+  .history[-1].version as $current |
   .status == "pass"
-  and (if $phase == "before" then ([.history[].version] == $v39 or [.history[].version] == $v40 or [.history[].version] == $v41)
-       else [.history[].version] == $v41 end)
+  and (if $phase == "before" then ([39,40,41,42] | index($current)) != null
+       else $current == 42 end)
+  and [.history[].version] == [$versions[] | select(. <= $current)]
   and all(.history[]; .type == "SQL" and .success == true)
   and (.data | keys | sort) == ["complex","complex_name_alias","parcel","trade"]
   and all(.data[]; (.rows | type == "number") and (.identity_checksum | type == "string" and length > 0))
@@ -53,17 +53,17 @@ prefix="${HOME_BACKUP_S3_URI}/rollout-audit/${release_tag}"
 if [[ "${phase}" == after ]]; then
   aws s3 cp "${prefix}/before.json" "${tmp_dir}/before.json" --only-show-errors
   jq -e --slurp '.[0].data == .[1].data' "${tmp_dir}/before.json" "${snapshot}" >/dev/null || {
-    echo '상태: Fail - V41 전후 row count 또는 식별자 checksum이 변경됐습니다.' >&2
+    echo '상태: Fail - V42 전후 row count 또는 식별자 checksum이 변경됐습니다.' >&2
     exit 1
   }
-  previous_version="$(jq -er '.previous_version | select(. == 39 or . == 40 or . == 41)' "${tmp_dir}/before.json")"
+  previous_version="$(jq -er '.previous_version | select(. == 39 or . == 40 or . == 41 or . == 42)' "${tmp_dir}/before.json")"
 else
-  previous_version="$(jq -er '.history[-1].version | select(. == 39 or . == 40 or . == 41)' "${snapshot}")"
+  previous_version="$(jq -er '.history[-1].version | select(. == 39 or . == 40 or . == 41 or . == 42)' "${snapshot}")"
 fi
 enriched="${tmp_dir}/${phase}-enriched.json"
 jq --arg phase "${phase}" --argjson previous_version "${previous_version}" '
-  . + {phase:$phase,previous_version:$previous_version,target_version:41,failed:0,missing:0,out_of_order:0}
+  . + {phase:$phase,previous_version:$previous_version,target_version:42,failed:0,missing:0,out_of_order:0}
 ' "${snapshot}" >"${enriched}"
 mv "${enriched}" "${snapshot}"
 aws s3 cp "${snapshot}" "${prefix}/${phase}.json" --sse aws:kms --sse-kms-key-id alias/aws/s3 --only-show-errors
-echo "상태: Pass - property V${previous_version}→V41 ${phase} row count, 식별자 checksum, Flyway history를 확인했습니다."
+echo "상태: Pass - property V${previous_version}→V42 ${phase} row count, 식별자 checksum, Flyway history를 확인했습니다."

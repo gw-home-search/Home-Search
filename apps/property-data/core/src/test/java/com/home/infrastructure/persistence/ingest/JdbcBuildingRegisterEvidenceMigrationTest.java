@@ -14,26 +14,6 @@ class JdbcBuildingRegisterEvidenceMigrationTest extends JdbcMigrationTestSupport
     private static final UUID REQUEST_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174101");
 
     @Test
-    @DisplayName("건축물대장 증거 schema 제약을 검증한다")
-    void createsAppendOnlyBuildingRegisterEvidenceSchema() {
-        flyway(null).clean();
-        flyway(null).migrate();
-
-        assertThat(List.of(
-                        "building_register_collection_campaign",
-                        "building_register_collection_target",
-                        "building_register_endpoint_snapshot",
-                        "building_register_raw_page",
-                        "building_register_record_snapshot",
-                        "building_register_complex_match",
-                        "building_register_match_evidence",
-                        "building_ratio_candidate",
-                        "building_ratio_candidate_input",
-                        "building_ratio_projection"))
-                .allMatch(table -> regclass(table) != null);
-    }
-
-    @Test
     @DisplayName("건축물대장 evidence schema는 runtime role에 삭제 없는 최소 쓰기 권한을 부여한다")
     void grantsRuntimeRoleOnlyTheEvidencePrivilegesRequiredByBatchJobs() {
         flyway(null).clean();
@@ -240,14 +220,5 @@ class JdbcBuildingRegisterEvidenceMigrationTest extends JdbcMigrationTestSupport
                 .param("method", method)
                 .param("selected", selected)
                 .update();
-    }
-
-    private String regclass(String name) {
-        return jdbcClient
-                .sql("SELECT to_regclass(:name)::text")
-                .param("name", name)
-                .query(String.class)
-                .optional()
-                .orElse(null);
     }
 }

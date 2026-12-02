@@ -8,7 +8,6 @@ cleanup() { find "${tmp_dir}" -depth -delete 2>/dev/null || true; }
 trap cleanup EXIT
 mkdir "${tmp_dir}/bin" "${tmp_dir}/s3"
 
-versions_before="$(seq 1 41 | grep -v '^3$' | grep -v '^41$' | jq -Rsc 'split("\n")[:-1] | map(tonumber)')"
 data='{"complex":{"rows":10,"identity_checksum":"a"},"complex_name_alias":{"rows":20,"identity_checksum":"b"},"parcel":{"rows":30,"identity_checksum":"c"},"trade":{"rows":40,"identity_checksum":"d"}}'
 cat >"${tmp_dir}/bin/psql" <<'SH'
 #!/usr/bin/env bash
@@ -26,38 +25,34 @@ fi
 SH
 chmod +x "${tmp_dir}/bin/psql" "${tmp_dir}/bin/aws"
 
-jq -n --argjson versions "${versions_before}" --argjson data "${data}" \
-  '{status:"pass",history:[$versions[] | {version:.,type:"SQL",success:true}],data:$data}' >"${tmp_dir}/before-input.json"
-PATH="${tmp_dir}/bin:${PATH}" FAKE_PSQL_JSON="${tmp_dir}/before-input.json" FAKE_S3_ROOT="${tmp_dir}/s3" AUDIT_PHASE=before \
-  HOME_BACKUP_PGHOST=database HOME_BACKUP_PGPORT=5432 HOME_BACKUP_PGUSER=backup HOME_BACKUP_PGPASSWORD=password \
-  HOME_BACKUP_S3_URI=s3://home-search-budget-production-backup-123456789012/logical \
-  bash "${script}" before v1.0.11 >/dev/null
+export PATH="${tmp_dir}/bin:${PATH}" FAKE_S3_ROOT="${tmp_dir}/s3"
+export HOME_BACKUP_PGHOST=database HOME_BACKUP_PGPORT=5432 HOME_BACKUP_PGUSER=backup HOME_BACKUP_PGPASSWORD=password
+export HOME_BACKUP_S3_URI=s3://home-search-budget-production-backup-123456789012/logical
+run_audit() {
+  FAKE_PSQL_JSON="$2" AUDIT_PHASE="$1" bash "${script}" "$1" "$3"
+}
 
-versions_after="$(jq '. + [41]' <<<"${versions_before}")"
+versions_after="$(seq 1 42 | grep -v '^3$' | jq -Rsc 'split("\n")[:-1] | map(tonumber)')"
 jq -n --argjson versions "${versions_after}" --argjson data "${data}" \
   '{status:"pass",history:[$versions[] | {version:.,type:"SQL",success:true}],data:$data}' >"${tmp_dir}/after-input.json"
-PATH="${tmp_dir}/bin:${PATH}" FAKE_PSQL_JSON="${tmp_dir}/after-input.json" FAKE_S3_ROOT="${tmp_dir}/s3" AUDIT_PHASE=after \
-  HOME_BACKUP_PGHOST=database HOME_BACKUP_PGPORT=5432 HOME_BACKUP_PGUSER=backup HOME_BACKUP_PGPASSWORD=password \
-  HOME_BACKUP_S3_URI=s3://home-search-budget-production-backup-123456789012/logical \
-  bash "${script}" after v1.0.11 >/dev/null
+for previous_version in 39 40 41; do
+  jq --argjson previous "${previous_version}" '.history |= map(select(.version <= $previous))' \
+    "${tmp_dir}/after-input.json" >"${tmp_dir}/before-input.json"
+  run_audit before "${tmp_dir}/before-input.json" v1.0.11 >/dev/null
+  run_audit after "${tmp_dir}/after-input.json" v1.0.11 >/dev/null
+  jq -e --argjson previous "${previous_version}" '.previous_version == $previous and .target_version == 42' "${tmp_dir}/s3/after.json" >/dev/null
+done
 
 rm "${tmp_dir}/s3/before.json" "${tmp_dir}/s3/after.json"
-PATH="${tmp_dir}/bin:${PATH}" FAKE_PSQL_JSON="${tmp_dir}/after-input.json" FAKE_S3_ROOT="${tmp_dir}/s3" AUDIT_PHASE=before \
-  HOME_BACKUP_PGHOST=database HOME_BACKUP_PGPORT=5432 HOME_BACKUP_PGUSER=backup HOME_BACKUP_PGPASSWORD=password \
-  HOME_BACKUP_S3_URI=s3://home-search-budget-production-backup-123456789012/logical \
-  bash "${script}" before v1.0.12 >/dev/null
-PATH="${tmp_dir}/bin:${PATH}" FAKE_PSQL_JSON="${tmp_dir}/after-input.json" FAKE_S3_ROOT="${tmp_dir}/s3" AUDIT_PHASE=after \
-  HOME_BACKUP_PGHOST=database HOME_BACKUP_PGPORT=5432 HOME_BACKUP_PGUSER=backup HOME_BACKUP_PGPASSWORD=password \
-  HOME_BACKUP_S3_URI=s3://home-search-budget-production-backup-123456789012/logical \
-  bash "${script}" after v1.0.12 >/dev/null
-jq -e '.previous_version == 41 and .target_version == 41' "${tmp_dir}/s3/after.json" >/dev/null
+run_audit before "${tmp_dir}/after-input.json" v1.0.12 >/dev/null
+run_audit after "${tmp_dir}/after-input.json" v1.0.12 >/dev/null
+jq -e '.previous_version == 42 and .target_version == 42' "${tmp_dir}/s3/after.json" >/dev/null
 
-jq '.data.trade.rows = 41' "${tmp_dir}/after-input.json" >"${tmp_dir}/changed-input.json"
-if PATH="${tmp_dir}/bin:${PATH}" FAKE_PSQL_JSON="${tmp_dir}/changed-input.json" FAKE_S3_ROOT="${tmp_dir}/s3" AUDIT_PHASE=after \
-  HOME_BACKUP_PGHOST=database HOME_BACKUP_PGPORT=5432 HOME_BACKUP_PGUSER=backup HOME_BACKUP_PGPASSWORD=password \
-  HOME_BACKUP_S3_URI=s3://home-search-budget-production-backup-123456789012/logical \
-  bash "${script}" after v1.0.11 >/dev/null 2>&1; then
-  echo '상태: Fail - V41 전후 data identity 변경을 허용했습니다.' >&2
-  exit 1
-fi
-echo '상태: Pass - V39/V40/V41 history와 data identity audit를 확인했습니다.'
+for invalid in 'del(.history[0])' '.history |= reverse' 'del(.history[-1])' '.data.trade.rows = 41'; do
+  jq "${invalid}" "${tmp_dir}/after-input.json" >"${tmp_dir}/invalid-input.json"
+  if run_audit after "${tmp_dir}/invalid-input.json" v1.0.12 >/dev/null 2>&1; then
+    echo '상태: Fail - 불완전한 history 또는 data identity 변경을 허용했습니다.' >&2
+    exit 1
+  fi
+done
+echo '상태: Pass - V39/V40/V41→V42 및 V42 재실행 history와 data identity audit를 확인했습니다.'

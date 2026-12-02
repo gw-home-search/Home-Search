@@ -160,7 +160,10 @@ ORDER BY field_id;
 
 ## 8. 55개 필드 정규화 projection
 
-완료된 전국 analysis를 입력으로 사용한다. projection은 `complex`를 수정하지 않으며 실행 전후 전체 `complex` 행의 SHA-256이 같지 않으면 transaction 전체를 실패시킨다. 동일 `projectionRunId` 재실행은 완료 결과를 그대로 반환한다.
+새 Batch 배포 전에 V42를 적용한다. 과거 `complex_snapshot_sha256` 값은 보존하지만
+새 실행은 전체 `complex` 해시를 계산하지 않는다. V42는 이전 Batch와도 호환된다.
+
+완료된 전국 analysis를 입력으로 사용한다. projection은 `complex`를 수정하지 않으며 품질·단지·건물 projection과 완료 상태를 한 transaction으로 저장한다. 동일 `projectionRunId` 재실행은 완료 결과를 그대로 반환한다.
 
 ```bash
 export SPRING_BATCH_JOB_NAME=complexBuildingRegisterProfileProjectJob
@@ -176,7 +179,7 @@ ops/run-batch-jar.sh \
 - `complex_building_register_profile`: 전체 complex 1행씩, site 값·projectable 상태·원천 근거
 - `complex_building_register_building`: 단일 scope에 안전하게 배정된 title별 building 값
 - `building_register_profile_projected_quality`: 55개 필드의 compact 품질 판정
-- `building_register_profile_projection_run`: 입력 run, 행 수, 실행 전후 `complex` SHA-256
+- `building_register_profile_projection_run`: 입력 run, 행 수, 완료 상태와 시각
 
 ## 9. Archive와 ARM 복원 검증
 

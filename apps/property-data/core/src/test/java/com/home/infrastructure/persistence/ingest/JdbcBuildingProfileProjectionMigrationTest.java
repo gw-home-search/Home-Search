@@ -1,45 +1,67 @@
 package com.home.infrastructure.persistence.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.List;
+import java.util.UUID;
+import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 
 class JdbcBuildingProfileProjectionMigrationTest extends JdbcMigrationTestSupport {
     @Test
-    @DisplayName("정규화 profile과 archive manifest schema의 최소 권한을 생성한다")
-    void createsVersionedNormalizedProfileAndArchiveManifestTables() {
+    @DisplayName("projection의 과거 해시와 최소 권한을 보존하며 해시 없이 완료할 수 있다")
+    void preservesHistoryAndPrivilegesWithoutRequiringComplexSnapshot() {
         flyway(null).clean();
+        flyway(MigrationVersion.fromVersion("41")).migrate();
+        UUID lineage = UUID.randomUUID();
+        jdbcClient.sql("""
+                    INSERT INTO building_register_collection_campaign
+                      (collection_id,mode,strategy,to_complex_id,status,purpose,target_scope,
+                       selection_seed,sample_size,completed_at)
+                    VALUES (:id,'profile','COMPARE_RECAP_TITLE',1,'COMPLETED','PROFILE_DISCOVERY',
+                            'VALIDATION_SAMPLE','seed',1,now())
+                    """).param("id", lineage).update();
+        jdbcClient.sql("""
+                    INSERT INTO building_register_profile_parse_run
+                      (parse_run_id,source_collection_id,parser_version,status,completed_at)
+                    VALUES (:id,:id,'PROFILE_V2','COMPLETED',now())
+                    """).param("id", lineage).update();
+        jdbcClient.sql("""
+                    INSERT INTO building_register_profile_analysis_run
+                      (analysis_run_id,collection_id,parse_run_id,rules_version,status,completed_at)
+                    VALUES (:id,:id,:id,'PROFILE_RULES_V1','COMPLETED',now())
+                    """).param("id", lineage).update();
+        jdbcClient.sql("""
+                    INSERT INTO building_register_profile_projection_run
+                      (projection_run_id,analysis_run_id,collection_id,parse_run_id,projection_version,
+                       minimum_readiness,status,complex_snapshot_sha256,completed_at)
+                    VALUES (:id,:id,:id,:id,'LEGACY',0.5,'COMPLETED',repeat('a',64),now())
+                    """).param("id", lineage).update();
+
         flyway(null).migrate();
 
-        List<String> tables = jdbcClient.sql("""
-                    SELECT table_name
-                    FROM information_schema.tables
-                    WHERE table_schema='public'
-                      AND table_name IN (
-                        'building_register_profile_projection_run',
-                        'complex_building_register_profile',
-                        'complex_building_register_building',
-                        'building_register_profile_projected_quality',
-                        'building_register_profile_archive_manifest')
-                    ORDER BY table_name
-                    """).query(String.class).list();
-
-        assertThat(tables)
-                .containsExactlyInAnyOrder(
-                        "building_register_profile_projection_run",
-                        "complex_building_register_profile",
-                        "complex_building_register_building",
-                        "building_register_profile_projected_quality",
-                        "building_register_profile_archive_manifest");
         assertThat(jdbcClient.sql("""
-                    SELECT count(*)
-                    FROM information_schema.columns
-                    WHERE table_schema='public'
-                      AND table_name IN ('complex_building_register_profile','complex_building_register_building')
-                      AND column_name IN ('hhld_cnt','plat_area','main_purps_cd','indr_auto_utcnt','use_apr_day')
-                    """).query(Integer.class).single()).isEqualTo(5);
+                    SELECT complex_snapshot_sha256 FROM building_register_profile_projection_run
+                    WHERE projection_run_id=:id
+                    """).param("id", lineage).query(String.class).single())
+                .isEqualTo("a".repeat(64));
+        jdbcClient.sql("""
+                    INSERT INTO building_register_profile_projection_run
+                      (projection_run_id,analysis_run_id,collection_id,parse_run_id,projection_version,
+                       minimum_readiness,status,completed_at)
+                    VALUES (gen_random_uuid(),:id,:id,:id,'CURRENT',0.5,'COMPLETED',now())
+                    """).param("id", lineage).update();
+        assertThatThrownBy(() -> jdbcClient.sql("""
+                    UPDATE building_register_profile_projection_run SET completed_at=NULL
+                    WHERE projection_version='CURRENT'
+                    """).update()).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbcClient.sql("""
+                    UPDATE building_register_profile_projection_run SET failure_reason='failed'
+                    WHERE projection_version='CURRENT'
+                    """).update()).isInstanceOf(DataIntegrityViolationException.class);
+
         assertThat(hasPrivilege("complex_building_register_profile", "SELECT,INSERT,UPDATE"))
                 .isTrue();
         assertThat(hasPrivilege("complex_building_register_profile", "DELETE")).isFalse();

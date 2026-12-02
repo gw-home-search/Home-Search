@@ -39,9 +39,6 @@ Rules:
 - `api` must not own domain meaning, persistence SQL, Flyway migrations, or
   external provider parsing that belongs to reusable backend logic.
 - Keep Java package names stable unless a package rename is explicitly scoped.
-  The Java/Spring Boot modernization milestone explicitly permits splitting the
-  legacy `application/read`, `persistence/read`, and `web/read` packages into
-  search, region-navigation, property-detail, and trade-history capabilities.
 
 ## Must Read
 
@@ -54,9 +51,6 @@ Read root `AGENTS.md`, then:
 5. `docs/INFRA_AND_ENV.md`
 6. `CONTEXT.md`
 7. `apps/property-data/CONTEXT.md`
-
-For module split, Spring Batch, package structure, or runtime ownership work,
-also read `docs/RESTRUCTURING_PLAN.md`.
 
 ## Writable Scope
 

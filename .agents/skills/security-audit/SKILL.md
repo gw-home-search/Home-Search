@@ -154,8 +154,8 @@ a CWE id when applicable.
 Concrete class and path anchors in this skill (Session/security configuration,
 internal JWT verification, SQL
 composition patterns, config locations) reflect the current module layout.
-After a `docs/RESTRUCTURING_PLAN.md` stage moves code, verify each anchor
-still exists at review time (`rg` the name) before relying on it; if an
+When module or package layout changes, verify each anchor still exists at
+review time (`rg` the name) before relying on it; if an
 anchor moved or was renamed, update this skill in the same PR as the finding
 that discovered it.
 

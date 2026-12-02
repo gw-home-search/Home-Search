@@ -101,7 +101,11 @@ Java record 자동 생성 메서드는 JaCoCo의 기본 필터를 사용한다.
 property-data 커버리지 검사도 Gradle의 변경 감지를 따른다. 외부 SQL/설정 파일은
 테스트 입력에 등록하여 변경 시 다시 실행한다. 테스트 코드·입력·산출물이 그대로면
 기존 실행 결과를 재사용하며, 환경 문제 재현에 필요한 경우에만 `--rerun-tasks`를
-명시한다.
+명시한다. 같은 worktree의 공유 included-build 출력을 갱신하는 서비스 gate에
+`--rerun-tasks`를 적용할 때는 순차 실행한다.
+
+Gradle 10 전환 시에는 기존 Asciidoctor/Grolifant deprecation의 호환성을
+확인한다. 과거 검증 수치를 현재 버전의 통과 근거로 사용하지 않는다.
 
 DB 저장소 동작 테스트는 기존 `JdbcPostgresTestSupport`로 스키마를 한 번 준비하고
 각 테스트의 데이터를 초기화한다. 테스트마다 전체 migration을 다시 수행하지

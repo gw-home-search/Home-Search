@@ -89,8 +89,9 @@ recommendation path. It queries at
 most five Sbiz education-store points within 800m by default, or an explicit
 100..2,000m radius. Unmatched results remain Sbiz B-grade location evidence;
 only Unicode NFKC name plus canonical road-address exact matches may add NEIS
-A-grade registry evidence. License, taxonomy, coordinate coverage, and live
-readiness approval are recorded in the reference readiness reports.
+A-grade registry evidence. License and taxonomy follow the source catalog and license evidence; active
+snapshot quality and coordinate coverage are checked before use. Activation
+verification belongs in the PR.
 
 `school_location` is active for operating-school location and straight-line
 distance facts from the nationwide official snapshot. It may also be used by

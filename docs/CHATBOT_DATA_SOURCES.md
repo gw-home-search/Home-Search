@@ -79,23 +79,10 @@ source contract -> immutable raw object -> staging -> validate
 6. 모든 blocking 검사가 `Pass`인 version만 active pointer로 전환한다.
 7. 게시 실패 시 기존 active version을 유지하고 pointer 전환만으로 롤백한다.
 
-## 데이터 준비 보고서
+## 활성화 판단
 
-각 dataset 활성화 PR은 아래 형식을 채운다.
-
-```text
-데이터셋:
-상태: Pass|Partial|Fail
-출처 / 이용 조건:
-source 기준일 / 수집일 / checksum:
-원본 / 정상 / 격리 row 수:
-시도 / 시군구 coverage:
-좌표 유효 / 공간 매칭 성공률:
-결측 / 중복 / 이상 증감:
-활성화 가능한 Capability:
-검증 근거 확인:
-검증 공백:
-잔여 위험:
-```
-
-`Partial` 또는 `Fail` 보고서는 신규 Capability를 `지원`으로 전환할 수 없다.
+Capability 활성화에는 승인된 출처·이용 조건, 원본 checksum과 기준일,
+정상·격리 row 수, 지역·좌표 coverage, freshness와 이전 버전 대비 증감 검증이
+필요하다. 실제 source 계약과 게시 상태를 확인하고 결과·검증 공백·잔여 위험은
+활성화 PR에 기록한다. `Partial` 또는 `Fail`인 데이터는 신규 Capability를
+`지원`으로 전환할 수 없다.

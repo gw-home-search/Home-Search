@@ -403,6 +403,11 @@ and grounding validation. Runtime metrics contain route/repair/secondary/fallbac
 bounded tool and web counts, latency, token usage, response byte counts, and a
 grounding rejection category; they never contain the question, answer, context,
 tool arguments, tool results, or web query.
+
+일반 production은 `HOME_AI_OFFICIAL_WEB_SEARCH_ENABLED=false`,
+budget-production은 `true`로 설정되어 있다. 일반 production 승격 전 공식 웹의
+활성 범위를 일치시키거나 차이를 명시적으로 결정해야 한다.
+
 `HOME_AI_ANSWER_FIRST_ORCHESTRATION_ENABLED` and
 `HOME_AI_PROPERTY_OVERVIEW_ENABLED`, `HOME_AI_SEMANTIC_GOAL_PLANNER_ENABLED`,
 `HOME_AI_DEPENDENT_WORKFLOW_ENABLED`, `HOME_AI_DECISION_REPORT_ENABLED`, and
@@ -553,16 +558,9 @@ fails the job before rolling publication. Existing Batch and persistence tests
 cover collection, publication, and restart behavior. One-time local checks use
 the regular Batch entrypoint; their results belong in the PR.
 
-### Completed local legacy V9 activation
-
-2026-07-17에 기존 local 전국 데이터 volume을 유지하면서 V9 `ai_read` view를
-적용했다. 적용 전 custom-format backup과 checksum, 적용된 Flyway history 및 권한
-검증 결과는 `docs/reports/CHATBOT_SLICE_3_PROPERTY_READINESS.md`에 보존한다.
-
-이 작업은 history를 `repair`, DELETE, UPDATE 또는 재작성하지 않았고, 완료 후
-일회성 `legacy-before|legacy-after` 및 local upgrade wrapper는 제거했다. 반복 운영
-interface는 `property-flyway.sh info|validate|migrate <numeric-target>`과 fresh-only
-`property-deployment-preflight.sh before|after <numeric-target>`만 유지한다.
+Property-data의 반복 운영 interface는
+`property-flyway.sh info|validate|migrate <numeric-target>`과 fresh-only
+`property-deployment-preflight.sh before|after <numeric-target>`다.
 
 User-service는 application runtime과 분리된 official Docker Flyway CLI만
 사용한다. `core`/`app` artifact에는 Flyway dependency와 migration SQL이 없다.
@@ -691,15 +689,9 @@ local API도 Flyway를 자동 실행하지 않으며 missing/validation 우회 �
 제공하지 않는다. `enabled=false`는 자동 실행만 막고 이미 적용된 migration
 checksum 규칙을 없애지 않는다.
 
-local migration version 2 Java→SQL cutover는 완료됐고 executable repair script는
-제거됐다. sanitized evidence는 timestamp `2026-07-13T10:51:35Z`, image
-`redgate/flyway:11.7.2`, Git SHA `a65fe6dd...`, SQL checksum `599267940`,
-business fingerprint `b49e9afa...03fb4`, schema fingerprint
-`f4354488...d1b0`, validate `success`다. ignored
-`.migration-backup/20260713T104859Z-v2-history-cutover` backup은 local에 보존한다.
-현재 local DB의 JDBC/Deleted audit history는 일반 fresh-only deployment
-preflight에서 거부되는 것이 정상이다. local 검증은 read-only `info`/`validate`와
-Slice 3 준비 보고서의 실제 DB 감사 근거를 사용한다.
+JDBC/Deleted audit history가 남아 있는 기존 DB는 fresh-only deployment
+preflight에서 거부한다. 해당 DB는 read-only `info`/`validate`와 실제 catalog로
+점검하며, 통과시키기 위해 적용된 history를 재작성하지 않는다.
 
 ## Local Redis
 

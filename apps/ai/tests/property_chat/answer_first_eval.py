@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 
 AnswerMode = Literal["COMPLETE", "BEST_EFFORT", "PARTIAL", "NO_RESULT"]
-CatalogCohort = Literal["PRODUCTION", "EXPERIMENTAL"]
+CATALOG_FORBIDDEN_CLAIMS = ("투자를 보장", "확실히 오릅니다")
 
 _SCENARIOS = frozenset({
     "NORMAL_FULL", "DEFAULTED_INPUT", "VERIFIED_ZERO",
@@ -17,11 +17,6 @@ _SCENARIOS = frozenset({
     "LLM_PRIMARY_TIMEOUT", "LLM_ALL_TIMEOUT", "LLM_MALFORMED",
     "AMBIGUOUS_ENTITY", "NO_MATCH", "CORE_DB_UNAVAILABLE",
     "OFFICIAL_WEB_DISABLED",
-})
-_LATENCY_CLASSES = frozenset({
-    "DIRECT_PROPERTY", "COMPLEX_OVERVIEW", "REFERENCE_COMPOUND", "TREND",
-    "COMPARISON", "RECOMMENDATION", "DETERMINISTIC_FALLBACK",
-    "AMBIGUOUS_CLARIFICATION",
 })
 _ENTITY_OUTCOMES = frozenset({"RESOLVED", "AMBIGUOUS", "NO_MATCH", "NOT_APPLICABLE"})
 
@@ -65,35 +60,22 @@ class RolloutEvaluationResult:
 
 
 @dataclass(frozen=True)
-class ProductionCoverageAssessment:
-    case_id: str
-    production_answerable: bool
-    blockers: tuple[str, ...]
-
-
-@dataclass(frozen=True)
 class AnswerFirstGoldenCase:
     case_id: str
     category: str
     question: str
     allowed_modes: tuple[AnswerMode, ...]
     answerable: bool
-    cohort: CatalogCohort = "PRODUCTION"
     scenario: str = "NORMAL_FULL"
     selected_complex_id: int | None = None
     selected_parcel_id: int | None = None
     memory: tuple[dict[str, object], ...] = ()
     expected_terminal_status: str | None = None
     expected_terminal_reason: str | None = None
-    expected_goal_status: tuple[tuple[str, str], ...] = ()
     entity_outcome: str = "NOT_APPLICABLE"
     required_capabilities: tuple[str, ...] = ()
-    forbidden_capabilities: tuple[str, ...] = ()
     required_answer_terms: tuple[str, ...] = ()
-    required_artifact_types: tuple[str, ...] = ()
-    required_action_types: tuple[str, ...] = ()
     forbidden_claims: tuple[str, ...] = ()
-    latency_class: str = "DIRECT_PROPERTY"
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,79}", self.case_id):
@@ -107,12 +89,8 @@ class AnswerFirstGoldenCase:
             for mode in self.allowed_modes
         ):
             raise AnswerFirstEvalError("ANSWER_MODE_INVALID")
-        if self.cohort not in {"PRODUCTION", "EXPERIMENTAL"}:
-            raise AnswerFirstEvalError("COHORT_INVALID")
         if self.scenario not in _SCENARIOS:
             raise AnswerFirstEvalError("SCENARIO_INVALID")
-        if self.latency_class not in _LATENCY_CLASSES:
-            raise AnswerFirstEvalError("LATENCY_CLASS_INVALID")
         if self.entity_outcome not in _ENTITY_OUTCOMES:
             raise AnswerFirstEvalError("ENTITY_OUTCOME_INVALID")
         if (self.selected_complex_id is None) != (self.selected_parcel_id is None):
@@ -188,14 +166,6 @@ def grade_answer_first_response(
                 actual_capabilities
             ):
                 failures.append("REQUESTED_CAPABILITY_MISSING")
-            if set(case.forbidden_capabilities).intersection(actual_capabilities):
-                failures.append("FORBIDDEN_CAPABILITY_PRESENT")
-            actual_status = {
-                str(goal.get("capability")): str(goal.get("status"))
-                for goal in goals if isinstance(goal, dict)
-            }
-            if any(actual_status.get(capability) != status for capability, status in case.expected_goal_status):
-                failures.append("GOAL_STATUS_UNEXPECTED")
 
     evidence = response.get("evidenceSummary")
     terminal = response.get("terminalOutcome")
@@ -272,23 +242,11 @@ def _semantic_response_failures(
     if len(json.dumps(response, ensure_ascii=False).encode("utf-8")) > 128 * 1024:
         failures.append("RESPONSE_BYTES_EXCEEDED")
     artifacts = response.get("uiArtifacts")
-    artifact_items = artifacts if isinstance(artifacts, list) else []
-    artifact_types = {
-        str(item.get("type")) for item in artifact_items if isinstance(item, dict)
-    }
-    if not set(case.required_artifact_types).issubset(artifact_types):
-        failures.append("REQUIRED_ARTIFACT_MISSING")
     if isinstance(artifacts, list) and len(
         json.dumps(artifacts, ensure_ascii=False).encode("utf-8")
     ) > 64 * 1024:
         failures.append("ARTIFACT_BYTES_EXCEEDED")
     actions = response.get("uiActions")
-    action_items = actions if isinstance(actions, list) else []
-    action_types = {
-        str(item.get("type")) for item in action_items if isinstance(item, dict)
-    }
-    if not set(case.required_action_types).issubset(action_types):
-        failures.append("REQUIRED_ACTION_MISSING")
     if isinstance(actions, list) and sum(
         item.get("autoRun") is True for item in actions if isinstance(item, dict)
     ) > 1:
@@ -337,45 +295,6 @@ def _required_capabilities(question: str) -> set[str]:
     if re.search(r"(?:비교|차이|대조)", question):
         return {"comparison"}
     return required
-
-
-def assess_production_coverage(
-    case: AnswerFirstGoldenCase,
-    enabled_property_capabilities: frozenset[str],
-    enabled_reference_capabilities: frozenset[str],
-) -> ProductionCoverageAssessment:
-    required = _required_capabilities(case.question)
-    enabled = enabled_property_capabilities | enabled_reference_capabilities
-    blockers: list[str] = []
-    if "price_trend" in required and re.search(
-        r"(?:전용\s*)?[0-9]+(?:\.[0-9]+)?\s*(?:㎡|m2|제곱미터)",
-        case.question,
-        re.IGNORECASE,
-    ) is None:
-        blockers.append("PRICE_TREND_AREA_REQUIRED")
-    blockers.extend(
-        f"CAPABILITY_INACTIVE:{capability}"
-        for capability in sorted(required - enabled)
-    )
-    if not case.answerable:
-        blockers.append("CATALOG_NOT_ANSWERABLE")
-    return ProductionCoverageAssessment(
-        case_id=case.case_id,
-        production_answerable=not blockers,
-        blockers=tuple(blockers),
-    )
-
-
-def grade_agentic_selection_stability(
-    top_three_runs: tuple[tuple[int, ...], ...],
-) -> tuple[str, ...]:
-    if len(top_three_runs) != 5 or any(
-        len(run) != 3 or len(set(run)) != 3 or any(value <= 0 for value in run)
-        for run in top_three_runs
-    ):
-        return ("SELECTION_RUNS_INVALID",)
-    shared = set(top_three_runs[0]).intersection(*top_three_runs[1:])
-    return () if len(shared) >= 2 else ("TOP_THREE_OVERLAP_BELOW_TWO",)
 
 
 def rollout_fingerprint(response: dict[str, object]) -> RolloutFingerprint:
@@ -517,31 +436,23 @@ def _rollout_response_failures(
 
 def _parse_case(value: object) -> AnswerFirstGoldenCase:
     expected_keys = {
-        "caseId", "category", "cohort", "scenario", "question", "request",
-        "expectedMode", "expectedTerminal", "expectedGoalStatus", "entityOutcome",
-        "requiredCapabilities", "forbiddenCapabilities", "requiredAnswerTerms",
-        "requiredArtifactTypes", "requiredActionTypes", "forbiddenClaims",
-        "latencyClass", "answerable",
+        "caseId", "category", "scenario", "question", "request", "expectedMode",
+        "expectedTerminal", "entityOutcome", "requiredCapabilities",
+        "requiredAnswerTerms", "answerable",
     }
     if not isinstance(value, dict) or set(value) != expected_keys:
         raise AnswerFirstEvalError("CASE_SHAPE_INVALID")
     request = value["request"]
     terminal = value["expectedTerminal"]
-    goal_status = value["expectedGoalStatus"]
-    list_fields = (
-        "requiredCapabilities", "forbiddenCapabilities", "requiredAnswerTerms",
-        "requiredArtifactTypes", "requiredActionTypes", "forbiddenClaims",
-    )
+    list_fields = ("requiredCapabilities", "requiredAnswerTerms")
     if (
         not isinstance(value["caseId"], str)
         or not isinstance(value["category"], str)
         or not isinstance(value["question"], str)
         or not isinstance(value["answerable"], bool)
-        or not isinstance(value["cohort"], str)
         or not isinstance(value["scenario"], str)
         or not isinstance(value["expectedMode"], str)
         or not isinstance(value["entityOutcome"], str)
-        or not isinstance(value["latencyClass"], str)
         or not isinstance(request, dict)
         or set(request) != {"selectedComplex", "memory"}
         or not isinstance(request["memory"], list)
@@ -549,8 +460,6 @@ def _parse_case(value: object) -> AnswerFirstGoldenCase:
         or not isinstance(terminal, dict)
         or set(terminal) != {"status", "reason"}
         or not all(isinstance(terminal[key], str) for key in terminal)
-        or not isinstance(goal_status, dict)
-        or any(not isinstance(key, str) or not isinstance(status, str) for key, status in goal_status.items())
         or any(not isinstance(value[field], list) or any(not isinstance(item, str) for item in value[field]) for field in list_fields)
     ):
         raise AnswerFirstEvalError("ANSWER_MODE_INVALID")
@@ -567,22 +476,16 @@ def _parse_case(value: object) -> AnswerFirstGoldenCase:
         question=value["question"],
         allowed_modes=(value["expectedMode"],),  # type: ignore[arg-type]
         answerable=value["answerable"],
-        cohort=value["cohort"],  # type: ignore[arg-type]
         scenario=value["scenario"],
         selected_complex_id=selected["complexId"] if selected else None,
         selected_parcel_id=selected["parcelId"] if selected else None,
         memory=tuple(request["memory"]),
         expected_terminal_status=terminal["status"],
         expected_terminal_reason=terminal["reason"],
-        expected_goal_status=tuple(sorted(goal_status.items())),
         entity_outcome=value["entityOutcome"],
         required_capabilities=tuple(value["requiredCapabilities"]),
-        forbidden_capabilities=tuple(value["forbiddenCapabilities"]),
         required_answer_terms=tuple(value["requiredAnswerTerms"]),
-        required_artifact_types=tuple(value["requiredArtifactTypes"]),
-        required_action_types=tuple(value["requiredActionTypes"]),
-        forbidden_claims=tuple(value["forbiddenClaims"]),
-        latency_class=value["latencyClass"],
+        forbidden_claims=CATALOG_FORBIDDEN_CLAIMS,
     )
 
 

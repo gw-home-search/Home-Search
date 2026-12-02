@@ -23,15 +23,12 @@ public class RtmsRefreshWorksetPlanner {
         this.lawdCodeReader = Objects.requireNonNull(lawdCodeReader);
     }
 
-    public List<RtmsRefreshWorkUnit> daily(LocalDate runDate, String configuredLawdCds, int lookbackMonths) {
+    public List<RtmsRefreshWorkUnit> daily(LocalDate runDate, List<String> configuredLawdCds, int lookbackMonths) {
         Objects.requireNonNull(runDate, "runDate is required");
         if (lookbackMonths < 0 || lookbackMonths > MAX_LOOKBACK_MONTHS) {
             throw new IllegalArgumentException("lookbackMonths must be between 0 and 24");
         }
-        List<String> lawdCds = lawdCds(configuredLawdCds);
-        if (lawdCds.isEmpty()) {
-            lawdCds = lawdCodeReader.siGunGuCodes();
-        }
+        List<String> lawdCds = configuredLawdCds.isEmpty() ? lawdCodeReader.siGunGuCodes() : configuredLawdCds;
         YearMonth baseMonth = YearMonth.from(runDate);
         List<String> dealYmds = IntStream.rangeClosed(0, lookbackMonths)
                 .mapToObj(offset -> baseMonth.minusMonths(offset).format(MONTH_FORMATTER))
@@ -51,7 +48,7 @@ public class RtmsRefreshWorksetPlanner {
             months.add(current.format(MONTH_FORMATTER));
             current = current.plusMonths(1);
         }
-        return workUnits(lawdCds(lawdCds), months);
+        return workUnits(parseLawdCds(lawdCds), months);
     }
 
     private static List<RtmsRefreshWorkUnit> workUnits(List<String> lawdCds, List<String> dealYmds) {
@@ -64,7 +61,7 @@ public class RtmsRefreshWorksetPlanner {
         return List.copyOf(units);
     }
 
-    private static List<String> lawdCds(String value) {
+    static List<String> parseLawdCds(String value) {
         if (value == null || value.isBlank()) {
             return List.of();
         }

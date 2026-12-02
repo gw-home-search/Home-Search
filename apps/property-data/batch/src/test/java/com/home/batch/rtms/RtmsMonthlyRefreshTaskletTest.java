@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.JobInstance;
 import org.springframework.batch.core.job.parameters.JobParameter;
@@ -77,9 +79,11 @@ class RtmsMonthlyRefreshTaskletTest {
         verify(useCase).refresh("11680", "202606", correlationId);
     }
 
-    @Test
-    @DisplayName("DAILY tasklet은 첫 수집 전에 전체 targeted workset을 기록하고 run 결과로 terminal 전이한다")
-    void taskletPersistsWholeWorksetBeforeFirstRefreshAndLinksTerminalRun() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"'11680',TARGETED", "' 11680,11680, ',TARGETED", "' , ',NATIONWIDE", "'',NATIONWIDE"})
+    @DisplayName("DAILY tasklet은 수집 대상과 일치하는 범위를 기록하고 run 결과로 terminal 전이한다")
+    void taskletPersistsWholeWorksetBeforeFirstRefreshAndLinksTerminalRun(
+            String configuredLawdCds, RtmsCollectionScopeType scope) throws Exception {
         RtmsMonthlyRefreshUseCase useCase = mock(RtmsMonthlyRefreshUseCase.class);
         RtmsCollectionExecutionTracker tracker = mock(RtmsCollectionExecutionTracker.class);
         ExecutionCorrelationId correlationId = ExecutionCorrelationId.from("123e4567-e89b-12d3-a456-426614174005");
@@ -94,7 +98,7 @@ class RtmsMonthlyRefreshTaskletTest {
                         91L));
         when(tracker.state(correlationId, "11680", "202607")).thenReturn(RtmsCollectionWorkUnitState.PLANNED);
         RtmsMonthlyRefreshTasklet tasklet = new RtmsMonthlyRefreshTasklet(
-                useCase, new RtmsRefreshWorksetPlanner(RegionSiGunGuCodeReader.empty()), "11680", 0, true, tracker);
+                useCase, new RtmsRefreshWorksetPlanner(() -> List.of("11680")), configuredLawdCds, 0, true, tracker);
         StepExecution stepExecution = stepExecution(new JobParameters(Set.of(
                 new JobParameter<>("runDate", "2026-07-07", String.class, true),
                 new JobParameter<>("requestId", correlationId.toString(), String.class, true))));
@@ -106,7 +110,7 @@ class RtmsMonthlyRefreshTaskletTest {
                 .plan(
                         correlationId,
                         RtmsCollectionMode.DAILY,
-                        RtmsCollectionScopeType.TARGETED,
+                        scope,
                         LocalDate.parse("2026-07-07"),
                         List.of(new RtmsCollectionWorkUnitPlan("11680", "202607")));
         ordered.verify(tracker).state(correlationId, "11680", "202607");
@@ -171,10 +175,15 @@ class RtmsMonthlyRefreshTaskletTest {
                         null,
                         93L));
         RtmsMonthlyRefreshTasklet tasklet = new RtmsMonthlyRefreshTasklet(
-                useCase, new RtmsRefreshWorksetPlanner(RegionSiGunGuCodeReader.empty()), "11680", 1, true, tracker);
+                useCase, new RtmsRefreshWorksetPlanner(RegionSiGunGuCodeReader.empty()), "11710", 0, true, tracker);
         StepExecution stepExecution = stepExecution(new JobParameters(Set.of(
                 new JobParameter<>("runDate", "2026-07-07", String.class, true),
                 new JobParameter<>("requestId", correlationId.toString(), String.class, true))));
+
+        stepExecution
+                .getJobExecution()
+                .getExecutionContext()
+                .putString(RtmsMonthlyRefreshTasklet.WORKSET_CONTEXT_KEY, "11680:202607;11680:202606");
 
         tasklet.execute(new StepContribution(stepExecution), new ChunkContext(new StepContext(stepExecution)));
 

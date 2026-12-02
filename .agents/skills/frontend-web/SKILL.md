@@ -30,8 +30,8 @@ follow the user's authorized scope.
 Inspect `package.json` and use existing commands. For final application changes,
 run `cd apps/web && npm run lint`, `npm run test`, and `npm run build` once;
 reuse passing results until related edits invalidate them. The build includes
-the SEO renderer. Documentation/tooling-only changes use
-`.codex/harness/verification_policy.py`.
+the SEO renderer. Documentation/tooling-only changes use the relevant tooling
+checks in `docs/AGENT_WORKFLOW.md`.
 
 Test observable adapter, selection, async, and recovery behavior. Cleanup reuses
 existing tests without new snapshot/string assertions or RED waiver files.

@@ -48,24 +48,6 @@ class CloneSetupTests(unittest.TestCase):
         return subprocess.run(argv, cwd=cwd or cls.base, env=cls.env, text=True,
                               capture_output=True, check=True, **kwargs)
 
-    def test_harness_roots_follow_each_checkout(self):
-        for checkout in (self.clone, self.linked):
-            with self.subTest(checkout=checkout.name):
-                script = """
-import json, sys
-from pathlib import Path
-root = Path(sys.argv[1])
-sys.path[:0] = [str(root / '.codex/harness'), str(root / '.codex/hooks')]
-import home_flow, home_pr, hook_common
-print(json.dumps([str(home_flow.DEFAULT_MAIN), str(home_pr.DEFAULT_MAIN),
-                  str(hook_common.FALLBACK_REPO_ROOT), str(home_flow.REPORT_ROOT),
-                  str(home_flow.DEFAULT_WORKTREE_PARENT)]))
-"""
-                values = json.loads(self.command([sys.executable, '-c', script, str(checkout)]).stdout)
-                self.assertEqual([str(checkout)] * 3, values[:3])
-                self.assertEqual(str(checkout / '.codex/harness/reports'), values[3])
-                self.assertEqual(str(checkout / '.worktrees'), values[4])
-
     def test_hook_commands_use_the_clone_from_a_subdirectory(self):
         for checkout in (self.clone, self.linked):
             cwd = checkout / 'apps/web'
@@ -108,48 +90,6 @@ print(json.dumps([str(home_flow.DEFAULT_MAIN), str(home_pr.DEFAULT_MAIN),
                                 capture_output=True, check=True)
         self.assertIn('read-only reference', result.stdout)
 
-    def test_doctor_runs_from_both_checkouts_without_cli_or_credentials(self):
-        for checkout in (self.clone, self.linked):
-            with self.subTest(checkout=checkout.name):
-                before = self.command(['git', 'status', '--porcelain'], cwd=checkout).stdout
-                result = self.command([sys.executable, str(checkout / '.codex/harness/home'),
-                                       'doctor', '--json'], cwd=checkout / '.codex')
-                report = json.loads(result.stdout)
-                self.assertEqual('Pass', report['status'])
-                self.assertEqual(str(checkout), report['root'])
-                self.assertTrue(report['manual_checks'])
-                self.assertEqual(before, self.command(['git', 'status', '--porcelain'], cwd=checkout).stdout)
-
-    def test_doctor_reports_a_missing_harness_dependency_without_a_traceback(self):
-        path = self.clone / '.codex/harness/verification_policy.py'
-        original = path.read_bytes()
-        try:
-            path.unlink()
-            result = subprocess.run([sys.executable, str(self.clone / '.codex/harness/home'),
-                                     'doctor', '--json'], cwd=self.clone, env=self.env,
-                                    text=True, capture_output=True)
-            self.assertEqual(1, result.returncode)
-            self.assertEqual('Fail', json.loads(result.stdout)['status'])
-            self.assertIn('verification_policy.py', result.stdout)
-            self.assertNotIn('Traceback', result.stderr)
-        finally:
-            path.write_bytes(original)
-
-    def test_doctor_cli_mode_fails_if_cli_is_missing(self):
-        script = """
-import sys, json
-from unittest.mock import patch
-sys.path.insert(0, sys.argv[1])
-import home_doctor
-real_which = home_doctor.shutil.which
-with patch.object(home_doctor.shutil, 'which', side_effect=lambda name: None if name == 'codex' else real_which(name)):
-    print(json.dumps(home_doctor.inspect_checkout(cli=True)))
-"""
-        report = json.loads(self.command([sys.executable, '-c', script,
-                                         str(self.clone / '.codex/harness')]).stdout)
-        self.assertEqual('Fail', report['status'])
-        self.assertEqual(['Codex CLI'], [row['name'] for row in report['checks'] if row['status'] == 'fail'])
-
     def test_real_hook_blocks_dangerous_commands_and_allows_reads(self):
         config = json.loads((self.clone / '.codex/hooks.json').read_text())
         cases = (
@@ -166,17 +106,17 @@ with patch.object(home_doctor.shutil, 'which', side_effect=lambda name: None if 
                 else:
                     self.assertEqual('', result.stdout)
 
-    def test_dry_run_works_without_creating_worktrees_or_reports(self):
-        for checkout in (self.clone, self.linked):
-            with self.subTest(checkout=checkout.name):
-                before = self.command(['git', 'status', '--porcelain'], cwd=checkout).stdout
-                result = self.command([sys.executable, str(checkout / '.codex/harness/home'), 'dry',
-                                       'clone-portability', '--preset', 'harness-policy', '--targets',
-                                       'backend', '--no-codex', '--skip-preflight'], cwd=checkout)
-                self.assertIn('.worktrees/home-search-api-clone-portability-work', result.stdout)
-                self.assertFalse((checkout / '.worktrees').exists())
-                self.assertFalse((checkout / '.codex/harness/reports').exists())
-                self.assertEqual(before, self.command(['git', 'status', '--porcelain'], cwd=checkout).stdout)
+    def test_hook_allows_routine_edits_from_a_subdirectory(self):
+        cwd = self.clone / 'apps/web'
+        cwd.mkdir(parents=True, exist_ok=True)
+        for path in ('README.md', 'AGENTS.md', 'infra/nginx/property-public.conf',
+                     'apps/property-data/core/src/main/java/Example.java'):
+            with self.subTest(path=path):
+                payload = {'cwd': str(cwd), 'tool_name': 'apply_patch',
+                           'tool_input': f'*** Begin Patch\n*** Update File: {self.clone / path}\n@@\n-old\n+new\n*** End Patch'}
+                result = self.command([sys.executable, str(self.clone / '.codex/hooks/pre_tool_use_policy.py')],
+                                      cwd=cwd, input=json.dumps(payload))
+                self.assertEqual('', result.stdout)
 
 
 if __name__ == '__main__':

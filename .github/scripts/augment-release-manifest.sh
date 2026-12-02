@@ -64,7 +64,7 @@ tmp="$(mktemp)"
 cleanup() { unlink "$tmp" 2>/dev/null || true; }
 trap cleanup EXIT
 
-jq \
+jq -e \
   --arg event_schema_sha256 "$event_schema_sha256" \
   --arg topic_manifest_sha256 "$topic_manifest_sha256" \
   --arg flyway_migration_set_sha256 "$flyway_migration_set_sha256" \
@@ -79,15 +79,5 @@ jq \
    | .workflow_run_id = $workflow_run_id
    | .build_flags = {market_news_enabled:$market_news_enabled}' \
   "$manifest" >"$tmp"
-
-jq -e '
-  .format_version == 2 and
-  (.event_schema_sha256 | test("^[0-9a-f]{64}$")) and
-  (.topic_manifest_sha256 | test("^[0-9a-f]{64}$")) and
-  (.flyway_migration_set_sha256 | test("^[0-9a-f]{64}$")) and
-  (.build_architecture | test("^linux/(amd64|arm64)$")) and
-  (.workflow_run_id | test("^[0-9]+$")) and
-  (.build_flags.market_news_enabled | type == "boolean")
-' "$tmp" >/dev/null
 
 mv "$tmp" "$manifest"

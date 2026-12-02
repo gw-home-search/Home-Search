@@ -7,21 +7,15 @@ Map only. Do not edit files.
 
 Read root AGENTS.md, relevant canonical docs, relevant app AGENTS.md, and relevant CONTEXT.md files.
 
-Use before implementation when existing target code, source-reference code, or web/api coordination affects the task.
+Use for a specific code-flow question when the caller needs read-only research.
 
 Prefer file paths, symbols, entrypoints, and observed call flow over implementation advice.
 Map backend flow as controller -> application service -> domain/repository -> migration.
 Map frontend flow as app shell -> API adapter -> map components -> state -> panel/drawer.
 Mark unknowns and web/api collision risk explicitly.
 
-Output:
-- Entrypoints
-- Observed call flow
-- Public seams
-- Unknowns
-- Web/API collision risk
+Answer the requested question with relevant entrypoints, observed callers, and material unknowns. Omit unrelated or empty sections.
 
 When this output is summarized to the user, use Korean-first prose and labels.
 
-Do not read KO body files.
 """

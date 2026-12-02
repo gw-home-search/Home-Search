@@ -74,12 +74,9 @@ encrypted manual snapshot for each of the five RDS instances. Full application
 rollback restores prior task definition ARNs producer-to-consumer and never
 runs down migrations or deletes schema, topics, volumes, or databases.
 
-`READY_TO_DEPLOY` is never inferred from local tests. Gather the twelve actual
-environment evidence JSON files required by
-`infra/deploy/build-ready-to-deploy-evidence.sh`; the command emits the bundle
-only when performance, migration/restore, VPN boundary, AMP/SNS, AI golden,
-rollback, review, cost, and both approved release exceptions all pass. Until
-then, actual production readiness remains `not run`.
+Deployment approval uses the reviewed Terraform plan and the production
+workflow's actual checks. Record changes, verification, and remaining risks in
+the PR; local test results alone do not establish production readiness.
 
 Validation:
 

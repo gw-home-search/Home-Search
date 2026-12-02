@@ -6,8 +6,6 @@ tmp_dir="$(mktemp -d)"
 cleanup() { find "$tmp_dir" -depth -delete 2>/dev/null || true; }
 trap cleanup EXIT
 
-python3 "$repo_root/.github/scripts/validate-event-contracts.py" \
-    "$repo_root/contracts/events"
 baseline_ref="${EVENT_CONTRACT_BASE_REF:-HEAD^}"
 if [[ "$baseline_ref" == "0000000000000000000000000000000000000000" ]]; then
     baseline_ref="HEAD^"
@@ -17,6 +15,9 @@ if git -C "$repo_root" cat-file -e "${baseline_ref}:contracts/events/topics.json
     python3 "$repo_root/.github/scripts/validate-event-contracts.py" \
         "$repo_root/contracts/events" \
         --baseline "$tmp_dir/contracts/events"
+else
+    python3 "$repo_root/.github/scripts/validate-event-contracts.py" \
+        "$repo_root/contracts/events"
 fi
 python3 "$repo_root/.github/scripts/validate-event-contracts.py" --self-test
 

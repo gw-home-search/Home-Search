@@ -14,13 +14,11 @@ import com.home.domain.complex.buildingprofile.BuildingProfileField;
 import com.home.domain.complex.buildingprofile.BuildingProfileQualityTier;
 import com.home.infrastructure.persistence.ingest.matching.JdbcBuildingProfileAnalysisRepository;
 import java.math.BigDecimal;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 class JdbcBuildingProfileAnalysisRepositoryTest extends JdbcPostgresTestSupport {
     private static final UUID COLLECTION = UUID.fromString("123e4567-e89b-12d3-a456-426614174240");
@@ -115,9 +113,9 @@ class JdbcBuildingProfileAnalysisRepositoryTest extends JdbcPostgresTestSupport 
 
     @Test
     @DisplayName("분석 근거 전체를 멱등하게 조회하고 추가한다")
-    void readsAndAppendsAllAnalysisEvidenceIdempotently(@TempDir Path output) {
+    void readsAndAppendsAllAnalysisEvidenceIdempotently() {
         BuildingProfileAnalysisCommand command =
-                new BuildingProfileAnalysisCommand(COLLECTION, PARSE, ANALYSIS, "PROFILE_V1", output);
+                new BuildingProfileAnalysisCommand(COLLECTION, PARSE, ANALYSIS, "PROFILE_V1");
         assertThat(repository.startOrLoad(command)).isFalse();
         assertThat(repository.recordsPage(PARSE, 0, 5_000)).singleElement().satisfies(record -> {
             assertThat(record.managementKey()).isEqualTo("ROOT");
@@ -172,9 +170,7 @@ class JdbcBuildingProfileAnalysisRepositoryTest extends JdbcPostgresTestSupport 
                         true,
                         1,
                         1)));
-        assertThat(repository.reportStats(COLLECTION, PARSE).profileStorageBytes())
-                .isPositive();
-        repository.complete(ANALYSIS, "{\"files\":[]}");
+        repository.complete(ANALYSIS);
         assertThat(repository.startOrLoad(command)).isTrue();
         assertThat(jdbcClient
                         .sql("SELECT count(*) FROM building_register_profile_field_quality WHERE analysis_run_id=:id")

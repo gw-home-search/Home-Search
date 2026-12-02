@@ -32,8 +32,3 @@ quality warning으로 남기는 계약은 `rail-station-v4`로 구분한다. liv
 `운영기관명+노선번호+노선명+역번호`를 occurrence identity로 보강하고, 같은 확장
 identity의 과거행은 유일한 최신 `데이터기준일자`가 있을 때만 supersede하는 계약을
 `rail-station-v5`로 구분한다. 최신일 동률·날짜 누락은 publication을 차단한다.
-
-include::{snippets}/transport.rail-station/download-request.adoc[]
-include::{snippets}/transport.rail-station/response-headers.adoc[]
-include::{snippets}/transport.rail-station/source-columns.adoc[]
-include::{snippets}/transport.rail-station/failure-codes.adoc[]

@@ -2,7 +2,6 @@ package com.home.batch.metadata;
 
 import com.home.application.ingest.buildingprofile.BuildingProfileAnalysisCommand;
 import com.home.application.ingest.buildingprofile.BuildingProfileAnalysisService;
-import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.batch.core.scope.context.ChunkContext;
@@ -27,8 +26,7 @@ class BuildingProfileAnalyzeTasklet implements Tasklet {
                 UUID.fromString(required(params, "collectionId")),
                 UUID.fromString(required(params, "parseRunId")),
                 UUID.fromString(required(params, "analysisRunId")),
-                required(params, "rulesVersion"),
-                Path.of(required(params, "outputDirectory")));
+                required(params, "rulesVersion"));
         try (BuildingMetadataExecutionLock.Lock ignored = executionLock.acquire()) {
             var summary = service.analyze(command);
             log.info(

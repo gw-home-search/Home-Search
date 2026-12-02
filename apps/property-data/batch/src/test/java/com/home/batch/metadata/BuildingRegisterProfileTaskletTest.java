@@ -30,7 +30,6 @@ import com.home.application.ingest.buildingregister.BuildingRegisterDailyRequest
 import com.home.domain.complex.buildingprofile.BuildingProfilePublicationStatus;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -84,7 +83,7 @@ class BuildingRegisterProfileTaskletTest {
 
         BuildingProfileAnalysisService analyze = mock(BuildingProfileAnalysisService.class);
         given(analyze.analyze(org.mockito.ArgumentMatchers.any(BuildingProfileAnalysisCommand.class)))
-                .willReturn(new BuildingProfileAnalysisSummary(1, 1, 1, 1, List.of(), false));
+                .willReturn(new BuildingProfileAnalysisSummary(1, 1, 1, 1, false));
         new BuildingProfileAnalyzeTasklet(analyze, lock)
                 .execute(
                         null,
@@ -92,8 +91,7 @@ class BuildingRegisterProfileTaskletTest {
                                 "collectionId", "123e4567-e89b-12d3-a456-426614174210",
                                 "parseRunId", "123e4567-e89b-12d3-a456-426614174211",
                                 "analysisRunId", "123e4567-e89b-12d3-a456-426614174212",
-                                "rulesVersion", "PROFILE_V1",
-                                "outputDirectory", "/tmp/home-search-profile-test")));
+                                "rulesVersion", "PROFILE_V1")));
         verify(analyze).analyze(org.mockito.ArgumentMatchers.any(BuildingProfileAnalysisCommand.class));
 
         BuildingProfileProjectionService project = mock(BuildingProfileProjectionService.class);

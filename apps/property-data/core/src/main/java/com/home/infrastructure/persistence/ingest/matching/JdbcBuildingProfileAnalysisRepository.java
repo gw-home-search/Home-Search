@@ -8,7 +8,6 @@ import com.home.application.ingest.buildingprofile.BuildingProfileAssignmentEvid
 import com.home.application.ingest.buildingprofile.BuildingProfileComparisonEvidence;
 import com.home.application.ingest.buildingprofile.BuildingProfileComplexMatchEvidence;
 import com.home.application.ingest.buildingprofile.BuildingProfileFieldQualityEvidence;
-import com.home.application.ingest.buildingprofile.BuildingProfileReportStats;
 import com.home.domain.complex.buildingprofile.BuildingProfileField;
 import com.home.domain.complex.buildingprofile.BuildingProfileTypedValue;
 import com.home.domain.complex.buildingprofile.BuildingProfileValueState;
@@ -225,50 +224,6 @@ public class JdbcBuildingProfileAnalysisRepository implements BuildingProfileAna
     }
 
     @Override
-    public BuildingProfileReportStats reportStats(UUID collectionId, UUID parseRunId) {
-        Map<String, Long> endpointStatuses = countMap("""
-                SELECT snapshot.endpoint || ':' || page.status AS key,count(*) AS count
-                FROM building_register_profile_parse_page page
-                JOIN building_register_raw_page raw ON raw.id=page.raw_page_id
-                JOIN building_register_endpoint_snapshot snapshot ON snapshot.id=raw.endpoint_snapshot_id
-                WHERE page.parse_run_id=:id
-                GROUP BY snapshot.endpoint,page.status ORDER BY snapshot.endpoint,page.status
-                """, parseRunId);
-        Map<String, Long> valueStates = countMap("""
-                SELECT field_id || ':' || value_state AS key,count(*) AS count
-                FROM building_register_profile_value value
-                JOIN building_register_profile_record record ON record.id=value.profile_record_id
-                WHERE record.parse_run_id=:id GROUP BY field_id,value_state ORDER BY field_id,value_state
-                """, parseRunId);
-        Map<String, Long> transitions = countMap("""
-                SELECT comparison_status AS key,count(*) AS count
-                FROM building_register_profile_code_lookup
-                WHERE collection_id=:id GROUP BY comparison_status ORDER BY comparison_status
-                """, collectionId);
-        long storageBytes = jdbc.sql("""
-                    SELECT coalesce(sum(pg_total_relation_size(table_name::regclass)),0)
-                    FROM unnest(ARRAY[
-                      'building_register_profile_parse_run','building_register_profile_parse_page',
-                      'building_register_profile_record','building_register_profile_value',
-                      'building_register_profile_schema_observation','building_register_profile_scope_assignment',
-                      'building_register_profile_complex_match','building_register_profile_comparison',
-                      'building_register_profile_field_quality'
-                    ]) AS table_name
-                    """).query(Long.class).single();
-        return new BuildingProfileReportStats(endpointStatuses, valueStates, transitions, storageBytes);
-    }
-
-    private Map<String, Long> countMap(String sql, UUID id) {
-        Map<String, Long> result = new LinkedHashMap<>();
-        jdbc.sql(sql)
-                .param("id", id)
-                .query((rs, rowNum) -> new CountValue(rs.getString("key"), rs.getLong("count")))
-                .list()
-                .forEach(value -> result.put(value.key(), value.count()));
-        return Map.copyOf(result);
-    }
-
-    @Override
     public void recordAssignments(UUID analysisRunId, List<BuildingProfileAssignmentEvidence> assignments) {
         transaction.executeWithoutResult(ignored -> assignments.forEach(value -> jdbc.sql("""
                     INSERT INTO building_register_profile_scope_assignment
@@ -362,16 +317,12 @@ public class JdbcBuildingProfileAnalysisRepository implements BuildingProfileAna
     }
 
     @Override
-    public void complete(UUID analysisRunId, String reportManifestJson) {
+    public void complete(UUID analysisRunId) {
         jdbc.sql("""
                     UPDATE building_register_profile_analysis_run
-                    SET status='COMPLETED',completed_at=COALESCE(completed_at,now()),
-                        report_manifest=CAST(:manifest AS jsonb),failure_reason=NULL
+                    SET status='COMPLETED',completed_at=COALESCE(completed_at,now()),failure_reason=NULL
                     WHERE analysis_run_id=:analysis AND status IN ('RUNNING','COMPLETED')
-                    """)
-                .param("manifest", reportManifestJson)
-                .param("analysis", analysisRunId)
-                .update();
+                    """).param("analysis", analysisRunId).update();
     }
 
     private ValueRow valueRow(ResultSet rs, int rowNum) throws SQLException {
@@ -424,8 +375,6 @@ public class JdbcBuildingProfileAnalysisRepository implements BuildingProfileAna
     private record Stratum(String pnu, String stratum) {}
 
     private record StratumCompletion(String stratum, double completion) {}
-
-    private record CountValue(String key, long count) {}
 
     private record ValueRow(
             long recordId,

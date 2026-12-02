@@ -10,9 +10,6 @@ public interface MarketInsightReadRepository {
     Optional<MarketInsightSnapshotView> findLatestDaily(
             MarketInsightScopeType scopeType, String regionCode, LocalDate onOrBefore, int limit);
 
-    Optional<MarketInsightSnapshotView> findLatestWeekly(
-            MarketInsightScopeType scopeType, String regionCode, LocalDate onOrBeforeWeekStart, int limit);
-
     Optional<MarketInsightSnapshotView> findLatestRolling7d(
             MarketInsightScopeType scopeType, String regionCode, int limit);
 }

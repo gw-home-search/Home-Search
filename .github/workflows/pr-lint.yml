@@ -2,7 +2,7 @@ name: pr-lint
 
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize, ready_for_review, converted_to_draft]
+    types: [opened, edited, reopened, synchronize]
 
 permissions:
   contents: read
@@ -25,10 +25,9 @@ jobs:
             "${{ github.event.pull_request.base.sha }}"
           git diff --name-only -z FETCH_HEAD HEAD > changed-files.nul
 
-      - name: Lint PR metadata and evidence
+      - name: Check unsafe changed paths
         run: |
           python3 .codex/harness/pr_lint.py \
-            --event-json "$GITHUB_EVENT_PATH" \
             --changed-files-nul changed-files.nul
 
   workflow-policy-test:
@@ -36,11 +35,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Verify workflow policy and skill routing
+      - name: Verify tool guards
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: |
-          python3 .codex/harness/test_workflow_policy.py
           python3 .codex/harness/test_clone_setup.py
-          python3 .codex/harness/skill_routing.py --self-test
+          python3 .codex/hooks/pre_tool_use_policy.py --self-test
           python3 .codex/harness/pr_lint.py --self-test

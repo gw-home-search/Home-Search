@@ -17,7 +17,6 @@ import com.home.application.insight.generation.MarketInsightBuildRepository;
 import com.home.application.insight.generation.MarketInsightDailyBuildService;
 import com.home.application.insight.generation.MarketInsightRolling7dBuildService;
 import com.home.application.insight.generation.MarketInsightSourceExecution;
-import com.home.application.insight.generation.MarketInsightWeeklyBuildService;
 import com.home.application.insight.read.InvalidInsightQueryException;
 import com.home.application.insight.read.MarketInsightQueryService;
 import com.home.application.insight.read.MarketInsightReadRepository;
@@ -98,46 +97,6 @@ class MarketInsightApplicationServicesTest {
         assertThat(published.published()).isTrue();
         assertThat(published.rejectionReason()).isNull();
         assertThatThrownBy(() -> service.build(null)).isInstanceOf(NullPointerException.class);
-    }
-
-    @Test
-    @DisplayName("weekly build는 ISO Monday의 완전한 7개 DAILY execution만 발행한다")
-    void weeklyBuildRequiresSevenCompleteDailyExecutions() {
-        LocalDate weekStart = LocalDate.parse("2026-07-13");
-        MarketInsightBuildRepository repository = mock(MarketInsightBuildRepository.class);
-        MarketInsightWeeklyBuildService service = new MarketInsightWeeklyBuildService(repository);
-        List<MarketInsightSourceExecution> sixDays = java.util.stream.IntStream.range(0, 6)
-                .mapToObj(day -> source(
-                        weekStart.plusDays(day),
-                        new MarketInsightCoverage(
-                                RtmsCollectionMode.DAILY, RtmsCollectionScopeType.NATIONWIDE, 1, 1, 0, 0)))
-                .toList();
-        UUID rejectedId = UUID.fromString("123e4567-e89b-12d3-a456-426614174084");
-        when(repository.findLatestDailyNationwideForWeek(weekStart)).thenReturn(sixDays);
-        when(repository.rejectWeeklyNationwide(
-                        eq(weekStart),
-                        eq(sixDays),
-                        eq(MarketInsightRejectionReason.INCOMPLETE_WORKSET),
-                        any(Instant.class)))
-                .thenReturn(rejectedId);
-
-        assertThat(service.build(weekStart).published()).isFalse();
-
-        List<MarketInsightSourceExecution> sevenDays = java.util.stream.IntStream.range(0, 7)
-                .mapToObj(day -> source(
-                        weekStart.plusDays(day),
-                        new MarketInsightCoverage(
-                                RtmsCollectionMode.DAILY, RtmsCollectionScopeType.NATIONWIDE, 1, 1, 0, 0)))
-                .toList();
-        UUID publishedId = UUID.fromString("123e4567-e89b-12d3-a456-426614174085");
-        when(repository.findLatestDailyNationwideForWeek(weekStart)).thenReturn(sevenDays);
-        when(repository.publishWeeklyNationwide(eq(weekStart), eq(sevenDays), any(Instant.class)))
-                .thenReturn(publishedId);
-
-        assertThat(service.build(weekStart).snapshotId()).isEqualTo(publishedId);
-        assertThatThrownBy(() -> service.build(LocalDate.parse("2026-07-14")))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Monday");
     }
 
     @Test

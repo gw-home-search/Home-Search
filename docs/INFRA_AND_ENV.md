@@ -173,12 +173,6 @@ Home Search backend collection and map display need:
 - The initial 30-day collection uses
   `marketNewsGeneralJob --requestId=BOOTSTRAP:{canonical-uuid}`. Normal runs
   keep the repository-wide canonical UUID request-id contract.
-- Local bootstrap acceptance uses
-  `apps/property-data/ops/run-local-market-news-e2e.sh`. It receives the NAVER
-  credential and database password only from the invoking process, runs major
-  selection/general bootstrap/major-complex/retention in order, and records
-  aggregate DB/Redis/API evidence without copying provider title, description,
-  or URL values into repository evidence files.
 
 Property-data receives neither admin database credentials nor an internal
 signing private key. It receives only the active/overlap internal JWT public
@@ -443,32 +437,11 @@ without printing their values, and injects them only into the AI container throu
 the chatbot Compose overlay. A live provider smoke still requires explicit approval;
 without valid runtime values the runner stops before Compose starts.
 
-Property chatbot activation uses the packaged golden CLI before changing the
-Capability Registry. Offline mode reads the production `ai_read` views through
-`home_search_ai_reader` and makes no provider request:
-
-```bash
-apps/ai/ops/run-local-property-golden.sh offline
-```
-
-Live mode is not a general batch command. It rejects zero or multiple
-`--case-id` values and requires
-`HOME_AI_GOLDEN_LIVE_CONFIRM=RUN_ONE_LIVE_GOLDEN_CASE`. Under the current retry
-policy one live case has a provider request upper bound of six. Neither mode
-prints prompt/answer text, credentials, provider response bodies, or exception
-details. Do not place the confirmation variable in a committed env file or a
-long-lived Compose runtime; set it only for the separately approved command.
-DSN과 provider secret도 command argument나 shell history에 직접 입력하지 않고
-보호된 runtime secret injection으로 제공한다.
-로컬 전용 실행기는 기본적으로 `apps/ai/.env`에서 필요한 exact key만 읽고 파일을
-source하지 않는다. 해당 파일은 regular non-symlink file이어야 하며 group/other
-권한을 제거한 `600` 권한이어야 한다. 승인된 live 1건은 다음 명령으로만 실행한다.
-
-```bash
-HOME_AI_GOLDEN_LIVE_CONFIRM=RUN_ONE_LIVE_GOLDEN_CASE \
-  apps/ai/ops/run-local-property-golden.sh live \
-  --case-id budget-recommendation-songpa-84-retail
-```
+Capability 변경은 기존 engine·repository·HTTP 회귀 테스트와 source readiness를
+확인한 뒤 적용한다. 고정 질문 실행기나 별도 승인 보고서를 선행 조건으로 만들지 않는다.
+실제 provider 확인이 필요한 경우에는 기존 JSON/SSE API로 범위를 정해 검증하며,
+외부 호출 비용에 대한 승인을 받고 보호된 runtime secret injection을 사용한다.
+검증 결과는 PR에 기록하고 prompt·answer·provider 응답·비밀값은 기록하지 않는다.
 
 The overlay is `infra/docker-compose.chatbot.yml`. Omitting that file leaves the
 existing property stack and public gateway unchanged. Including it replaces the
@@ -574,22 +547,11 @@ lookback is `2`, but budget production pins
 the previous trade month are planned; the work-unit total is derived from the
 resolved region and month lists rather than a fixed count.
 
-For a credential-injected local end-to-end run, use
-`apps/property-data/ops/run-local-market-insight-e2e.sh`. The runner refuses a
-non-empty `HOME_INGEST_RTMS_DAILY_LAWD_CDS`, validates Flyway before provider
-work, verifies complete DAILY nationwide coverage, then requires 18 published
-`ROLLING_7D` scopes from the same source execution. The packaged
-`rtmsDailyRefreshJob` runs daily insight followed by rolling insight only after
+The packaged `rtmsDailyRefreshJob` runs daily insight followed by rolling insight only after
 its ingest and region-sync steps succeed; a rejected daily insight result also
-fails the job before rolling publication. It writes only request ids and
-non-secret counts under ignored
-`tmp/market-insight-e2e/`. Recoverable provider failures are retried with the
-same RTMS request id and an increasing internal `restartAttempt`; completed work
-units are preserved and only incomplete units run again. The bounded attempt
-count defaults to 5 and can be set from 1 through 5 with
-`MARKET_INSIGHT_E2E_MAX_DAILY_ATTEMPTS`. `MARKET_INSIGHT_E2E_PSQL_DSN` must omit
-embedded passwords; the runner uses the separately injected `DB_PASSWORD` for
-`psql`.
+fails the job before rolling publication. Existing Batch and persistence tests
+cover collection, publication, and restart behavior. One-time local checks use
+the regular Batch entrypoint; their results belong in the PR.
 
 ### Completed local legacy V9 activation
 
@@ -885,16 +847,16 @@ SPRING_BATCH_JOB_NAME=rtmsDailyRefreshJob \
 종료하며 후보를 임의 선택하지 않는다. 마지막 명령은 `exec java -jar ...`로
 process를 교체하므로 signal과 Batch exit code를 그대로 전달한다.
 
-Docker Compose smoke는 host에서 만든 같은 jar를 read-only로
-`/app/property-data-batch.jar`에 mount한다.
+Docker 실행은 공통 Compose의 `property-batch` 서비스를 사용한다. 이 서비스는
+`batch/build/libs/property-data-batch.jar`를 read-only로 연결하고 기존 로컬 DB·좌표
+접속 설정을 읽는다. 실행할 job과 인자는 호출 시 지정한다.
 
 ```bash
 cd apps/property-data
-PROPERTY_DATA_BATCH_JAR=/absolute/path/from/printBatchBootJarPath \
-BATCH_RUN_DATE=2026-07-10 \
-BATCH_REQUEST_ID=123e4567-e89b-12d3-a456-426614174001 \
 docker compose -f ../../infra/docker-compose.local.yml \
-  -f ops/docker-compose.daily-batch-smoke.yml run --rm batch
+  --profile tools run --rm --no-deps \
+  -e SPRING_BATCH_JOB_NAME=rtmsDailyRefreshJob property-batch \
+  runDate=2026-07-10 requestId=123e4567-e89b-12d3-a456-426614174001
 ```
 
 ODC gap fill과 building metadata collection은 같은 packaged jar를 사용한다:

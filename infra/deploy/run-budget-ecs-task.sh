@@ -68,23 +68,8 @@ if [[ -n "${command_override}" ]]; then
         exit 2
       }
       ;;
-    market-news-general)
-      jq -e 'length == 1 and (.[0] | test("^requestId=BOOTSTRAP:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))' \
-        <<<"${command_override}" >/dev/null || {
-        echo '상태: Fail - 뉴스 bootstrap은 BOOTSTRAP canonical requestId만 허용합니다.' >&2
-        exit 2
-      }
-      ;;
-    market-news-quality-sample)
-      jq -e 'length == 2
-        and (.[0] | test("^reviewSetId=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))
-        and .[1] == "policyVersion=NEWS_V5"' <<<"${command_override}" >/dev/null || {
-        echo '상태: Fail - 뉴스 품질 표본은 canonical reviewSetId와 NEWS_V5만 허용합니다.' >&2
-        exit 2
-      }
-      ;;
     runtime-feature-audit)
-      jq -e 'length == 6
+      jq -e 'length == 4
         and (.[0] | test("^v[0-9]+[.][0-9]+[.][0-9]+$"))
         and (.[1] | test("^[0-9a-f]{40}$"))
         and (.[2:] | all(test("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")))' \
@@ -93,10 +78,13 @@ if [[ -n "${command_override}" ]]; then
         exit 2
       }
       ;;
-    market-news-major-selection | market-news-major-complex | market-news-retention)
-      jq -e 'length == 1 and (.[0] | test("^schedulerExecutionId=manual-[0-9a-f]{32}$"))' \
+    runtime-log-audit)
+      jq -e 'length == 3
+        and (.[0] | test("^v[0-9]+[.][0-9]+[.][0-9]+$"))
+        and (.[1] | test("^[0-9a-f]{40}$"))
+        and (.[2] | test("^[0-9]{13}$"))' \
         <<<"${command_override}" >/dev/null || {
-        echo '상태: Fail - 뉴스 수동 운영 job은 제한된 execution id만 허용합니다.' >&2
+        echo '상태: Fail - runtime-log-audit override는 release, commit, 조회 시작 시각만 허용합니다.' >&2
         exit 2
       }
       ;;

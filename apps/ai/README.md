@@ -3,9 +3,8 @@
 `apps/ai` is the evidence-grounded FastAPI service. Slice 2 adds the isolated
 `home_search_ai` dataset lifecycle. Slice 4 adds the provider-agnostic grounded
 property kernel and a separate read-only property connection pool.
-Slice 6A adds a school-location reference path and a one-shot official API
-importer. The path remains fail-closed until its source-specific `Pass`
-readiness and activation record are complete.
+School-location reference data is collected by the official API importer.
+Runtime capability settings and source readiness control access to the data.
 
 The property pool requires `HOME_AI_PROPERTY_DSN` to target database
 `home_search` as role `home_search_ai_reader`. It reads only `ai_read` views and
@@ -59,8 +58,6 @@ requested school/academy observations; unavailable cells are not treated as wors
 values. Retail observations use only the coordinate-confirmed 88.79% of the active
 official registry and never claim a verified zero. Childcare/kindergarten execution
 remains inactive until its separate readiness gates pass.
-Golden verification uses its own explicit candidate set and does not widen the
-runtime allowlist.
 
 The supervisor graph reuses only the currently enabled capability handlers.
 It does not persist graph state, configure a checkpointer/store, expose node or
@@ -143,41 +140,6 @@ uv run pytest
 If the local Docker runtime cannot run the Testcontainers Reaper sidecar, use
 `TESTCONTAINERS_RYUK_DISABLED=true uv run pytest`. The PostgreSQL container is
 still stopped and removed by the fixture context manager.
-
-## Property golden verification
-
-The packaged golden catalog verifies `complex_identity`,
-`recent_trade_lookup`, `price_trend`, and the no-result path against the
-read-only `home_search.ai_read` connection. Offline mode replays only the
-catalog plan and deterministic claims, but still executes the production
-repository, observation, grounding, citation, freshness, and limitation
-validation path.
-
-```bash
-# Defaults to apps/ai/.env and reads only the required named values.
-apps/ai/ops/run-local-property-golden.sh offline
-```
-
-The local vars file must be a regular non-symlink file with no group/other
-permissions (`chmod 600 apps/ai/.env`). The runner accepts only the dedicated
-`home_search_ai_reader` DSN and never sources the file into the shell.
-
-Live mode is deliberately limited to one named case. It requires an explicit
-cost confirmation and can make at most six provider HTTP requests under the
-current primary retry and secondary fallback policy. Running it requires
-separate approval; the normal test suite never enables it.
-
-```bash
-HOME_AI_GOLDEN_LIVE_CONFIRM=RUN_ONE_LIVE_GOLDEN_CASE \
-  apps/ai/ops/run-local-property-golden.sh live \
-  --case-id price-trend-jamsil-ells-84
-```
-
-The command reports only case IDs, readiness, counts, dates, and stable reason
-codes. It does not print questions, answers, DSNs, API keys, or provider error
-details. A passing local command is verification evidence; Capability status
-must remain unchanged until the data readiness report, live case, contract
-review, and activation approval are all complete.
 
 ## Dataset migration
 

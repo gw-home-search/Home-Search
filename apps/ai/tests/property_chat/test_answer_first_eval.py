@@ -6,8 +6,8 @@ from fastapi.testclient import TestClient
 from ai_service.auth import AuthenticatedUser, get_authenticator
 from ai_service.chat import ConfiguredChatbotEngine, get_chatbot_engine
 from ai_service.main import app
-from ai_service.property_chat import answer_first_eval
-from ai_service.property_chat.answer_first_eval import (
+import answer_first_eval
+from answer_first_eval import (
     AnswerFirstGoldenCase,
     grade_answer_first_response,
     grade_agentic_selection_stability,

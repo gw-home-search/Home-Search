@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import tempfile
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -367,18 +366,14 @@ def self_test() -> None:
     ]
     if not compatibility_errors(nested_old, nested_incompatible, "NestedFixture"):
         raise ContractError("self-test: nested enum narrowing was accepted")
-    with tempfile.TemporaryDirectory() as directory:
-        forbidden = Path(directory) / "forbidden.json"
-        forbidden.write_text(
-            '{"payload":{"providerAccessToken":"must-not-pass"}}',
-            encoding="utf-8",
+    try:
+        reject_forbidden_names(
+            {"payload": {"providerAccessToken": "must-not-pass"}}, "fixture"
         )
-        try:
-            reject_forbidden_names(load_json(forbidden), str(forbidden))
-        except ContractError:
-            pass
-        else:
-            raise ContractError("self-test: forbidden event field was accepted")
+    except ContractError:
+        pass
+    else:
+        raise ContractError("self-test: forbidden event field was accepted")
     try:
         validate_scalar(
             "2026-07-24T12:00:00+09:00",

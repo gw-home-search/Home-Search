@@ -123,17 +123,13 @@ ops/run-batch-jar.sh \
   collectionId=<completed-profile-collection-uuid> \
   parseRunId=<completed-profile-parse-run-uuid> \
   analysisRunId=<analysis-uuid> \
-  rulesVersion=PROFILE_V1 \
-  outputDirectory=<untracked-absolute-directory>
+  rulesVersion=PROFILE_V1
 ```
 
-생성 파일:
+분석 결과는 assignment·complex match·comparison·field quality 테이블에 저장한다.
+후속 projection과 publication은 이 DB 결과와 분석 완료 상태를 사용한다.
 
-- `building-register-profile-quality.csv`
-- `building-register-profile-quality.json`
-- `building-register-profile-quality.md`
-
-파일에는 PNU·관리번호·raw body·서비스키가 포함되지 않는다. 상세 assignment와 code-transition evidence는 DB에서만 제한적으로 조회한다.
+상세 assignment와 code-transition evidence는 DB에서 제한적으로 조회한다.
 
 ## 7. 판정과 검증
 

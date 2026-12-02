@@ -12,10 +12,8 @@ readonly AI_READER_PASSWORD="ai-property-reader-smoke-only"
 readonly AI_DATA_MIGRATOR_PASSWORD="ai-data-migrator-smoke-only"
 readonly AI_DATA_IMPORTER_PASSWORD="ai-data-importer-smoke-only"
 readonly AI_DATA_RUNTIME_PASSWORD="ai-data-runtime-smoke-only"
-readonly EVIDENCE_FILE="${TMPDIR:-/tmp}/home-search-property-flyway-${SUFFIX}.evidence"
 
 cleanup() {
-    unlink "${EVIDENCE_FILE}" >/dev/null 2>&1 || true
     docker stop "${DATABASE_CONTAINER}" >/dev/null 2>&1 || true
     docker rm "${DATABASE_CONTAINER}" >/dev/null 2>&1 || true
     docker network rm "${NETWORK}" >/dev/null 2>&1 || true
@@ -93,12 +91,10 @@ if docker run --rm --network "${NETWORK}" -e PGPASSWORD="${PASSWORD}" postgres:1
     printf 'property migrator가 admin database에 연결했습니다.\n' >&2
     exit 1
 fi
-: > "${EVIDENCE_FILE}"
 export PROPERTY_MIGRATOR_JDBC_URL="jdbc:postgresql://${DATABASE_CONTAINER}:5432/home_search"
 export PROPERTY_MIGRATOR_DB_USERNAME=home_search_property_migrator
 export PROPERTY_MIGRATOR_DB_PASSWORD="${PASSWORD}"
 export MIGRATION_DOCKER_NETWORK="${NETWORK}"
-export MIGRATION_EVIDENCE_FILE="${EVIDENCE_FILE}"
 
 "${SERVICE_ROOT}/ops/property-deployment-preflight.sh" before 41
 "${SERVICE_ROOT}/ops/property-flyway.sh" migrate 41 >/dev/null

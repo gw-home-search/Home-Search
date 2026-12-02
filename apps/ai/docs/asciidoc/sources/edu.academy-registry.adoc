@@ -8,10 +8,6 @@ NEIS gateway 호환을 위해 JSON format은 `Type=json` query로 고정하고 H
 같은 날 의미가 같은 행의 checksum에서는 제외하며, 이 계약은
 `academy-registry-v4`로 구분한다.
 
-include::{snippets}/edu.academy-registry/http-request.adoc[]
-include::{snippets}/edu.academy-registry/request-parameters.adoc[]
-include::{snippets}/edu.academy-registry/normalization-fields.adoc[]
-include::{snippets}/edu.academy-registry/failure-codes.adoc[]
 
 === Grounded summary 경계
 

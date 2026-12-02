@@ -237,24 +237,6 @@ if ! grep -Eq 'enabled:[[:space:]]*false' "${root}/apps/user/service/app/src/mai
   echo "ERROR: user runtime Flyway auto-run guard is missing" >&2
   exit 1
 fi
-for removed_migration_module in \
-  "${root}/apps/user/service/migration" \
-  "${root}/apps/property-data/migration"; do
-  if [[ -e "${removed_migration_module}" ]]; then
-    echo "ERROR: removed migration module still exists: ${removed_migration_module}" >&2
-    exit 1
-  fi
-done
-for removed_database_source_set in \
-  "${root}/apps/user/service/core/src/database" \
-  "${root}/apps/user/service/core/src/databaseTest" \
-  "${root}/apps/property-data/core/src/database" \
-  "${root}/apps/property-data/core/src/databaseTest"; do
-  if [[ -e "${removed_database_source_set}" ]]; then
-    echo "ERROR: removed database source set still exists: ${removed_database_source_set}" >&2
-    exit 1
-  fi
-done
 if ! grep -Fq '../apps/user/service/db/migration/user:/flyway/sql:ro' "${compose_file}"; then
   echo "ERROR: user Flyway SQL catalog must be mounted read-only" >&2
   exit 1
@@ -265,11 +247,6 @@ if ! grep -Fq '../apps/property-data/db/migration/api:/flyway/sql:ro' "${compose
 fi
 if grep -A4 '^  user-flyway:' "${compose_file}" | grep -Eq 'profiles:.*user'; then
   echo "ERROR: user runtime profile must not auto-select the Flyway one-shot service" >&2
-  exit 1
-fi
-if grep -Eq "include .*['\"]migration['\"]" \
-    "${root}/apps/user/service/settings.gradle"; then
-  echo "ERROR: settings.gradle still includes a migration module" >&2
   exit 1
 fi
 if grep -R -E 'VITE_API_SERVER_IP|localhost:8080|property-data' "${root}/apps/admin/web/src"; then

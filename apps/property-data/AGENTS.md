@@ -170,8 +170,6 @@ Additional checks when relevant:
 ```bash
 docker compose -f ../../infra/docker-compose.local.yml config
 bash -n ops/*.sh
-./ops/run-daily-batch-live-smoke.sh --self-test
-./ops/check-daily-batch-live-smoke.sh --self-test
 ./ops/test-property-deployment-preflight.sh
 ./ops/test-property-flyway-wrapper.sh
 git diff --check

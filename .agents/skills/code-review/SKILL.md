@@ -20,11 +20,14 @@ rule, not deleted lines. Keep distinct failure and transaction boundaries explic
   `complex_id` semantics where affected.
 - Check map usability, abort/stale handling, and independent feature failure
   where affected. Do not require UI changes or new state merely for cleanup.
-- Apply `security-audit` to the changed surface. Production completion/PRs must
-  include `보안 영향` and `security-audit: 지적사항 = none|listed` with scope.
+- Review security on the changed surface. PRs include `보안 영향` and
+  `security-audit: 지적사항 = none|listed` with scope; conversation reviews stay concise.
 - Request tests for concrete behavior gaps, not every function, enum, option,
   extracted file, or formatting change. Do not restore implementation-copy
   tests solely to reach a count or coverage number.
+- Check that new runners and verification tools serve a current recurring use.
+  One-time execution evidence belongs in the PR, not a permanent CLI and a
+  dedicated test suite. Keep regression protection in the owning behavior tests.
 
 ## Evidence And Output
 

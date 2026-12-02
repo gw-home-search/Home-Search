@@ -7,8 +7,6 @@ import com.home.domain.complex.buildingprofile.BuildingProfileTypedValue;
 import com.home.domain.complex.buildingprofile.BuildingProfileValueState;
 import com.home.domain.complex.buildingregister.BuildingRegisterEndpoint;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -16,15 +14,14 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 class BuildingRegisterProfileAnalysisServiceTest {
     private static final String PNU = "1168010300101400001";
     private static final String SECOND_PNU = "1168010300101400002";
 
     @Test
-    @DisplayName("분석은 vlRat을 vlRatEstmTotArea로 계산하고 식별자를 report에서 제외한다")
-    void calculatesRatiosWithoutTotalAreaAndRedactsReports(@TempDir Path output) throws Exception {
+    @DisplayName("분석은 vlRat을 vlRatEstmTotArea로 계산하고 필드별 품질을 저장한다")
+    void calculatesRatiosWithoutTotalArea() {
         FakeRepository repository = new FakeRepository();
         repository.records = List.of(
                 record(
@@ -50,7 +47,7 @@ class BuildingRegisterProfileAnalysisServiceTest {
         repository.complexes = List.of(new BuildingProfileAnalysisComplex(501, PNU, 1));
         repository.weights = Map.of(PNU, 1.0d);
         BuildingProfileAnalysisCommand command = new BuildingProfileAnalysisCommand(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1", output);
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1");
 
         BuildingProfileAnalysisSummary summary = new BuildingProfileAnalysisService(repository).analyze(command);
 
@@ -60,21 +57,17 @@ class BuildingRegisterProfileAnalysisServiceTest {
                 .get()
                 .extracting(BuildingProfileComparisonEvidence::titleValue)
                 .isEqualTo("50");
-        assertThat(summary.reportFiles()).hasSize(3);
         assertThat(summary.fieldCount())
                 .isEqualTo(2L
                         * java.util.Arrays.stream(BuildingProfileField.values())
                                 .filter(field -> field.scope()
                                         != com.home.domain.complex.buildingprofile.BuildingProfileScope.HIERARCHY)
                                 .count());
-        for (Path report : summary.reportFiles()) {
-            assertThat(Files.readString(report)).doesNotContain(PNU, "ROOT-SECRET", "TITLE-SECRET");
-        }
     }
 
     @Test
     @DisplayName("건폐율과 용적률 contributor 완전성은 서로 독립적으로 판정한다")
-    void evaluatesRecalculatedRatiosIndependently(@TempDir Path output) {
+    void evaluatesRecalculatedRatiosIndependently() {
         FakeRepository repository = new FakeRepository();
         repository.records = List.of(
                 record(
@@ -100,7 +93,7 @@ class BuildingRegisterProfileAnalysisServiceTest {
 
         new BuildingProfileAnalysisService(repository)
                 .analyze(new BuildingProfileAnalysisCommand(
-                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1", output));
+                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1"));
 
         assertThat(repository.comparisons.stream()
                         .filter(value -> value.field() == BuildingProfileField.BC_RAT)
@@ -112,7 +105,7 @@ class BuildingRegisterProfileAnalysisServiceTest {
 
     @Test
     @DisplayName("site field 충돌은 projectable complex readiness에서 제외한다")
-    void excludesConflictingSiteFieldsFromProjectableReadiness(@TempDir Path output) {
+    void excludesConflictingSiteFieldsFromProjectableReadiness() {
         FakeRepository repository = new FakeRepository();
         repository.records = List.of(
                 record(
@@ -134,7 +127,7 @@ class BuildingRegisterProfileAnalysisServiceTest {
 
         new BuildingProfileAnalysisService(repository)
                 .analyze(new BuildingProfileAnalysisCommand(
-                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1", output));
+                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1"));
 
         assertThat(repository.quality.stream()
                         .filter(value -> value.field() == BuildingProfileField.PLAT_AREA)
@@ -147,7 +140,7 @@ class BuildingRegisterProfileAnalysisServiceTest {
 
     @Test
     @DisplayName("원천 record가 없는 PNU의 모든 complex도 SOURCE_MISSING evidence로 남긴다")
-    void recordsSourceMissingMatchesWhenPnuHasNoProfileRecords(@TempDir Path output) {
+    void recordsSourceMissingMatchesWhenPnuHasNoProfileRecords() {
         FakeRepository repository = new FakeRepository();
         repository.complexes = List.of(
                 new BuildingProfileAnalysisComplex(501, PNU, 2), new BuildingProfileAnalysisComplex(502, PNU, 2));
@@ -155,7 +148,7 @@ class BuildingRegisterProfileAnalysisServiceTest {
 
         BuildingProfileAnalysisSummary summary = new BuildingProfileAnalysisService(repository)
                 .analyze(new BuildingProfileAnalysisCommand(
-                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1", output));
+                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1"));
 
         assertThat(summary.complexMatchCount()).isEqualTo(2);
         assertThat(repository.matches).hasSize(2).allSatisfy(match -> {
@@ -167,7 +160,7 @@ class BuildingRegisterProfileAnalysisServiceTest {
 
     @Test
     @DisplayName("전국 building coverage와 projectable readiness에 PNU sampling weight를 적용한다")
-    void weightsBuildingCoverageAndProjectableReadiness(@TempDir Path output) {
+    void weightsBuildingCoverageAndProjectableReadiness() {
         FakeRepository repository = new FakeRepository();
         repository.records = List.of(
                 record(
@@ -199,7 +192,7 @@ class BuildingRegisterProfileAnalysisServiceTest {
 
         new BuildingProfileAnalysisService(repository)
                 .analyze(new BuildingProfileAnalysisCommand(
-                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1", output));
+                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1"));
 
         assertThat(weightedQuality(repository, BuildingProfileField.PLAT_AREA).projectableComplexReadiness())
                 .isEqualTo(0.1d);
@@ -209,7 +202,7 @@ class BuildingRegisterProfileAnalysisServiceTest {
 
     @Test
     @DisplayName("전국 분석 record는 고정 크기 keyset page로 끝까지 읽는다")
-    void readsNationwideRecordsInBoundedKeysetPages(@TempDir Path output) {
+    void readsNationwideRecordsInBoundedKeysetPages() {
         FakeRepository repository = new FakeRepository();
         List<BuildingProfileAnalysisRecord> records = new ArrayList<>();
         records.add(record(1, BuildingRegisterEndpoint.RECAP_TITLE, "ROOT", null, 1, Map.of()));
@@ -222,7 +215,7 @@ class BuildingRegisterProfileAnalysisServiceTest {
 
         new BuildingProfileAnalysisService(repository)
                 .analyze(new BuildingProfileAnalysisCommand(
-                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1", output));
+                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PROFILE_V1"));
 
         assertThat(repository.recordReadRequests).isEqualTo(2);
     }
@@ -320,12 +313,6 @@ class BuildingRegisterProfileAnalysisServiceTest {
         }
 
         @Override
-        public BuildingProfileReportStats reportStats(UUID collectionId, UUID parseRunId) {
-            return new BuildingProfileReportStats(
-                    Map.of("TITLE:PARSED", 1L), Map.of("PLAT_AREA:POSITIVE", 1L), Map.of(), 1024L);
-        }
-
-        @Override
         public void recordAssignments(UUID analysisRunId, List<BuildingProfileAssignmentEvidence> assignments) {}
 
         @Override
@@ -345,6 +332,6 @@ class BuildingRegisterProfileAnalysisServiceTest {
         }
 
         @Override
-        public void complete(UUID analysisRunId, String reportManifestJson) {}
+        public void complete(UUID analysisRunId) {}
     }
 }

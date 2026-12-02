@@ -37,6 +37,7 @@ git init -b main "${tmp_dir}/repo" >/dev/null
     exit 1
   fi
   "${script}" v2.3.4 "${sha}" "${tmp_dir}/checks.json" >/dev/null
+  cat "${tmp_dir}/checks.json" | "${script}" v2.3.4 "${sha}" - >/dev/null
 
   jq '(.check_runs[] | select(.name == "terraform-test")).conclusion = "failure"' \
     "${tmp_dir}/checks.json" >"${tmp_dir}/failed.json"

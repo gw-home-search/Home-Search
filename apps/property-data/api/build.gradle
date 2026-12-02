@@ -120,7 +120,6 @@ ext {
 tasks.named('test') {
     exclude '**/infrastructure/web/**/*ContractTest.class'
     exclude '**/*RestDocsTest.class'
-    inputs.file rootProject.layout.projectDirectory.file('ops/docker-compose.rtms-backfill.yml')
 }
 
 tasks.withType(Test).configureEach {

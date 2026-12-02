@@ -92,12 +92,10 @@ home-search/
   services.
 - `infra/`: Postgres/PostGIS, Docker Compose, monitoring, and env docs.
 
-`apps/ai/`와 `apps/chat-bff/`의 Slice 1 skeleton, AI dataset lifecycle, property
-`ai_read` 경계, grounded answer kernel, Slice 5의 Redis subject rate limit과
-browser-only IndexedDB 대화/UI, OpenAI Responses adapter와 부동산 골든 질문
-검증 CLI까지 구현되었다. 운영 `ai_read` 전체 골든과 승인된 live 대표 질문,
-signed JWT JSON/SSE 검증을 통과한 `complex_identity`, `recent_trade_lookup`,
-`price_trend`가 활성화되어 있다.
+`apps/ai/`와 `apps/chat-bff/`는 dataset lifecycle, property `ai_read` 경계,
+grounded answer kernel, Redis subject rate limit, browser-only IndexedDB 대화/UI와
+OpenAI Responses adapter를 제공한다. 현재 지원 범위는
+`CHATBOT_CAPABILITY_REGISTRY.md`, 공개 JSON/SSE 계약은 `CHATBOT_API_CONTRACT.md`를 따른다.
 public gateway는 기본 stack에 포함되지 않고 preflight를 통과한 opt-in
 chatbot overlay에서만 연결된다. 두 서비스는
 `AI_SERVICE_PLAN.md`를 따르며 property-data map/trade critical path에는 들어가지 않는다.
@@ -141,6 +139,15 @@ chatbot overlay에서만 연결된다. 두 서비스는
 35. [BUDGET_PRODUCTION_THREAT_MODEL.md](BUDGET_PRODUCTION_THREAT_MODEL.md)
 36. [Budget Production 비용 보고서](reports/BUDGET_PRODUCTION_COST.md)
 37. [ADR 0011](adr/0011-budget-production-single-node-profile.md)
+
+## 디자인 작업 참고
+
+공개 웹 리디자인을 준비할 때는 [DESIGN.md](DESIGN.md)를 진입점으로 사용한다.
+구조를 선택하는 이유는 [디자인 판단의 개념](design/DESIGN_REASONING.md)에 정리한다.
+디자인 개념과 구현 규칙, [참고 조사](design/REFERENCE_RESEARCH.md),
+[현재 UI 감사](design/CURRENT_UI_AUDIT.md),
+[팔레트 비교](design/PALETTE_STUDY.html)를 연결한다.
+사용자 방향과 후보 값을 구분한 준비안이며 기존 API·동작 정본을 대체하지 않는다.
 
 ## Non-Negotiable Decisions
 

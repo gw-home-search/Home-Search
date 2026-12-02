@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly SERVICE_NAME="user-service"
 readonly EXPECTED_DATABASE="home_search_user"
 readonly FLYWAY_IMAGE="redgate/flyway:12.4.0"
 readonly SERVICE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-readonly REPOSITORY_ROOT="$(cd "${SERVICE_ROOT}/../../.." && pwd)"
 
 usage() {
     printf '사용법: %s info|validate|migrate <target>\n' "$0" >&2
@@ -62,20 +60,6 @@ highest_pending_version() {
     ' | sort -n | tail -n 1
 }
 
-record_migration_evidence() {
-    : "${MIGRATION_EVIDENCE_FILE:?MIGRATION_EVIDENCE_FILE is required for migrate}"
-    if [[ ! -f "${MIGRATION_EVIDENCE_FILE}" ]]; then
-        printf '거부됨: MIGRATION_EVIDENCE_FILE은 미리 생성된 파일이어야 합니다.\n' >&2
-        exit 2
-    fi
-    local timestamp git_sha
-    timestamp="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-    git_sha="$(git -C "${REPOSITORY_ROOT}" rev-parse HEAD)"
-    printf 'timestamp=%s service=%s target=%s image=%s git_sha=%s\n' \
-        "${timestamp}" "${SERVICE_NAME}" "$1" "${FLYWAY_IMAGE}" "${git_sha}" \
-        >> "${MIGRATION_EVIDENCE_FILE}"
-}
-
 main() {
     [[ $# -ge 1 ]] || usage
     local operation="$1"
@@ -91,11 +75,6 @@ main() {
             [[ $# -eq 1 && "$1" =~ ^[1-9][0-9]*$ ]] || usage
             local target="$1" info_json pending
             require_migrator_environment
-            : "${MIGRATION_EVIDENCE_FILE:?MIGRATION_EVIDENCE_FILE is required for migrate}"
-            [[ -f "${MIGRATION_EVIDENCE_FILE}" ]] || {
-                printf '거부됨: MIGRATION_EVIDENCE_FILE은 미리 생성된 파일이어야 합니다.\n' >&2
-                exit 2
-            }
             info_json="$(run_flyway -outputType=json info)"
             printf '%s\n' "${info_json}"
             pending="$(printf '%s\n' "${info_json}" | highest_pending_version)"
@@ -106,7 +85,6 @@ main() {
             fi
             run_flyway "-target=${target}" migrate
             run_flyway validate
-            record_migration_evidence "${target}"
             ;;
         *)
             usage

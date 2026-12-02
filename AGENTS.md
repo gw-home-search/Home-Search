@@ -63,24 +63,28 @@ If the reference conflicts with this project, current canonical docs and target
 source code always win.
 
 All writes for this project belong under the current Home Search checkout or
-its explicitly created Git worktrees. Harness worktrees default to the ignored
-`.worktrees/` directory inside that checkout.
+its explicitly created Git worktrees.
 
 ## Workflow
 
 - Check `git status --short` before editing.
 - Explore canonical docs and relevant code before changing files.
-- If scope is ambiguous, write or ask for a short plan before implementation.
+- Clarify only unresolved decisions in conversation. A clear request does not
+  require a plan document, work-item registration, or an execution harness.
+- Work on one coherent concern at a time. Review its result with the user
+  before expanding into independent work.
 - Keep edits small and aligned with existing repository shape.
 - Verify after changes. If verification is unavailable, say why.
 - Do not hide failing checks; fix them or report the blocker.
+- Record completed changes, verification, and material risks in the PR. Do not
+  create parallel worklogs, execution reports, or evidence files for routine work.
 
 ## AI Development Operating Rules
 
 - The project baseline source of truth remains the canonical `docs/*.md`
   documents listed above.
-- Use `.agents/skills/planning` when a `/goal` or ambiguous request needs a
-  decision-complete plan before implementation.
+- Use `.agents/skills/planning` for a requested plan or a concrete unresolved
+  design decision. It is not a prerequisite for ordinary edits or cleanup.
 - Use `.agents/skills/tdd` before production behavior changes when a valid RED
   test can be created.
 - Use `.agents/skills/systematic-debugging` for failing checks, API mismatch,
@@ -89,9 +93,9 @@ its explicitly created Git worktrees. Harness worktrees default to the ignored
   self-review of correctness, public API compatibility, data safety, and
   missing tests.
 - Use `.agents/skills/security-audit` for security reviews, security audits,
-  threat modeling, and as the mandatory security checkpoint: production code
-  completion claims and PR bodies must record
-  `security-audit: 지적사항 = none|listed` in the `보안 영향` section.
+  threat modeling, and security review of affected production boundaries.
+  PR bodies record `security-audit: 지적사항 = none|listed` in `보안 영향`.
+  Conversation updates need only the relevant findings and verification gaps.
 - Subagents are allowed only when the user explicitly requests them or when a
   task can be split into independent read-only research work. Do not use
   subagents to bypass local review or ownership of changes.
@@ -102,8 +106,8 @@ its explicitly created Git worktrees. Harness worktrees default to the ignored
 
 - User-facing agent output, review summaries, PR body prose, hook block
   reasons, and report headings should be Korean-first and concise.
-- Internal code, implementation comments, agent operating instructions, and
-  harness prompt instructions should remain English unless the specific text is
+- Internal code, implementation comments, and agent operating instructions
+  should remain English unless the specific text is
   a user-facing output label or generated body.
 - Keep technical tokens in their canonical form when translation would reduce
   precision: commands, paths, file names, CLI options, branch names, JSON keys,
@@ -158,6 +162,14 @@ its explicitly created Git worktrees. Harness worktrees default to the ignored
 - Remove unused options and duplicate implementation checks when their current
   callers and required behavior remain covered. Keep API, data, and security
   invariants. Do not shorten code at the expense of clear business meaning.
+- Use existing commands or disposable local scripts for one-time inspection,
+  migration assistance, and debugging. Do not commit a runner and its own test
+  suite just to retain execution evidence. Permanent automation needs a current
+  recurring development, CI, or operational use; record one-time results in the
+  PR and keep product regressions in the owning behavior tests.
+- Keep diagnostic report generation and fixed acceptance scenarios out of
+  production use cases. Completion must follow the required business writes,
+  not the creation of CSV/JSON/Markdown reports for development evidence.
 
 ## Domain Principles
 

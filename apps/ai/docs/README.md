@@ -1,16 +1,12 @@
 # AI reference contract docs
 
-`asciidoc/`은 tracked source contract 설명이고 `examples/`는 secret과 개인정보가
-없는 sanitized fixture다. 생성물은 `apps/ai/build/reference-docs/` 아래에만 둔다.
+`asciidoc/`에서 원천별 정규화·라이선스 정책과 수집 운영 경계를 읽는다.
+실행 설정의 기준은 `../config/reference_sources.toml`, 공개 응답의 기준은
+`../../../docs/CHATBOT_API_CONTRACT.md`다. 별도 문서 생성·해시·HTML 빌드 단계는 없다.
 
 ```bash
-ops/build-reference-docs.sh --check
-ops/serve-reference-docs.sh
 ops/run-local-reference-inspection.sh status
 ops/run-local-reference-inspection.sh audit --source edu.academy-registry --limit 3
 ```
 
-generator는 pytest collection을 사용하지 않고 `config/reference_sources.toml`과
-tracked example만 읽는다. provider network, DB, MinIO, credential은 필요하지 않다.
-inspection wrapper는 문서 생성과 별개이며 local runtime role의 read-only status/audit만
-실행한다.
+inspection wrapper는 local runtime role의 read-only status/audit를 실행한다.

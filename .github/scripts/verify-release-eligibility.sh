@@ -3,13 +3,15 @@ set -Eeuo pipefail
 
 tag="${1:?tag is required}"
 expected_sha="${2:?commit SHA is required}"
-check_runs_file="${3:?check-runs JSON is required}"
+check_runs_file="${3:--}"
 
 [[ "${tag}" =~ ^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$ ]] \
   || { echo '상태: Fail - release tag는 vMAJOR.MINOR.PATCH 형식이어야 합니다.' >&2; exit 1; }
 [[ "${expected_sha}" =~ ^[0-9a-f]{40}$ ]] \
   || { echo '상태: Fail - release commit SHA가 유효하지 않습니다.' >&2; exit 1; }
-[[ -f "${check_runs_file}" ]] || { echo '상태: Fail - check-runs evidence가 없습니다.' >&2; exit 1; }
+[[ "${check_runs_file}" == - || -f "${check_runs_file}" ]] \
+  || { echo '상태: Fail - check-runs evidence가 없습니다.' >&2; exit 1; }
+check_runs="$(cat "${check_runs_file}")"
 
 tag_sha="$(git rev-parse "${tag}^{commit}")"
 [[ "${tag_sha}" == "${expected_sha}" ]] \
@@ -29,7 +31,7 @@ for check_name in "${required_checks[@]}"; do
   conclusion="$(jq -r --arg name "${check_name}" '
     [.check_runs[] | select(.name == $name and .status == "completed")]
     | sort_by(.completed_at) | last | .conclusion // "missing"
-  ' "${check_runs_file}")"
+  ' <<<"${check_runs}")"
   if [[ "${conclusion}" != "success" ]]; then
     missing+=("${check_name}=${conclusion}")
   fi

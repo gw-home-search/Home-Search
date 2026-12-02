@@ -10,7 +10,6 @@ import com.home.domain.insight.MarketInsightScopeType;
 import com.home.domain.insight.MarketInsightTradeStatus;
 import com.home.infrastructure.persistence.ingest.JdbcPostgresTestSupport;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -197,46 +196,6 @@ class JdbcMarketInsightRepositoryIntegrationTest extends JdbcPostgresTestSupport
                               AND payload ->> 'insightKind' = 'DAILY'
                               AND (payload ->> 'dataCutoff')::timestamptz =
                                   TIMESTAMPTZ '2026-07-22 00:03:00Z'
-                            """).query(Long.class).single()).isEqualTo(18L);
-    }
-
-    @Test
-    @DisplayName("완결된 7개 DAILY 실행은 lineage를 가진 주간 18 scope로 원자 발행된다")
-    void publishesWeeklySnapshotWithSevenExecutionLineages() {
-        LocalDate weekStart = LocalDate.parse("2026-07-20");
-        seedRemainingWeeklyExecutions(weekStart);
-
-        var sources = buildRepository.findLatestDailyNationwideForWeek(weekStart);
-        assertThat(sources).hasSize(7);
-
-        UUID snapshotId =
-                buildRepository.publishWeeklyNationwide(weekStart, sources, Instant.parse("2026-07-27T00:04:00Z"));
-        UUID repeated =
-                buildRepository.publishWeeklyNationwide(weekStart, sources, Instant.parse("2026-07-27T00:05:00Z"));
-
-        assertThat(repeated).isEqualTo(snapshotId);
-        assertThat(readRepository.findLatestWeekly(MarketInsightScopeType.NATIONWIDE, null, weekStart, 10))
-                .get()
-                .satisfies(snapshot -> assertThat(snapshot.items())
-                        .extracting(item -> item.metricType())
-                        .contains(
-                                MarketInsightMetricType.WEEKLY_NEW_TRADE, MarketInsightMetricType.WEEKLY_HIGHEST_DEAL));
-        assertThat(jdbcClient.sql("""
-                            SELECT count(*) FROM market_insight_snapshot
-                            WHERE period_type = 'WEEKLY' AND build_status = 'PUBLISHED'
-                            """).query(Long.class).single()).isEqualTo(18L);
-        assertThat(jdbcClient
-                        .sql("SELECT count(*) FROM market_insight_snapshot_execution")
-                        .query(Long.class)
-                        .single())
-                .isEqualTo(126L);
-        assertThat(jdbcClient.sql("""
-                            SELECT count(*)
-                            FROM event_outbox
-                            WHERE topic_name = 'property.insight-events.v1'
-                              AND event_type = 'InsightPublished'
-                              AND payload ->> 'insightKind' = 'WEEKLY'
-                              AND payload ->> 'scopeType' IN ('NATIONWIDE', 'SIDO')
                             """).query(Long.class).single()).isEqualTo(18L);
     }
 
@@ -529,28 +488,6 @@ class JdbcMarketInsightRepositoryIntegrationTest extends JdbcPostgresTestSupport
     }
 
     @Test
-    @DisplayName("같은 날짜의 최신 DAILY 실행이 FAILED이면 오래된 성공 실행으로 주간 근거를 대체하지 않는다")
-    void latestFailedDailyExecutionBlocksWeeklyEvidence() {
-        LocalDate weekStart = LocalDate.parse("2026-07-20");
-        seedRemainingWeeklyExecutions(weekStart);
-        UUID failedId = UUID.nameUUIDFromBytes("failed-2026-07-21".getBytes(StandardCharsets.UTF_8));
-        jdbcClient.sql("""
-                    INSERT INTO rtms_collection_execution (
-                        execution_id, collection_mode, scope_type, run_date, state,
-                        planned_work_unit_count, started_at, completed_at, failure_reason
-                    ) VALUES (
-                        :executionId, 'DAILY', 'NATIONWIDE', DATE '2026-07-21', 'FAILED',
-                        1, TIMESTAMPTZ '2026-07-21 02:00:00Z', TIMESTAMPTZ '2026-07-21 02:01:00Z',
-                        'provider unavailable'
-                    )
-                    """).param("executionId", failedId).update();
-
-        assertThat(buildRepository.findLatestDailyNationwideForWeek(weekStart))
-                .extracting(MarketInsightSourceExecution::runDate)
-                .doesNotContain(LocalDate.parse("2026-07-21"));
-    }
-
-    @Test
     @DisplayName("시도 기준정보가 17개가 아니면 어느 scope도 발행하지 않는다")
     void rejectsPublicationWhenSidoCatalogIsIncomplete() {
         jdbcClient.sql("DELETE FROM region WHERE id = 2001").update();
@@ -710,63 +647,6 @@ class JdbcMarketInsightRepositoryIntegrationTest extends JdbcPostgresTestSupport
                         (2015, '48', 'Gyeongnam', 'si-do'),
                         (2016, '50', 'Jeju', 'si-do')
                     """).update();
-    }
-
-    private void seedRemainingWeeklyExecutions(LocalDate weekStart) {
-        for (int day = 0; day < 7; day++) {
-            LocalDate runDate = weekStart.plusDays(day);
-            if (runDate.equals(RUN_DATE)) continue;
-            UUID executionId = UUID.nameUUIDFromBytes(runDate.toString().getBytes(StandardCharsets.UTF_8));
-            OffsetDateTime startedAt = OffsetDateTime.of(runDate, java.time.LocalTime.MIDNIGHT, ZoneOffset.UTC);
-            OffsetDateTime completedAt = startedAt.plusMinutes(3);
-            jdbcClient
-                    .sql("""
-                        INSERT INTO rtms_collection_execution (
-                            execution_id, collection_mode, scope_type, run_date, state,
-                            planned_work_unit_count, started_at, completed_at
-                        ) VALUES (
-                            :executionId, 'DAILY', 'NATIONWIDE', :runDate, 'COMPLETED',
-                            1, :startedAt, :completedAt
-                        )
-                        """)
-                    .param("executionId", executionId)
-                    .param("runDate", runDate)
-                    .param("startedAt", startedAt)
-                    .param("completedAt", completedAt)
-                    .update();
-            long ingestRunId = jdbcClient
-                    .sql("""
-                        INSERT INTO rtms_ingest_run (
-                            lawd_cd, deal_ymd, status, page_count, read_count, raw_saved_count,
-                            normalized_inserted_count, duplicate_skipped_count, canceled_skipped_count,
-                            match_failed_count, parse_failed_count, started_at, completed_at,
-                            execution_correlation_id
-                        ) VALUES (
-                            '11680', '202607', 'COMPLETED', 0, 0, 0,
-                            0, 0, 0, 0, 0, :startedAt, :completedAt, :executionId
-                        ) RETURNING id
-                        """)
-                    .param("executionId", executionId)
-                    .param("startedAt", startedAt)
-                    .param("completedAt", completedAt)
-                    .query(Long.class)
-                    .single();
-            jdbcClient
-                    .sql("""
-                        INSERT INTO rtms_collection_work_unit (
-                            execution_id, lawd_cd, deal_ymd, state, rtms_ingest_run_id,
-                            started_at, completed_at
-                        ) VALUES (
-                            :executionId, '11680', '202607', 'COMPLETED', :ingestRunId,
-                            :startedAt, :completedAt
-                        )
-                        """)
-                    .param("executionId", executionId)
-                    .param("ingestRunId", ingestRunId)
-                    .param("startedAt", startedAt)
-                    .param("completedAt", completedAt)
-                    .update();
-        }
     }
 
     private boolean hasTablePrivilege(String table, String privileges) {

@@ -121,9 +121,7 @@ public record BatchJobArguments(String jobName, JobParameters jobParameters) {
                         "collectionId", canonicalUuid(arguments.get("collectionId"), "collectionId"),
                         "parseRunId", canonicalUuid(arguments.get("parseRunId"), "parseRunId"),
                         "analysisRunId", canonicalUuid(arguments.get("analysisRunId"), "analysisRunId"),
-                        "rulesVersion", requireText(arguments.get("rulesVersion"), "rulesVersion is required"),
-                        "outputDirectory",
-                                requireText(arguments.get("outputDirectory"), "outputDirectory is required"))));
+                        "rulesVersion", requireText(arguments.get("rulesVersion"), "rulesVersion is required"))));
     }
 
     private static BatchJobArguments buildingProfileProject(String jobName, Map<String, String> arguments) {

@@ -98,6 +98,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { fetch-depth: 0, ref: "${{ github.sha }}" }
       - name: Verify exact release, SBOM, provenance, and baseline readiness
+        id: baseline
         env:
           GH_TOKEN: "${{ github.token }}"
           RELEASE_TAG: "${{ inputs.release_tag }}"
@@ -145,13 +146,6 @@ jobs:
           ' deployment-evidence/release-manifest.json >/dev/null
           [[ "$(find release-evidence -type f -name '*.spdx.json' | wc -l | tr -d ' ')" == 20 ]]
           ! LC_ALL=C grep -R -a -Fq 'staging.homesearch.world' release-evidence
-          latest_release_tag="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -1)"
-          jq -n --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg latest_release_tag "${latest_release_tag}" \
-            '{status:"pass",release_tag:$tag,commit_sha:$sha,created_at:$created_at,checks:{
-              origin_main_sha:$sha,latest_release_tag:$latest_release_tag,candidate_release_tag:$tag,
-              branch:"main",search_v41_present:true,protected_path_approval:"current-task-only"},redactions_applied:true}' \
-            >deployment-evidence/source-baseline.json
           baseline=''
           baseline_source=live-recovery
           while IFS= read -r baseline_run; do
@@ -168,8 +162,7 @@ jobs:
             cp "${baseline}" deployment-evidence/baseline-ready.json
             baseline_source=historical
           fi
-          jq -n --arg source "${baseline_source}" '{source:$source}' \
-            >deployment-evidence/baseline-source.json
+          echo "source=${baseline_source}" >>"${GITHUB_OUTPUT}"
       - uses: aws-actions/configure-aws-credentials@acca2b1b2070338fb9fd1ca27ecee81d687e58e5 # v6.1.2
         with: { role-to-assume: "${{ vars.AWS_BUDGET_PRODUCTION_PLAN_ROLE_ARN }}", aws-region: ap-northeast-2, unset-current-credentials: true }
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
@@ -278,9 +271,6 @@ jobs:
           ai_supervisor_graph_canary_percent=''
           property_place_kakao_enabled=''
           property_news_public_enabled='missing'
-          property_prediction_enabled='missing'
-          property_prediction_base_url='missing'
-          user_oauth_enabled_providers='missing'
           for service in admin-api admin-gateway ai chat-bff ml property-api public-gateway user-api; do
             service_state="$(aws ecs describe-services --cluster "${cluster}" --services "${service}" --output json)"
             jq -e '(.failures | length) == 0 and (.services | length) == 1' <<<"${service_state}" >/dev/null
@@ -296,7 +286,7 @@ jobs:
               '. + {($service):$value}' <<<"${live_application_task_definition_arns}")"
             live_application_desired_counts="$(jq --arg service "${service}" --argjson value "${desired_count}" \
               '. + {($service):$value}' <<<"${live_application_desired_counts}")"
-            if [[ "${service}" == ai || "${service}" == property-api || "${service}" == user-api ]]; then
+            if [[ "${service}" == ai || "${service}" == property-api ]]; then
               task_definition="$(jq -er '.services[0].taskDefinition' <<<"${service_state}")"
               definition="$(aws ecs describe-task-definition --task-definition "${task_definition}" --query taskDefinition --output json)"
             fi
@@ -315,10 +305,6 @@ jobs:
               property_place_kakao_enabled="$(jq -r '[.containerDefinitions[] | select(.name == "property-api") | .environment[]? | select(.name == "HOME_PLACE_KAKAO_ENABLED") | .value][0] // "missing"' <<<"${definition}")"
               case "${property_place_kakao_enabled}" in missing | false | true) ;; *) exit 1 ;; esac
               property_news_public_enabled="$(jq -r '[.containerDefinitions[] | select(.name == "property-api") | .environment[]? | select(.name == "HOME_NEWS_PUBLIC_ENABLED") | .value][0] // "missing"' <<<"${definition}")"
-              property_prediction_enabled="$(jq -r '[.containerDefinitions[] | select(.name == "property-api") | .environment[]? | select(.name == "HOME_PREDICTION_ENABLED") | .value][0] // "missing"' <<<"${definition}")"
-              property_prediction_base_url="$(jq -r '[.containerDefinitions[] | select(.name == "property-api") | .environment[]? | select(.name == "HOME_PREDICTION_CLIENT_BASE_URL") | .value][0] // "missing"' <<<"${definition}")"
-            elif [[ "${service}" == user-api ]]; then
-              user_oauth_enabled_providers="$(jq -r '[.containerDefinitions[] | select(.name == "user-api") | .environment[]? | select(.name == "HOME_USER_OAUTH_ENABLED_PROVIDERS") | .value][0] // "missing"' <<<"${definition}")"
             fi
           done
           [[ -n "${platform_release_tag}" && -n "${ai_supervisor_graph_mode}" && -n "${ai_supervisor_graph_canary_percent}" ]]
@@ -395,24 +381,9 @@ jobs:
             --argjson desired_counts "${live_application_desired_counts}" \
             '{task_definition_arns:$task_definitions,desired_counts:$desired_counts}' \
             >deployment-evidence/live-application-service-pins.json
-          jq -n --arg tag "${RELEASE_TAG_INPUT}" --arg sha "${RELEASE_SHA_INPUT}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --argjson platform "${live_platform}" --argjson pins "${live_application_task_definition_arns}" \
-            --arg news "${property_news_public_enabled}" --arg prediction "${property_prediction_enabled}" \
-            --arg prediction_url "${property_prediction_base_url}" --arg oauth "${user_oauth_enabled_providers}" \
-            '{status:"pass",release_tag:$tag,commit_sha:$sha,created_at:$created_at,checks:{application_services_stable:true,
-              application_task_definitions:$pins,platform_images:$platform,dns_unchanged:true,
-              feature_flags_before:{news_public:$news,prediction:$prediction,prediction_base_url:$prediction_url,oauth_providers:$oauth}},redactions_applied:true}' \
-            >deployment-evidence/live-audit.json
-          jq -n --arg tag "${RELEASE_TAG_INPUT}" --arg sha "${RELEASE_SHA_INPUT}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg news "${property_news_public_enabled}" --arg prediction "${property_prediction_enabled}" \
-            --arg prediction_url "${property_prediction_base_url}" --arg oauth "${user_oauth_enabled_providers}" \
-            '{status:"pass",release_tag:$tag,commit_sha:$sha,created_at:$created_at,checks:{confirmed_causes_only:true},
-              confirmed_configuration_gaps:{news_public:$news,prediction:$prediction,prediction_base_url:$prediction_url,oauth_providers:$oauth},
-              confirmed_runtime_failures:[],resolved_by_repository_change:["application-only pins","market-news schedules disabled","RTMS orchestration","F37 runtime","synthetic three-provider OAuth contracts"],
-            external_preconditions:["F37 immutable artifact","provider authorization redirect contract"],redactions_applied:true}' \
-            >deployment-evidence/diagnosis.json
       - name: Require backup and disk headroom
         env:
+          BASELINE_SOURCE: "${{ steps.baseline.outputs.source }}"
           BOOTSTRAP_PLAN_EVIDENCE_URI: "${{ inputs.bootstrap_plan_evidence_uri }}"
         run: |
           set -Eeuo pipefail
@@ -458,8 +429,7 @@ jobs:
               checks:{pre_mutation:true,secret_values_not_read_by_plan:true,external_secrets_ready_from_bootstrap_evidence:true},
               redactions_applied:true}' \
             >deployment-evidence/rollout-preflight.json
-          baseline_source="$(jq -er '.source' deployment-evidence/baseline-source.json)"
-          case "${baseline_source}" in
+          case "${BASELINE_SOURCE}" in
             historical)
               jq -e '.status == "BUDGET_PRODUCTION_READY" and (.artifacts | length) > 0' \
                 deployment-evidence/baseline-ready.json >/dev/null
@@ -474,7 +444,7 @@ jobs:
                 >deployment-evidence/baseline-ready.json
               ;;
             *)
-              printf 'Unsupported budget-production baseline source: %s\n' "${baseline_source}" >&2
+              printf 'Unsupported budget-production baseline source: %s\n' "${BASELINE_SOURCE}" >&2
               exit 1
               ;;
           esac
@@ -556,6 +526,16 @@ jobs:
           cluster="$(terraform -chdir=infra/terraform/budget-production output -raw ecs_cluster_name)"
           infra/deploy/capture-service-state.sh "${cluster}" \
             deployment-evidence/pre-rollout-services.json deployment-evidence/pre-rollout-platform.json
+          jq -e '
+            .format_version == 1 and .cluster_exists == true
+            and (.services | keys | sort) == ["admin-api","admin-gateway","ai","chat-bff","ml","property-api","public-gateway","user-api"]
+            and all(.services[]; (.task_definition | type == "string") and (.desired_count | type == "number")
+              and (.running_count | type == "number") and (.pending_count | type == "number")
+              and (.deployment_state | type == "string"))
+          ' deployment-evidence/pre-rollout-services.json >/dev/null
+          jq -e '.format_version == 1 and .cluster_exists == true
+            and (.services | keys | sort) == ["budget-postgres","budget-valkey"]' \
+            deployment-evidence/pre-rollout-platform.json >/dev/null
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: "budget-production-incremental-progress-${{ inputs.release_tag }}", path: deployment-evidence/, if-no-files-found: error, retention-days: 365, overwrite: true }
       - name: Mark rollback evidence ready
@@ -591,9 +571,6 @@ jobs:
             sleep 30
           done
           [[ "${secrets_ready}" == true ]]
-          jq '.secrets_ready=true | .checks.news_secrets_ready_after_prep=true' deployment-evidence/rollout-preflight.json \
-            >deployment-evidence/rollout-preflight.next.json
-          mv deployment-evidence/rollout-preflight.next.json deployment-evidence/rollout-preflight.json
           bucket="$(jq -er '.backup_bucket_name.value' deployment-evidence/rollout-outputs.json)"
           version=deployment__F37_monthly_anchor_prev3_rolling_huber_010
           manifest_sha="$(sha256sum infra/deploy/f37-model-manifest.json | awk '{print $1}')"
@@ -603,11 +580,6 @@ jobs:
             if [[ "${name}" == manifest.json ]]; then expected="${manifest_sha}"; else expected="$(jq -er --arg name "${name}" '.files[$name]' infra/deploy/f37-model-manifest.json)"; fi
             [[ "$(jq -er '.Metadata.sha256' <<<"${head}")" == "${expected}" ]]
           done
-          jq -n --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg version "${version}" --arg manifest_sha256 "${manifest_sha}" \
-            '{status:"pass",release_tag:$tag,commit_sha:$sha,created_at:$created_at,model_version:$version,
-              manifest_sha256:$manifest_sha256,checks:{allowlist_exact:true,checksums_match:true,immutable_upload:true},redactions_applied:true}' \
-            >deployment-evidence/model-artifact.json
       - name: Require V39, V40, or V41 live history before target V41
         env: { RELEASE_TAG: "${{ inputs.release_tag }}" }
         run: |
@@ -619,7 +591,7 @@ jobs:
             "$(jq -cn --arg tag "${RELEASE_TAG}" '["property-search-audit","before",$tag]')"
           bucket="$(jq -er '.backup_bucket_name.value' deployment-evidence/rollout-outputs.json)"
           aws s3 cp "s3://${bucket}/logical/rollout-audit/${RELEASE_TAG}/before.json" \
-            deployment-evidence/migration-before.raw.json --only-show-errors
+            deployment-evidence/migration-before.json --only-show-errors
       - name: Run exact property migration target and validate
         env:
           RELEASE_TAG: "${{ inputs.release_tag }}"
@@ -631,7 +603,7 @@ jobs:
           tasks="$(jq -ec '.one_shot_task_definition_arns.value' deployment-evidence/rollout-outputs.json)"
           flyway_task="$(jq -er '.["property-flyway"]' <<<"${tasks}")"
           backup_task="$(jq -er '.["scheduled-backup"]' <<<"${tasks}")"
-          previous_version="$(jq -er '.previous_version | select(. == 39 or . == 40 or . == 41)' deployment-evidence/migration-before.raw.json)"
+          previous_version="$(jq -er '.previous_version | select(. == 39 or . == 40 or . == 41)' deployment-evidence/migration-before.json)"
           if [[ "${previous_version}" != 41 ]]; then
             infra/deploy/run-budget-ecs-task.sh "${cluster}" "${flyway_task}" "budget-${GITHUB_RUN_ID}"
           fi
@@ -640,20 +612,11 @@ jobs:
           infra/deploy/run-budget-ecs-task.sh "${cluster}" "${backup_task}" "budget-${GITHUB_RUN_ID}" \
             "$(jq -cn --arg tag "${RELEASE_TAG}" '["property-search-audit","after",$tag]')"
           bucket="$(jq -er '.backup_bucket_name.value' deployment-evidence/rollout-outputs.json)"
-          for phase in before after; do
-            aws s3 cp "s3://${bucket}/logical/rollout-audit/${RELEASE_TAG}/${phase}.json" \
-              "deployment-evidence/migration-${phase}.raw.json" --only-show-errors
-            jq --arg phase "${phase}" --argjson previous_version "${previous_version}" \
-              '{status:"pass",phase:$phase,previous_version:$previous_version,target_version:41,
-                failed:0,missing:0,out_of_order:0,data:.data}' \
-              "deployment-evidence/migration-${phase}.raw.json" >"deployment-evidence/migration-${phase}.json"
-          done
-          jq -e --slurp '.[0].data == .[1].data' \
+          aws s3 cp "s3://${bucket}/logical/rollout-audit/${RELEASE_TAG}/after.json" \
+            deployment-evidence/migration-after.json --only-show-errors
+          jq -e --slurp '.[0].previous_version == .[1].previous_version and .[0].data == .[1].data' \
             deployment-evidence/migration-before.json deployment-evidence/migration-after.json >/dev/null
       - name: Install F37 model with the reviewed SSM document
-        env:
-          RELEASE_TAG: "${{ inputs.release_tag }}"
-          RELEASE_SHA: "${{ inputs.release_sha }}"
         run: |
           set -Eeuo pipefail
           instance_id="$(jq -er '.host_instance_id.value' deployment-evidence/rollout-outputs.json)"
@@ -667,10 +630,6 @@ jobs:
             --parameters "${parameters}" --query 'Command.CommandId' --output text)"
           aws ssm wait command-executed --command-id "${command_id}" --instance-id "${instance_id}"
           [[ "$(aws ssm get-command-invocation --command-id "${command_id}" --instance-id "${instance_id}" --query Status --output text)" == Success ]]
-          jq -n --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{status:"pass",release_tag:$tag,commit_sha:$sha,created_at:$created_at,
-              checks:{atomic_install:true,uid_10001_readable:true,extra_files:0,symlinks:0,direct_prediction:true},redactions_applied:true}' \
-            >deployment-evidence/model-install.json
       - uses: aws-actions/configure-aws-credentials@acca2b1b2070338fb9fd1ca27ecee81d687e58e5 # v6.1.2
         with: { role-to-assume: "${{ vars.AWS_BUDGET_PRODUCTION_APPLY_ROLE_ARN }}", aws-region: ap-northeast-2, unset-current-credentials: true }
       - name: Register isolated AI canary revision
@@ -703,9 +662,6 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@acca2b1b2070338fb9fd1ca27ecee81d687e58e5 # v6.1.2
         with: { role-to-assume: "${{ vars.AWS_BUDGET_PRODUCTION_APPLY_ROLE_ARN }}", aws-region: ap-northeast-2, unset-current-credentials: true }
       - name: Start and verify ML before data bootstrap
-        env:
-          RELEASE_TAG: "${{ inputs.release_tag }}"
-          RELEASE_SHA: "${{ inputs.release_sha }}"
         run: |
           set -Eeuo pipefail
           cluster="$(jq -er '.ecs_cluster_name.value' deployment-evidence/rollout-outputs.json)"
@@ -716,13 +672,9 @@ jobs:
           [[ "$(jq '.taskArns | length' <<<"${task_arns}")" == 1 ]]
           health="$(aws ecs describe-tasks --cluster "${cluster}" --tasks "$(jq -r '.taskArns[0]' <<<"${task_arns}")" --output json)"
           jq -e '.tasks[0].healthStatus == "HEALTHY" and all(.tasks[0].containers[]; .healthStatus == "HEALTHY")' <<<"${health}" >/dev/null
-          jq -n --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{status:"pass",release_tag:$tag,commit_sha:$sha,created_at:$created_at,
-              checks:{ecs_healthy:true,health_http_status:200,prediction_finite_positive:true,model_version_matches:true},redactions_applied:true}' \
-            >deployment-evidence/ml-smoke.json
       - uses: aws-actions/configure-aws-credentials@acca2b1b2070338fb9fd1ca27ecee81d687e58e5 # v6.1.2
         with: { role-to-assume: "${{ vars.AWS_BUDGET_PRODUCTION_DEPLOY_ROLE_ARN }}", aws-region: ap-northeast-2, role-duration-seconds: 10800, unset-current-credentials: true }
-      - name: Run RTMS catch-up and record market-news bootstrap skipped
+      - name: Run RTMS catch-up when requested
         env:
           RELEASE_TAG: "${{ inputs.release_tag }}"
           RELEASE_SHA: "${{ inputs.release_sha }}"
@@ -734,92 +686,47 @@ jobs:
           cluster="$(jq -er '.ecs_cluster_name.value' deployment-evidence/rollout-outputs.json)"
           tasks="$(jq -ec '.one_shot_task_definition_arns.value' deployment-evidence/rollout-outputs.json)"
           started_by="budget-${GITHUB_RUN_ID}"
-          reuse_rtms_catchup=false
-          if [[ "${RTMS_CATCHUP}" != run ]]; then
-            reuse_rtms_catchup=skipped
-            rtms_id="$(tr 'A-F' 'a-f' </proc/sys/kernel/random/uuid)"
-            rtms_repeat_id="$(tr 'A-F' 'a-f' </proc/sys/kernel/random/uuid)"
-          elif [[ -n "${RTMS_CATCHUP_EXECUTION_IDS}" ]]; then
-            reuse_rtms_catchup=true
-            rtms_id="${RTMS_CATCHUP_EXECUTION_IDS%%,*}"
-            rtms_repeat_id="${RTMS_CATCHUP_EXECUTION_IDS##*,}"
-          else
-            if [[ -n "${RTMS_RESUME_REQUEST_ID}" ]]; then
-              rtms_id="${RTMS_RESUME_REQUEST_ID}"
-            else
-              rtms_id="$(tr 'A-F' 'a-f' </proc/sys/kernel/random/uuid)"
-            fi
-            rtms_repeat_id="$(tr 'A-F' 'a-f' </proc/sys/kernel/random/uuid)"
-            infra/deploy/run-budget-rtms-catchup.sh "${cluster}" \
-              "$(jq -er '.["rtms-daily-refresh"]' <<<"${tasks}")" "${started_by}" "${rtms_id}" "${rtms_repeat_id}"
-          fi
-          jq -n --arg reused "${reuse_rtms_catchup}" '{rtms_catchup_source:$reused}' \
-            >deployment-evidence/rtms-catchup-source.json
-          bootstrap_id="$(tr 'A-F' 'a-f' </proc/sys/kernel/random/uuid)"
-          review_id="$(tr 'A-F' 'a-f' </proc/sys/kernel/random/uuid)"
-          audit_args="$(jq -cn --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" \
-            --arg first "${rtms_id}" --arg repeat "${rtms_repeat_id}" --arg bootstrap "${bootstrap_id}" --arg review "${review_id}" \
-            '[$tag,$sha,$first,$repeat,$bootstrap,$review]')"
           if [[ "${RTMS_CATCHUP}" == run ]]; then
+            if [[ -n "${RTMS_CATCHUP_EXECUTION_IDS}" ]]; then
+              rtms_id="${RTMS_CATCHUP_EXECUTION_IDS%%,*}"
+              rtms_repeat_id="${RTMS_CATCHUP_EXECUTION_IDS##*,}"
+            else
+              rtms_id="${RTMS_RESUME_REQUEST_ID:-$(tr 'A-F' 'a-f' </proc/sys/kernel/random/uuid)}"
+              rtms_repeat_id="$(tr 'A-F' 'a-f' </proc/sys/kernel/random/uuid)"
+              infra/deploy/run-budget-rtms-catchup.sh "${cluster}" \
+                "$(jq -er '.["rtms-daily-refresh"]' <<<"${tasks}")" "${started_by}" "${rtms_id}" "${rtms_repeat_id}"
+            fi
+            audit_args="$(jq -cn --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" \
+              --arg first "${rtms_id}" --arg repeat "${rtms_repeat_id}" '[$tag,$sha,$first,$repeat]')"
             infra/deploy/run-budget-ecs-task.sh "${cluster}" "$(jq -er '.["runtime-feature-audit"]' <<<"${tasks}")" \
               "${started_by}" "${audit_args}" >/dev/null
-          fi
-          bucket="$(jq -er '.backup_bucket_name.value' deployment-evidence/rollout-outputs.json)"
-          mkdir -p deployment-evidence/runtime-audit
-          required_audits=()
-          if [[ "${RTMS_CATCHUP}" == run ]]; then
-            required_audits+=(rtms-catchup)
-          fi
-          for name in "${required_audits[@]}"; do
-            aws s3 cp "s3://${bucket}/deployment-evidence/runtime-audit/${RELEASE_TAG}/${name}.json" \
-              "deployment-evidence/runtime-audit/${name}.json" --only-show-errors
+            bucket="$(jq -er '.backup_bucket_name.value' deployment-evidence/rollout-outputs.json)"
+            aws s3 cp "s3://${bucket}/deployment-evidence/runtime-audit/${RELEASE_TAG}/rtms-catchup.json" \
+              deployment-evidence/rtms-catchup.json --only-show-errors
             jq -e --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" \
               '.status == "pass" and .release_tag == $tag and .commit_sha == $sha and .redactions_applied == true' \
-              "deployment-evidence/runtime-audit/${name}.json" >/dev/null
-            cp "deployment-evidence/runtime-audit/${name}.json" "deployment-evidence/${name}.json"
-          done
-          if [[ "${RTMS_CATCHUP}" != run ]]; then
-            jq -n --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-              '{status:"skipped",release_tag:$tag,commit_sha:$sha,created_at:$created_at,
-                skipped_reason:"operator disabled the RTMS catch-up audit for this rollout",
-                checks:{catchup_executed:false},redactions_applied:true}' \
-              >deployment-evidence/rtms-catchup.json
+              deployment-evidence/rtms-catchup.json >/dev/null
+          else
+            echo '상태: skipped - 이번 배포의 RTMS catch-up은 실행하지 않습니다.'
           fi
-          jq -n --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{status:"skipped",release_tag:$tag,commit_sha:$sha,created_at:$created_at,
-              reason:"market-news collection is disabled during RTMS production stabilization",
-              checks:{bootstrap_executed:false,schedules_enabled:false},redactions_applied:true}' \
-            >deployment-evidence/news-bootstrap.json
       - uses: aws-actions/configure-aws-credentials@acca2b1b2070338fb9fd1ca27ecee81d687e58e5 # v6.1.2
         with: { role-to-assume: "${{ vars.AWS_BUDGET_PRODUCTION_APPLY_ROLE_ARN }}", aws-region: ap-northeast-2, unset-current-credentials: true }
       - name: Roll ML then application services in dependency order
-        env:
-          RELEASE_TAG: "${{ inputs.release_tag }}"
-          RELEASE_SHA: "${{ inputs.release_sha }}"
         run: |
           set -Eeuo pipefail
           cluster="$(jq -er '.ecs_cluster_name.value' deployment-evidence/rollout-outputs.json)"
           task_definitions="$(jq -ec '.application_task_definition_arns.value' deployment-evidence/rollout-outputs.json)"
           live_desired="$(jq -ec '.desired_counts' deployment-evidence/live-application-service-pins.json)"
-          rolled='[]'
-          rolled='[{"name":"ml","stable":true}]'
           for service in property-api user-api ai chat-bff admin-api admin-gateway; do
             task_definition="$(jq -er --arg service "${service}" '.[$service]' <<<"${task_definitions}")"
             desired="$(jq -er --arg service "${service}" '.[$service]' <<<"${live_desired}")"
             aws ecs update-service --cluster "${cluster}" --service "${service}" \
               --task-definition "${task_definition}" --desired-count "${desired}" --force-new-deployment >/dev/null
             aws ecs wait services-stable --cluster "${cluster}" --services "${service}"
-            rolled="$(jq --arg service "${service}" '. + [{name:$service,stable:true}]' <<<"${rolled}")"
           done
-          jq -n --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --argjson services "${rolled}" '{status:"partial",release_tag:$tag,commit_sha:$sha,created_at:$created_at,
-              checks:{backend_services_stable:true},redactions_applied:true,services:$services}' >deployment-evidence/service-rollout.json
       - uses: aws-actions/configure-aws-credentials@acca2b1b2070338fb9fd1ca27ecee81d687e58e5 # v6.1.2
         with: { role-to-assume: "${{ vars.AWS_BUDGET_PRODUCTION_DEPLOY_ROLE_ARN }}", aws-region: ap-northeast-2, unset-current-credentials: true }
       - name: Verify synthetic OAuth redirect contracts without provider login
-        env:
-          RELEASE_TAG: "${{ inputs.release_tag }}"
-          RELEASE_SHA: "${{ inputs.release_sha }}"
         run: |
           set -Eeuo pipefail
           work="$(mktemp -d)"; trap 'find "${work}" -depth -delete' EXIT
@@ -840,12 +747,6 @@ jobs:
               "https://homesearch.world/login/oauth2/code/${provider}")"
             [[ "${callback_status}" =~ ^4[0-9]{2}$ ]]
           done
-          jq -n --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{status:"skipped",reason:"routine rollout excludes live provider login acceptance",
-              release_tag:$tag,commit_sha:$sha,created_at:$created_at,syntheticContractPassed:true,
-              checks:{providers:["google","kakao","naver"],redirects_passed:true,
-                invalid_callbacks_controlled:true},redactions_applied:true}' \
-            >deployment-evidence/oauth-smoke.json
       - name: Smoke backend search before public gateway
         run: |
           set -Eeuo pipefail
@@ -866,10 +767,7 @@ jobs:
           post_concurrency_code="$(curl --silent --show-error --get --output /dev/null --write-out '%{http_code}' \
             --data-urlencode 'q=마포' https://homesearch.world/api/v1/search/complexes)"
           [[ "${post_concurrency_code}" == 200 ]]
-          jq -n --argjson code "${code}" --argjson elapsed "${elapsed}" \
-            '{status:"pass",http_status:$code,elapsed_seconds:$elapsed,response_is_array:true,
-              concurrent_requests:20,concurrent_5xx:0,post_concurrency_search_passed:true}' \
-            >deployment-evidence/backend-search-smoke.json
+          printf '상태: Pass - 검색 HTTP %s, 응답 시간 %s초\n' "${code}" "${elapsed}"
       - uses: aws-actions/configure-aws-credentials@acca2b1b2070338fb9fd1ca27ecee81d687e58e5 # v6.1.2
         with: { role-to-assume: "${{ vars.AWS_BUDGET_PRODUCTION_APPLY_ROLE_ARN }}", aws-region: ap-northeast-2, unset-current-credentials: true }
       - name: Replace public gateway after backend smoke
@@ -882,15 +780,9 @@ jobs:
           aws ecs update-service --cluster "${cluster}" --service "${service}" \
             --task-definition "${task_definition}" --desired-count "${desired}" --force-new-deployment >/dev/null
           aws ecs wait services-stable --cluster "${cluster}" --services "${service}"
-          jq '.status="pass" | .services += [{name:"public-gateway",stable:true}]
-            | .order=["ml","property-api","user-api","ai","chat-bff","admin-api","admin-gateway","public-gateway"]' \
-            deployment-evidence/service-rollout.json >deployment-evidence/service-rollout.next.json
-          mv deployment-evidence/service-rollout.next.json deployment-evidence/service-rollout.json
       - name: Reconcile Terraform state and require zero drift
         env:
           RTMS_CATCHUP: "${{ inputs.rtms_catchup }}"
-          RELEASE_TAG: "${{ inputs.release_tag }}"
-          RELEASE_SHA: "${{ inputs.release_sha }}"
         run: |
           set -Eeuo pipefail
           export TF_VAR_market_news_schedules_enabled=false
@@ -947,8 +839,6 @@ jobs:
             final_platform="$(jq --arg service "${service}" --arg image "${image}" '. + {($service):$image}' <<<"${final_platform}")"
           done
           jq -e --argjson final "${final_platform}" '.platform_image_uris == $final' deployment-evidence/live-platform-images.json >/dev/null
-          jq -n '{platform_unchanged:true,platform_task_definitions_unchanged:true,dns_plan_unchanged:true}' \
-            >deployment-evidence/final-invariants.json
           rtms_schedule="$(aws scheduler get-schedule --name home-search-budget-production-rtms-daily-refresh \
             --group-name home-search-budget-production-data-refresh --output json)"
           jq -e '.State == "ENABLED" and .ScheduleExpression == "cron(30 4 * * ? *)"
@@ -966,12 +856,6 @@ jobs:
             news_states="$(jq --arg state "${state}" '. + [$state]' <<<"${news_states}")"
           done
           jq -e 'length == 4 and all(.[]; . == "DISABLED")' <<<"${news_states}" >/dev/null
-          jq -n --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg task_definition "${scheduled_rtms}" '{status:"pass",release_tag:$tag,commit_sha:$sha,created_at:$created_at,
-              checks:{scheduler_state:"ENABLED",schedule_expression:"cron(30 4 * * ? *)",timezone:"Asia/Seoul",
-                delivery_retry_attempts:0,target_type:"StepFunctions",immutable_task_definition:$task_definition,
-                market_news_schedule_count:4,market_news_schedules_disabled:true},redactions_applied:true}' \
-            >deployment-evidence/rtms-schedule.json
       - name: Smoke current homesearch.world DNS without mutation
         run: |
           set -Eeuo pipefail
@@ -980,13 +864,8 @@ jobs:
             --data-urlencode 'q=마포래미안푸르지오' https://homesearch.world/api/v1/search/complexes)"
           read -r code elapsed <<<"${result}"
           [[ "${code}" == 200 ]] && jq -e 'type == "array"' "${body}" >/dev/null
-          jq -n --argjson code "${code}" --argjson elapsed "${elapsed}" \
-            '{status:"pass",http_status:$code,elapsed_seconds:$elapsed,response_is_array:true,dns_mutated:false}' \
-            >deployment-evidence/public-search-smoke.json
+          printf '상태: Pass - 검색 HTTP %s, 응답 시간 %s초\n' "${code}" "${elapsed}"
       - name: Verify integrated news insight prediction and search
-        env:
-          RELEASE_TAG: "${{ inputs.release_tag }}"
-          RELEASE_SHA: "${{ inputs.release_sha }}"
         run: |
           set -Eeuo pipefail
           work="$(mktemp -d)"; trap 'find "${work}" -depth -delete' EXIT
@@ -1019,12 +898,6 @@ jobs:
             sleep 5
           done
           [[ "${prediction_ready}" == true ]]
-          jq -e '.platform_unchanged == true and .dns_plan_unchanged == true' deployment-evidence/final-invariants.json >/dev/null
-          jq -n --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{status:"pass",release_tag:$tag,commit_sha:$sha,created_at:$created_at,checks:{news_contract_passed:true,
-              insight_passed:true,prediction_ready:true,oauth_synthetic_contract_passed:true,search_exact_passed:true,
-              search_prefix_passed:true,concurrent_requests:20,concurrent_5xx:0,api_contract_compatible:true,
-              platform_unchanged:true},redactions_applied:true}' >deployment-evidence/feature-smoke.json
       - uses: aws-actions/configure-aws-credentials@acca2b1b2070338fb9fd1ca27ecee81d687e58e5 # v6.1.2
         with: { role-to-assume: "${{ vars.AWS_BUDGET_PRODUCTION_DEPLOY_ROLE_ARN }}", aws-region: ap-northeast-2, unset-current-credentials: true }
       - name: Observe 15 minute hard gate
@@ -1077,7 +950,7 @@ jobs:
           cluster="$(jq -er '.ecs_cluster_name.value' deployment-evidence/rollout-outputs.json)"
           services=(admin-api admin-gateway ai chat-bff ml property-api public-gateway user-api)
           service_state="$(aws ecs describe-services --cluster "${cluster}" --services "${services[@]}" --output json)"
-          readiness_failures="$(jq '[.failures | length,
+          readiness_failures="$(jq '[(.failures | length),
             ([.services[] | select(.pendingCount != 0 or .runningCount != .desiredCount)] | length)] | add' <<<"${service_state}")"
           stopped_arns="$(aws ecs list-tasks --cluster "${cluster}" --desired-status STOPPED --max-results 100 --output json)"
           stopped_task_failures=0
@@ -1097,34 +970,32 @@ jobs:
           jq -e --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" \
             '.release_tag == $tag and .commit_sha == $sha and .redactions_applied == true' \
             deployment-evidence/runtime-log-audit.json >/dev/null
-          secret_exposure_findings="$(jq -er '.checks.secret_exposure_findings' deployment-evidence/runtime-log-audit.json)"
-          statement_timeouts="$(jq -er '.checks.statement_timeouts' deployment-evidence/runtime-log-audit.json)"
-          jq -n --arg tag "${RELEASE_TAG}" --arg sha "${RELEASE_SHA}" --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --argjson duration "${duration}" --argjson count "$(jq 'length' <<<"${samples}")" \
-            --argjson errors "${public_5xx}" --argjson http_failures "${http_failures}" --argjson crashes "${stopped_task_failures}" \
-            --argjson readiness "${readiness_failures}" --argjson exposures "${secret_exposure_findings}" \
-            --argjson timeouts "${statement_timeouts}" --argjson exact "${exact_p95}" --argjson prefix "${prefix_p95}" \
-            --argjson cpu "${cpu}" --argjson memory "${memory}" \
-            '{status:(if $duration >= 15 and $count >= 15 and $http_failures == 0 and $crashes == 0 and $readiness == 0
-                and $exposures == 0 and $timeouts == 0 then "pass" else "fail" end),
-              release_tag:$tag,commit_sha:$sha,created_at:$created_at,duration_minutes:$duration,samples:$count,
-              checks:{hard_gate_minutes:15,public_5xx:$errors,task_crashes:$crashes,readiness_failures:$readiness,
-                http_failures:$http_failures,secret_exposure_findings:$exposures,platform_changes:0},
-              exact_p95_seconds:$exact,prefix_p95_seconds:$prefix,cpu_max_percent:$cpu,memory_max_percent:$memory,
-              hikari_max_connections:8,statement_timeouts:$timeouts,p95_and_resources_are_observation_only:true,redactions_applied:true}' \
-            >deployment-evidence/observation.json
-          jq -e '.status == "pass" and .duration_minutes >= 15 and .samples >= 15 and .checks.http_failures == 0 and .checks.public_5xx == 0
-            and .checks.task_crashes == 0 and .checks.readiness_failures == 0
-            and .checks.secret_exposure_findings == 0 and .statement_timeouts == 0' deployment-evidence/observation.json >/dev/null
-      - name: Build BUDGET_PRODUCTION_INCREMENTAL_READY.json
-        env: { SECURITY_AUDIT_RESULT: "${{ inputs.security_audit_result }}" }
+          secret_exposure_findings="$(jq -er '.checks.secret_exposure_findings | select(type == "number" and . >= 0)' deployment-evidence/runtime-log-audit.json)"
+          statement_timeouts="$(jq -er '.checks.statement_timeouts | select(type == "number" and . >= 0)' deployment-evidence/runtime-log-audit.json)"
+          sample_count="$(jq 'length' <<<"${samples}")"
+          printf '관측: minutes=%s samples=%s exact_p95=%s prefix_p95=%s cpu_max=%s memory_max=%s\n' \
+            "${duration}" "${sample_count}" "${exact_p95}" "${prefix_p95}" "${cpu}" "${memory}"
+          printf '실패 횟수: http=%s public_5xx=%s task_crashes=%s readiness=%s secret_exposure=%s statement_timeouts=%s\n' \
+            "${http_failures}" "${public_5xx}" "${stopped_task_failures}" "${readiness_failures}" "${secret_exposure_findings}" "${statement_timeouts}"
+          [[ "${duration}" -ge 15 && "${sample_count}" -ge 15 ]]
+          [[ "${http_failures}" == 0 && "${public_5xx}" == 0 && "${stopped_task_failures}" == 0 ]]
+          [[ "${readiness_failures}" == 0 && "${secret_exposure_findings}" == 0 && "${statement_timeouts}" == 0 ]]
+      - name: Check rollout artifacts for secret exposure
+        id: artifact_scan
+        if: always()
         run: |
           set -Eeuo pipefail
-          bash infra/deploy/build-budget-production-incremental-ready-evidence.sh deployment-evidence \
-            deployment-evidence/BUDGET_PRODUCTION_INCREMENTAL_READY.json
+          [[ -d deployment-evidence ]]
+          scan_status=0
+          grep -R -a -E -i -q 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{20,}|(access|refresh)[_-]?token[" ]*[:=][" ]*[A-Za-z0-9._-]{16,}' \
+            deployment-evidence || scan_status=$?
+          if [[ "${scan_status}" != 1 ]]; then
+            echo '상태: Fail - 배포 파일의 비밀값 검사가 통과하지 않아 업로드를 중단합니다.' >&2
+            exit 1
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with: { name: "BUDGET_PRODUCTION_INCREMENTAL_READY-${{ inputs.release_tag }}", path: deployment-evidence/, if-no-files-found: error, retention-days: 365, overwrite: true }
+        if: always() && steps.artifact_scan.outcome == 'success'
+        with: { name: "budget-production-incremental-result-${{ inputs.release_tag }}", path: deployment-evidence/, if-no-files-found: error, retention-days: 365, overwrite: true }
 
   rollback:
     name: budget-production-incremental-rollback

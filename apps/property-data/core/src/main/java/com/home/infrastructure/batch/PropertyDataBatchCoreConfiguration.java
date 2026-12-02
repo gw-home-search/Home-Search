@@ -25,7 +25,6 @@ import com.home.application.ingest.trade.TradeIngestItemProcessor;
 import com.home.application.insight.collection.RtmsCollectionExecutionService;
 import com.home.application.insight.generation.MarketInsightDailyBuildService;
 import com.home.application.insight.generation.MarketInsightRolling7dBuildService;
-import com.home.application.insight.generation.MarketInsightWeeklyBuildService;
 import com.home.application.map.MapMarkerProjectionRefreshService;
 import com.home.application.region.RegionUnitCntSynchronizationService;
 import com.home.infrastructure.event.PropertyEventRelayConfiguration;
@@ -74,7 +73,6 @@ import org.springframework.stereotype.Repository;
                             RtmsCollectionExecutionService.class,
                             MarketInsightDailyBuildService.class,
                             MarketInsightRolling7dBuildService.class,
-                            MarketInsightWeeklyBuildService.class,
                             MapMarkerProjectionRefreshService.class,
                             RegionUnitCntSynchronizationService.class
                         }))

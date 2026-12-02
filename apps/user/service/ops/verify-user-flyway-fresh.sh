@@ -6,13 +6,11 @@ readonly SUFFIX="${PPID}-$$"
 readonly NETWORK="home-search-user-flyway-${SUFFIX}"
 readonly DATABASE_CONTAINER="home-search-user-flyway-db-${SUFFIX}"
 readonly PASSWORD="flyway-smoke-only"
-readonly EVIDENCE_FILE="${TMPDIR:-/tmp}/home-search-user-flyway-${SUFFIX}.evidence"
 
 cleanup() {
     docker stop "${DATABASE_CONTAINER}" >/dev/null 2>&1 || true
     docker rm "${DATABASE_CONTAINER}" >/dev/null 2>&1 || true
     docker network rm "${NETWORK}" >/dev/null 2>&1 || true
-    unlink "${EVIDENCE_FILE}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -40,12 +38,10 @@ docker exec "${DATABASE_CONTAINER}" psql -U postgres -d home_search_user -v ON_E
     -c "CREATE ROLE home_search_user_runtime LOGIN PASSWORD 'runtime-smoke-only'" \
     -c 'ALTER DATABASE home_search_user OWNER TO home_search_user_migrator' >/dev/null
 
-: > "${EVIDENCE_FILE}"
 export USER_MIGRATOR_JDBC_URL="jdbc:postgresql://${DATABASE_CONTAINER}:5432/home_search_user"
 export USER_MIGRATOR_DB_USERNAME=home_search_user_migrator
 export USER_MIGRATOR_DB_PASSWORD="${PASSWORD}"
 export MIGRATION_DOCKER_NETWORK="${NETWORK}"
-export MIGRATION_EVIDENCE_FILE="${EVIDENCE_FILE}"
 
 "${SERVICE_ROOT}/ops/user-deployment-preflight.sh" before 6
 "${SERVICE_ROOT}/ops/user-flyway.sh" migrate 6 >/dev/null

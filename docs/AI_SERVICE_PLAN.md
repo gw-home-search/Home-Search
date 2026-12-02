@@ -238,7 +238,7 @@ Compose config 검증은 root `AGENTS.md`에 정의된 validation-only password�
 
 ## 전체 인수 기준
 
-- 골든 질문 수치가 DB 또는 active snapshot과 일치한다.
+- 회귀 검증의 답변 수치가 DB 또는 active snapshot과 일치한다.
 - 모든 사실 문장이 유효한 fact ID와 citation을 가진다.
 - 제공되지 않은 수치·시설·정비사업 단계 생성은 응답을 차단한다.
 - stale/failed dataset의 Capability는 자동 비활성화된다.

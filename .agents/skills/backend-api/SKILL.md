@@ -42,7 +42,7 @@ Use focused checks when needed during iteration. Run
 `cd apps/property-data && ./gradlew backendQualityCheck` once on the final
 application changes, then reuse the result until a related edit invalidates it.
 `test` alone skips persistence integration tests. Documentation/tooling-only
-changes use the checks selected by `.codex/harness/verification_policy.py`.
+changes use the relevant tooling checks in `docs/AGENT_WORKFLOW.md`.
 
 For changed ingest transactions, verify failed finalization rolls back evidence
 and normalized writes while the committed raw `RECEIVED` receipt survives.

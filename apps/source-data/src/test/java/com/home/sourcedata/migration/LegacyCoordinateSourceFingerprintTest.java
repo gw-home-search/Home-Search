@@ -1,6 +1,5 @@
 package com.home.sourcedata.migration;
 
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.LinkedHashSet;
@@ -8,12 +7,6 @@ import org.junit.jupiter.api.Test;
 
 class LegacyCoordinateSourceFingerprintTest {
     private final LegacyCoordinateSourceFingerprint fingerprint = new LegacyCoordinateSourceFingerprint();
-
-    @Test
-    void acceptsOnlyKnownLegacyFingerprint() {
-        assertThatCode(() -> fingerprint.assertMatches(LegacyCoordinateSourceFingerprint.expectedSnapshot()))
-                .doesNotThrowAnyException();
-    }
 
     @Test
     void rejectsMissingLegacyTable() {

@@ -8,8 +8,8 @@ description: Home Search security specialist skill for secure-by-default guidanc
 
 Use this skill whenever work touches a security surface or the user asks for a
 security review, audit, vulnerability check, or threat model. It is a
-checkpoint skill in execute and gate flows: a completion claim for production
-code changes must include an explicit `security-audit: 지적사항` evidence line.
+review for affected production boundaries. Record the result in the PR's
+`보안 영향` section; routine conversation updates need no fixed evidence template.
 
 Read `docs/AGENT_WORKFLOW.md` for current service ownership, approved scope,
 verification selection, and local alternatives when an agent is unavailable.
@@ -103,9 +103,9 @@ a CWE id when applicable.
 
 1. Secure-by-default: while implementing, apply the checklists below as
    defaults and flag deviations inline. No long report is required, but
-   production completion still requires the security evidence line and scope.
-2. Diff security review: review only the changed surface, findings-first, and
-   end with the evidence line from Output Format.
+   record the security result and scope in the PR.
+2. Diff security review: review only the changed surface and report confirmed
+   findings and material gaps. Use the evidence line when writing the PR.
 3. Full audit: sweep the requested scope and produce a prioritized report with
    an executive summary, numbered findings, severity sections, and file:line
    evidence. Write a report file only when the user names a path; default is
@@ -114,7 +114,7 @@ a CWE id when applicable.
    capabilities and explicit non-capabilities, abuse paths, and mitigations.
    Anchor every claim to repository evidence and state assumptions. Confirm
    assumptions with the user before final likelihood × impact ranking; if no
-   interactive user is available (autonomous or harness run), state the
+   interactive user is available, state the
    assumptions explicitly and give a conditional ranking instead of blocking.
 
 ## Project Security Model
@@ -196,17 +196,13 @@ that discovered it.
 
 ## Output Format
 
-Findings first, Korean-first labels, numbered IDs (S1, S2, ...):
+Report confirmed findings first in Korean: severity, location, exploit path,
+impact, and fix. Mention material verification gaps. If there are no findings,
+state the inspected scope briefly; omit empty report sections.
 
-- 지적사항: each finding has severity 치명(Critical)/높음(High)/중간(Medium)/
-  낮음(Low), file:line, optional CWE id, problem, exploit path with impact, the
-  required fix, and a fix-verification step (how to confirm the fix closes it).
-- Close with 검증 근거 확인, 검증 공백, and 잔여 위험.
-- If 지적사항 = none, attach a one-line `검증 범위` stating what was inspected.
-- Always end with the machine-checked evidence line, exactly one of:
-  `security-audit: 지적사항 = none` or `security-audit: 지적사항 = listed`.
-- In PR bodies, fill the `## 보안 영향` section with `보안 영향:` plus the
-  evidence line above.
+In PR bodies, describe the security impact and scope under `## 보안 영향` and
+record `security-audit: 지적사항 = none` or `security-audit: 지적사항 = listed`.
+Keep detailed audit reports for an explicit audit request.
 
 ## Overrides
 

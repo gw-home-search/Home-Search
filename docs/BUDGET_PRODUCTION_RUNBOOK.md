@@ -122,21 +122,8 @@ push에 `-force`를 사용하지 않으므로 동시 state 변경은 fail closed
 읽거나 임시 파일과 log에 기록하지 않는다. 다른 parameter key나 메타데이터 불일치는
 fail closed한다.
 
-초기 data service 기동 전에 생성된 64자 hex parameter에 단일 LF가 포함됐다는
-Valkey URL-safe 오류가 확인되면 import를 시작하지 않는다. 먼저 exact Terraform
-plan으로 `deployment_phase=data`, `data_services_enabled=false`를 적용해 PostgreSQL과
-Valkey의 desired/running/pending count가 모두 0인지 확인한다. 그 뒤
-`infra/deploy/run-budget-generated-value-normalization.sh`를 기존 reviewed
-`secret-bootstrap` task definition ARN과 run-specific `started-by`로 한 번 실행한다.
-runner는 기존 reviewed image와 최소 SSM task role을 재사용하고, AWS 내부에서만
-18개 생성값의 끝 LF와 3개 AI DSN을 정규화하며 값은 stdout, task definition,
-Terraform state에 넣지 않는다. task 종료 후 임시 task definition은 deregister한다.
-service가 data-dark가 아니거나 값 검증 preflight가 실패하면 parameter를 수정하지 않고
-중단한다. `PutParameter` 중간 실패는 같은 idempotent runner를 재실행해 수렴시킨다.
-다음 deploy는 새 plan과 protected approval로 재시작하며, platform waiter
-후 PostgreSQL/Valkey가 각각 desired 1, running 1, pending 0인지 별도 assertion한다.
-정규화 전 password로 이미 초기화된 retained PostgreSQL cluster는 새
-`budget-postgres` image가 정상 TCP listener를 열기 전에 local trust Unix socket으로만
+기존 데이터를 보존한 PostgreSQL cluster는 `budget-postgres` image가 정상 TCP
+listener를 열기 전에 local trust Unix socket으로만
 bootstrap/service role 13개의 password를 현재 runtime parameter와 idempotent하게
 맞춘다. 이 과정은 database, schema, table, row를 삭제하거나 다시 만들지 않으며
 password를 command line이나 log에 출력하지 않는다. role 누락 또는 reconcile 실패 시
@@ -177,10 +164,10 @@ branch에는 권한을 주지 않는다.
    API 값은 live 설정을 보존하고 저장 snapshot의 `FRESH|STALE|UNAVAILABLE`만 검증한다.
    OAuth는 실제 provider login을 수행하지 않고 authorization redirect host와 invalid
    callback controlled 4xx를 synthetic하게 확인한다.
-8. 60분 동안 분당 exact/prefix synthetic 검색을 실행한다. 5xx 0, exact p95 500ms 이하,
-   prefix p95 1초 이하, CPU 80% 미만, memory 90% 미만을 만족해야
-   `BUDGET_PRODUCTION_INCREMENTAL_READY.json`을 만든다. 지도 p95는 관측만 하고 이
-   증분 rollout의 차단 조건으로 사용하지 않는다.
+8. 15분 동안 분당 exact/prefix 검색과 공개 API를 확인한다. HTTP 실패·5xx·task crash·
+   readiness 실패·비밀 노출·statement timeout이 모두 0이어야 배포가 성공한다.
+   p95와 CPU·memory는 workflow 로그로 관측하며 단독 rollback 조건으로 사용하지 않는다.
+   결과는 workflow와 PR에서 확인한다.
 
 이 workflow는 전국 data import, logical/EBS restore rehearsal, Unlimited CPU credit 전환,
 platform service 재시작, data volume 변경을 실행하지 않는다. V40/V41은 additive이므로

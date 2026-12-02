@@ -255,7 +255,9 @@ the all-time maximum after that comparability gate passes.
 The job does not schedule work in the API runtime and does
 not make map/search/detail repositories depend on snapshot state.
 A rejected daily insight result fails the batch step, so the rolling step never
-runs after an incomplete daily publication.
+runs after an incomplete daily publication. The calendar-week generation and read
+pipeline has been retired; the public `/weekly` route reads rolling snapshots.
+Historical `WEEKLY` snapshots and their V18 execution lineage remain intact.
 
 User-service keeps subscription/inbox/delivery domain and persistence in
 `core`, authenticated subscription/inbox HTTP in `app`, and delivery execution

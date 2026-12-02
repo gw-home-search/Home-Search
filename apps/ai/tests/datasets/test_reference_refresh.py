@@ -2,22 +2,32 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import pytest
+
 from ai_service.datasets import reference_refresh
-from ai_service.datasets.reference_refresh import _SOURCE_DEFINITIONS, run
-from ai_service.datasets.school_location_ingest import SchoolLocationIngestReport
+from ai_service.datasets.reference_refresh import run
+from ai_service.datasets.models import IngestReport
 from tests.datasets.test_school_location_ingest import _result
 
 
-def test_pending_source_fails_configuration_before_collector(capsys) -> None:
+def test_pending_source_fails_configuration_before_collector(monkeypatch, capsys) -> None:
+    class Catalog:
+        source_ids = ("retail.large-store",)
+
+        def approved(self, _source_id):
+            raise reference_refresh.LicenseNotApprovedError("license pending")
+
+    monkeypatch.setattr(reference_refresh, "load_reference_source_catalog", lambda _path: Catalog())
     called = False
 
-    def school_refresh(_environment):
+    def refresh(_environment):
         nonlocal called
         called = True
         raise AssertionError
 
     exit_code = run(
-        ["--source", "retail.large-store"], {}, school_refresh=school_refresh
+        ["--source", "retail.large-store"], {},
+        refreshers={"retail.large-store": refresh},
     )
 
     output = capsys.readouterr().out
@@ -31,9 +41,9 @@ def test_school_source_uses_wrapper_and_prints_bounded_report(capsys) -> None:
     exit_code = run(
         ["--source", "edu.school-location"],
         {},
-        school_refresh=lambda _environment: SchoolLocationIngestReport(
+        refreshers={"edu.school-location": lambda _environment: IngestReport(
             result=_result(), page_count=17, raw_row_count=17
-        ),
+        )},
     )
 
     output = capsys.readouterr().out
@@ -50,84 +60,87 @@ def test_priority_family_continues_after_each_unready_source(capsys) -> None:
     exit_code = run(
         ["--family", "priority"],
         {},
-        school_refresh=lambda _environment: SchoolLocationIngestReport(
+        refreshers={"edu.school-location": lambda _environment: IngestReport(
             result=_result(), page_count=17, raw_row_count=17
-        ),
+        )},
     )
 
     output = capsys.readouterr().out
     assert exit_code == 2
-    assert output.count("sourceId:") == 5
-    assert "sourceId: edu.academy-registry" in output
-    assert "sourceId: place.sbiz-academy" in output
-    assert "sourceId: transport.rail-station" in output
+    assert [line for line in output.splitlines() if line.startswith("sourceId:")] == [
+        "sourceId: edu.school-location",
+        "sourceId: edu.academy-registry",
+        "sourceId: place.sbiz-academy",
+        "sourceId: retail.large-store",
+        "sourceId: transport.rail-station",
+    ]
 
 
-def test_school_refresher_receives_only_its_required_secret_and_shared_runtime(capsys) -> None:
+@pytest.mark.parametrize(
+    ("source_id", "source_environment"),
+    [
+        ("edu.school-location", {"HOME_AI_DATA_GO_KR_SERVICE_KEY": "data-key"}),
+        ("edu.academy-registry", {"HOME_AI_NEIS_SERVICE_KEY": "neis-key"}),
+        ("place.sbiz-academy", {"HOME_AI_DATA_GO_KR_SERVICE_KEY": "data-key"}),
+        ("retail.large-store", {}),
+        ("transport.rail-station", {}),
+        ("childcare.center", {
+            "HOME_AI_CHILDCARE_SERVICE_KEY": "childcare-key",
+            "HOME_AI_CHILDCARE_REGION_CODES": "11680,11710",
+        }),
+    ],
+)
+def test_refresher_receives_only_its_environment(source_id, source_environment, monkeypatch) -> None:
+    class Catalog:
+        source_ids = (source_id,)
+
+        def approved(self, _source_id):
+            return object()
+
+    monkeypatch.setattr(reference_refresh, "load_reference_source_catalog", lambda _path: Catalog())
     received = {}
 
-    def school_refresh(environment):
+    def refresh(environment):
         received.update(environment)
-        return SchoolLocationIngestReport(result=_result(), page_count=17, raw_row_count=17)
+        return IngestReport(result=replace(_result(), source_id=source_id), page_count=17, raw_row_count=17)
 
     exit_code = run(
-        ["--source", "edu.school-location"],
+        ["--source", source_id],
         {
-            "HOME_AI_DATA_GO_KR_SERVICE_KEY": "school-key",
-            "HOME_AI_NEIS_SERVICE_KEY": "must-not-leak",
+            "HOME_AI_DATA_GO_KR_SERVICE_KEY": "data-key",
+            "HOME_AI_NEIS_SERVICE_KEY": "neis-key",
+            "HOME_AI_CHILDCARE_SERVICE_KEY": "childcare-key",
+            "HOME_AI_CHILDCARE_REGION_CODES": "11680,11710",
             "UNRELATED_SECRET": "must-not-leak",
-            "HOME_AI_IMPORTER_DSN": "fixture-dsn",
+            "HOME_AI_IMPORTER_DSN": "dsn",
         },
-        school_refresh=school_refresh,
+        refreshers={source_id: refresh},
     )
 
     assert exit_code == 0
-    assert received == {
-        "HOME_AI_DATA_GO_KR_SERVICE_KEY": "school-key",
-        "HOME_AI_IMPORTER_DSN": "fixture-dsn",
-    }
-    assert "상태: Pass" in capsys.readouterr().out
+    assert received == {"HOME_AI_IMPORTER_DSN": "dsn", **source_environment}
 
 
-def test_static_source_composition_matches_fixed_priority_order() -> None:
-    assert tuple(definition.source_id for definition in _SOURCE_DEFINITIONS) == (
-        "edu.school-location",
-        "edu.academy-registry",
-        "place.sbiz-academy",
-        "retail.large-store",
-        "transport.rail-station",
-        "childcare.center",
+def test_monthly_profile_keeps_unimplemented_catalog_sources_and_continues(monkeypatch, capsys) -> None:
+    class Catalog:
+        source_ids = ("not-implemented", "edu.school-location")
+
+        def approved(self, _source_id):
+            return object()
+
+    monkeypatch.setattr(reference_refresh, "load_reference_source_catalog", lambda _path: Catalog())
+    exit_code = run(
+        ["--profile", "monthly"], {},
+        refreshers={"edu.school-location": lambda _environment: IngestReport(_result(), 1, 17)},
     )
 
-
-def test_retail_file_source_receives_no_provider_key() -> None:
-    assert reference_refresh._source_environment(
-        "retail.large-store",
-        {
-            "HOME_AI_DATA_GO_KR_SERVICE_KEY": "data-key",
-            "HOME_AI_NEIS_SERVICE_KEY": "must-not-leak",
-            "HOME_AI_IMPORTER_DSN": "dsn",
-        },
-    ) == {
-        "HOME_AI_IMPORTER_DSN": "dsn",
-    }
-
-
-def test_childcare_source_receives_only_its_dedicated_key_and_region_scope() -> None:
-    assert reference_refresh._source_environment(
-        "childcare.center",
-        {
-            "HOME_AI_CHILDCARE_SERVICE_KEY": "childcare-key",
-            "HOME_AI_CHILDCARE_REGION_CODES": "11680,11710",
-            "HOME_AI_DATA_GO_KR_SERVICE_KEY": "must-not-leak",
-            "HOME_AI_NEIS_SERVICE_KEY": "must-not-leak",
-            "HOME_AI_IMPORTER_DSN": "dsn",
-        },
-    ) == {
-        "HOME_AI_CHILDCARE_SERVICE_KEY": "childcare-key",
-        "HOME_AI_CHILDCARE_REGION_CODES": "11680,11710",
-        "HOME_AI_IMPORTER_DSN": "dsn",
-    }
+    assert exit_code == 2
+    output = capsys.readouterr().out
+    assert [line for line in output.splitlines() if line.startswith("sourceId:")] == [
+        "sourceId: not-implemented", "sourceId: edu.school-location",
+    ]
+    assert "reasonCodes: CONFIGURATION_INVALID" in output
+    assert "상태: Pass" in output
 
 
 def test_approved_neis_source_uses_static_override_and_only_neis_secret(monkeypatch, capsys) -> None:
@@ -143,7 +156,7 @@ def test_approved_neis_source_uses_static_override_and_only_neis_secret(monkeypa
 
     def refresh(environment):
         received.update(environment)
-        return SchoolLocationIngestReport(
+        return IngestReport(
             result=replace(
                 _result(), source_id="edu.academy-registry", source_date=None,
                 observed_at=_result().collected_at, temporal_basis="OBSERVED_AT",

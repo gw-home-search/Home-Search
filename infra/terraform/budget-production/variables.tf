@@ -368,11 +368,11 @@ variable "ai_supervisor_graph_canary_percent" {
 
 variable "property_migration_target" {
   type        = number
-  default     = 41
+  default     = 42
   description = "Exact append-only Property Flyway target approved for the incremental rollout."
   validation {
-    condition     = var.property_migration_target == 41
-    error_message = "property_migration_target is pinned to 41 for this rollout."
+    condition     = var.property_migration_target == 42
+    error_message = "property_migration_target is pinned to 42 for this rollout."
   }
 }
 

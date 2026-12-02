@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 class JdbcTradeMatchEvidenceRepositoryTest extends JdbcPostgresTestSupport {
 
     @Test
-    @DisplayName("trade match evidence는 raw_ingest_id 기준으로 지번/PNU와 후보 정보를 조회한다")
-    void savesAndFindsMatchEvidenceByRawIngestId() {
+    @DisplayName("trade match evidence는 raw_ingest_id와 지번/PNU 및 후보 정보를 저장한다")
+    void preservesMatchEvidenceByRawIngestId() {
         seedComplex();
         Long rawIngestId = seedRawIngest();
         JdbcTradeMatchEvidenceRepository repository = new JdbcTradeMatchEvidenceRepository(jdbcClient);
@@ -40,21 +40,25 @@ class JdbcTradeMatchEvidenceRepositoryTest extends JdbcPostgresTestSupport {
                 List.of(501L),
                 "observed RTMS name differs from master name"));
 
-        var evidence = repository.findByRawIngestId(rawIngestId).orElseThrow();
+        var evidence =
+                jdbcClient.sql("""
+                SELECT *, candidate_complex_ids::text AS candidate_ids
+                FROM trade_match_evidence WHERE raw_ingest_id = :rawIngestId
+                """).param("rawIngestId", rawIngestId).query().singleRow();
 
-        assertThat(evidence.rawIngestId()).isEqualTo(rawIngestId);
-        assertThat(evidence.rawJibun()).isEqualTo("140-1");
-        assertThat(evidence.normalizedJibun()).isEqualTo("140-1");
-        assertThat(evidence.landCode()).isEqualTo("1");
-        assertThat(evidence.bonbun()).isEqualTo("0140");
-        assertThat(evidence.bubun()).isEqualTo("0001");
-        assertThat(evidence.derivedPnu()).isEqualTo("1168010300101400001");
-        assertThat(evidence.matchStatus()).isEqualTo(TradeMatchStatus.MATCHED_NAME_VARIANT);
-        assertThat(evidence.matchPath()).isEqualTo("APTSEQ");
-        assertThat(evidence.matchedComplexId()).isEqualTo(501L);
-        assertThat(evidence.candidateCount()).isEqualTo(1);
-        assertThat(evidence.candidateComplexIds()).containsExactly(501L);
-        assertThat(evidence.failureReason()).contains("observed RTMS name");
+        assertThat(evidence.get("raw_ingest_id")).isEqualTo(rawIngestId);
+        assertThat(evidence.get("raw_jibun")).isEqualTo("140-1");
+        assertThat(evidence.get("normalized_jibun")).isEqualTo("140-1");
+        assertThat(evidence.get("land_code")).isEqualTo("1");
+        assertThat(evidence.get("bonbun")).isEqualTo("0140");
+        assertThat(evidence.get("bubun")).isEqualTo("0001");
+        assertThat(evidence.get("derived_pnu")).isEqualTo("1168010300101400001");
+        assertThat(evidence.get("match_status")).isEqualTo(TradeMatchStatus.MATCHED_NAME_VARIANT.name());
+        assertThat(evidence.get("match_path")).isEqualTo("APTSEQ");
+        assertThat(evidence.get("matched_complex_id")).isEqualTo(501L);
+        assertThat(evidence.get("candidate_count")).isEqualTo(1);
+        assertThat(evidence.get("candidate_ids")).isEqualTo("[501]");
+        assertThat(evidence.get("failure_reason").toString()).contains("observed RTMS name");
     }
 
     @Test
@@ -94,7 +98,12 @@ class JdbcTradeMatchEvidenceRepositoryTest extends JdbcPostgresTestSupport {
 
         assertThat(columns).doesNotContain("payload");
         assertThat(columns).doesNotContain("source_key");
-        assertThat(repository.findByRawIngestId(rawIngestId)).isPresent();
+        assertThat(jdbcClient
+                        .sql("SELECT count(*) FROM trade_match_evidence WHERE raw_ingest_id = :rawIngestId")
+                        .param("rawIngestId", rawIngestId)
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(1L);
     }
 
     private Long seedRawIngest() {

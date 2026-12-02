@@ -1,10 +1,9 @@
-# 근거 데이터 중심 AI 챗봇 계획
+# 근거 데이터 중심 AI 챗봇 범위와 실행 기준
 
 ## 상태와 목표
 
-ai-service는 user-service 다음의 later-scope 확장 milestone이다. 참조 구현
-`/Users/gwongwangjae/kosa-team5`는 질문 유형과 UX 흐름만 읽기 전용으로 참고하며
-코드, fixture, POI를 이관하지 않는다.
+ai-service는 지도·거래 조회와 분리된 승인 확장이다. 현재 지원 범위는
+Capability Registry와 runtime 설정을 따르며, 완료된 작업과 검증 결과는 PR에 기록한다.
 
 목표는 검증된 전국 데이터로 답할 수 있는 질문만 단계적으로 활성화하는 것이다.
 
@@ -20,7 +19,6 @@ ai-service는 user-service 다음의 later-scope 확장 milestone이다. 참조 
 - [CHATBOT_DATA_SOURCES.md](CHATBOT_DATA_SOURCES.md)
 - [CHATBOT_API_CONTRACT.md](CHATBOT_API_CONTRACT.md)
 - [ADR 0001](adr/0001-evidence-grounded-chatbot-and-browser-memory.md)
-- [생활 인프라 priority reference 품질 ledger](reports/reference/priority-reference-quality-ledger.md)
 
 ## 서비스와 데이터 경계
 
@@ -80,8 +78,6 @@ AI는 두 DB에 별도 pool을 사용하고 DB 간 SQL join을 하지 않는다.
   없거나 exact 예산 후보가 없으면 조건 차이가 작은 후보를 별도 가까운 후보로 표시한다.
 - LLM draft와 grounding/품질 gate가 실패하면 fact payload 기반 결정형 한국어 답변을
   1회 조립한다. 마지막 5초는 답변 조립·검증을 위해 예약한다.
-- 80개 answer-first catalog는 단순 exact, 조건 누락, 0건 대안, source 일부 실패,
-  복합 질문, provider 실패, 동명·오타, broad overview 분포를 고정한다.
 - 서버 구조화 로그에는 answer mode, goal 상태별 개수, 소요시간만 남기며 질문,
   대화 context, UI context는 기록하지 않는다.
 
@@ -100,141 +96,39 @@ AI가 검증 후보 안에서 최종 후보·순서·설명을 선택한다. 서
   결정형 presenter는 `maintenance fallback`으로 분류한다.
 - 공식 웹 D등급은 최신성 또는 내부 근거 공백이 있을 때만 선택적으로 사용한다.
 
-## 구현 Slice
+## 현재 구현 책임
 
-각 slice는 `계약 합의 -> 최초 RED -> 최소 GREEN -> 데이터 준비 보고서 ->
-품질·계약·보안 검토 -> 사용자 승인` 순서로 닫는다. 순수 문서 slice는 RED를 면제한다.
+- 데이터 수집은 원본 보존, checksum 멱등성, 품질·격리 상태, atomic publish와
+  rollback을 소유한다. 운영 조회는 품질을 통과한 active snapshot만 사용한다.
+- 부동산 조회는 단지 식별·실거래·가격 흐름을 제공하며 `complex_id`, `complex_pk`,
+  `apt_seq`, `source`, `source_key` 의미를 유지한다. 금액은 원본 `10_000_KRW`와
+  서버가 계산한 `KOREAN_KRW_DISPLAY` claim을 함께 사용해 임의 단위 환산을 막는다.
+- 학교·학원·철도·대규모점포는 source별 license, freshness, coverage와 활성 조건을
+  따른다. 현재 지원·미지원 항목과 허용 주장은 Capability Registry가 소유한다.
+- 비교는 같은 기간·단위·평형을 사용하고 공식 dataset과 Kakao 탐색 결과를 구분한다.
+  추천은 사용자가 명시한 조건, 검증된 후보와 근거만 사용한다.
+- Kakao 탐색은 기존 web viewport overlay를 사용한다. ai-service가 Kakao를 직접
+  호출하지 않으며 `showNearbyCategory/v1`의 병원·어린이집 결과를 공식 원장으로
+  표현하지 않는다. `focusComplex/v1`은 marker-safe fact와 단지·좌표가 일치할 때만
+  생성한다. action과 JSON/SSE의 세부 계약은 `CHATBOT_API_CONTRACT.md`를 따른다.
+- BFF는 JWT 재검증, Redis subject rate limit, timeout/error와 JSON/SSE 변환을
+  담당한다. rate limit과 미승인 allowlist는 fail-closed한다. AI query budget보다
+  BFF timeout을 길게 두며, 값과 rollout·rollback 설정은 `INFRA_AND_ENV.md`를 따른다.
+  검증된 완성 답변만 Unicode-safe `answer_delta`로 나누며 delta 결합은 final 답변과
+  byte-for-byte 동일하다.
+- Web은 IndexedDB 다중 대화, import/export/delete와 context 선택을 소유한다.
+- 공식 웹 근거는 기관 allowlist, 원문 URL·게시일·확인일과 D등급 한계를 지킨다.
+  복합 질문은 하위 결과를 독립 검증하고 성공한 근거와 부분 실패를 구분한다.
 
-### Slice 0: 질문·데이터·API 계약
+## 변경과 검증
 
-- 질문 카탈로그와 Capability Registry
-- 데이터 출처 카탈로그와 게시 품질 기준
-- JSON/SSE 공개 계약
-- browser-only conversation ADR
-- 모든 질문을 `지원|데이터 준비 중|미지원`으로 분류
+현재 구현과 계약에서 필요한 한 가지 변경을 시작한다. 검증은
+[AGENT_WORKFLOW.md](AGENT_WORKFLOW.md#검증-선택)의 영향 범위에 따라 선택한다.
+동작·데이터·계약·보안 검토 결과와 실제 실행 근거, 검증 공백은 PR에 남긴다.
+완료된 slice 순서나 별도 준비 보고서를 반복 작성하지 않는다.
 
-### Slice 1: AI/BFF 최소 골격
-
-- 외부 API/LLM 없이 health, request ID, JWT 거부, timeout/error, SSE error RED
-- `apps/ai`, `apps/chat-bff` build와 stub provider
-- 상태: skeleton 구현 완료. 외부 provider와 부동산 도구는 연결하지 않았으며 모든
-  실제 질문 Capability는 계속 `unavailable`이다.
-
-### Slice 2: 데이터 수집·품질·게시 기반
-
-- 작은 fixture로 source/acquisition/raw/publication/quality/quarantine 모델
-- checksum 멱등성, validation, atomic publish, rollback
-- 상태: 구현 및 fixture 검증 완료. `home_search_ai` 운영 DB에는 아직 적용하지 않았고,
-  실제 챗봇 Capability도 활성화하지 않았다. 검증 근거와 공백은
-  `docs/reports/CHATBOT_SLICE_2_DATA_READINESS.md`에 기록한다.
-
-### Slice 3: 기존 부동산 데이터 준비도 감사
-
-- 실제 단지·거래 수, 최신일, 지역 coverage, 좌표, 매칭 실패 보고
-- `ai_read` view와 최소 SELECT role
-- `complex_id`, `complex_pk`, `apt_seq`, `source`, `source_key` 의미 보존
-- 상태: 구현·실제 local DB 활성화 완료. 결과는
-  `docs/reports/CHATBOT_SLICE_3_PROPERTY_READINESS.md`에 기록한다.
-
-### Slice 4: 근거 답변 kernel과 단순 조회
-
-- 단지 식별, 최근 실거래, 기간별 가격 추이, 거래량
-- observation -> LLM -> fact/citation validation
-- 상태: kernel과 `ai_read` reader, OpenAI Responses strict Structured Outputs
-  adapter를 구현했다. adapter는 `store: false`, 응답·token·timeout 제한,
-  primary 1회와 secondary 1회, 설정 누락 fail-closed를 적용한다.
-  local runtime secret 주입과 live provider 검증 전에는 Capability를
-  활성화하지 않으며 `Partial` 근거는
-  `docs/reports/CHATBOT_SLICE_4_GROUNDED_KERNEL.md`에 기록한다.
-  2026-07-18 운영 DB offline 전체 검증과 승인된 OpenAI live 대표 질문,
-  JSON/SSE 계약 회귀를 통과한 `complex_identity`, `recent_trade_lookup`,
-  `price_trend`를 누적 runtime allowlist로 활성화했다. recent-trade 금액은 원본
-  `10_000_KRW`와 서버가 계산한 `KOREAN_KRW_DISPLAY` claim을 함께 제공해 LLM의
-  임의 단위 환산을 차단한다. price-trend도 평균·최저·최고 원본 단위와 서버 계산
-  한국어 표시 claim을 함께 제공하며 모든 월별 fact 사용을 검증한다.
-
-### Slice 5: BFF와 최소 UI
-
-- gateway chatbot route, JWT 이중 검증, Redis subject rate limit fail-closed
-- IndexedDB 다중 대화와 import/export/delete
-- JSON/SSE 의미 일치
-- 상태: BFF subject 기준 Redis rate limit과 browser-only IndexedDB 대화/UI는
-  구현·검증 완료했다. 기본 Compose를 변경하지 않는 opt-in AI/BFF/gateway
-  overlay와 JWT·DB credential preflight runner를 추가했다. 실제 route는 preflight
-  통과 후에만 기동한다. provider adapter와 승인된 누적 Capability gate를
-  구현했으며, 누락·오류·미승인 allowlist 설정은 fail-closed한다. 검증된 완성
-  answer만 Unicode-safe `answer_delta`로 나눈 뒤 `final`을 보내며 delta 결합은
-  final answer와 byte-for-byte 동일하다. AI 전체 query budget은 local runtime에서
-  최대 `60s`, BFF timeout은 `70s`로 정렬해 AI가 먼저 fail-closed한다.
-  `Partial` 근거는
-  `docs/reports/CHATBOT_SLICE_5_BROWSER_BFF_FOUNDATION.md`에 기록한다.
-
-### Slice 6: 교육 데이터
-
-- 학교 위치·상태와 학원·교습소 접근성
-- 학교 ID dedupe, 좌표와 전국 coverage 검증
-- 통학구역·학교군·학생·교사 지표는 현재 생활 인프라 chatbot 비범위
-- 상태: Slice 6A의 학교 위치 최소 경로는 deterministic API bundle, source adapter,
-  one-shot importer, typed read view, Haversine reference repository와 default-disabled
-  grounded answer까지 구현했다. dataset-specific 이용 조건 승인과 실제 전국 import가
-  없으므로 `school_location`은 계속 `데이터 준비 중`이며 상세 공백은
-  `docs/reports/CHATBOT_SLICE_6A_SCHOOL_LOCATION_READINESS.md`에 기록한다.
-
-### Slice 7: 교통·보육 공식 데이터
-
-- 도시철도 역사와 전국 어린이집
-- 기관 ID dedupe, 운영 상태, 좌표, freshness 검증
-- 병원은 HIRA를 수집하지 않고 기존 Kakao 지도 탐색으로만 제공
-
-### Slice 8: Kakao 실시간 장소 탐색
-
-- keyword/category/address/coordinate adapter와 quota 관측
-- 검색 조건·시각 표시, 정책 승인 범위 내 무저장 또는 TTL cache
-- 병원·어린이집은 검증된 단지 좌표 기반 `showNearbyCategory/v1` action으로 기존
-  web viewport overlay를 열며 ai-service가 Kakao를 직접 호출하지 않음
-- 단지 답변은 marker-safe fact와 `parcelId`/`complexId`/좌표가 일치할 때만
-  `focusComplex/v1`을 생성한다. 대표 action만 자동 실행하고 후보 action은 반복 실행한다.
-
-### Slice 9: 단지 비교
-
-- 동일 기간·단위·평형 기준 비교
-- 공식 dataset과 Kakao 보조 결과 구분
-
-### Slice 10: 조건 기반 추천
-
-- 예산·지역·면적·거래 시점 deterministic filter
-- 공개 가중치 score와 Kakao soft enrichment
-
-### Slice 11: 공식 최신 웹 근거
-
-- 지자체·국토부·공공기관 allowlist
-- 공식 원문 URL·게시일을 확인한 정비사업 D등급 근거
-
-### Slice 12: 복합 질문과 최종 UX
-
-- 하위 Capability 분해·독립 검증·부분 실패
-- browser context 재검증과 기준일 충돌 처리
-
-### Slice 13: 운영 강화와 단계 활성화
-
-- dataset freshness, quarantine, coverage, fact/citation 실패 관측
-- 원문 없는 로그/trace, feature flag, snapshot/gateway rollback
-
-## 필수 검증
-
-```bash
-cd apps/ai && uv sync --frozen --group test && uv run pytest
-cd apps/chat-bff && ./gradlew chatBffQualityCheck --no-daemon --stacktrace
-cd apps/property-data && ./gradlew backendQualityCheck --no-daemon --stacktrace
-cd apps/web && npm run lint && npm run test && npm run build
-python3 .codex/harness/test_workflow_policy.py ChangeClassificationTests
-infra/nginx/test-property-public.sh
-infra/postgres/verify-service-boundaries.sh
-```
-
-Compose config 검증은 root `AGENTS.md`에 정의된 validation-only password를 사용한다.
-각 production code 완료에는 `code-review`와
-`security-audit: 지적사항 = none|listed`가 필요하다.
+fixture와 fake provider의 성능 수치는 실제 provider·운영 snapshot의 응답 성능을
+증명하지 않는다. 운영 성능 판단에는 해당 환경에서 측정한 결과를 사용한다.
 
 ## 전체 인수 기준
 

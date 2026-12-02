@@ -1,5 +1,5 @@
 # Fixed order is part of the runtime capability catalog. A source stays disabled
-# until its own license record is APPROVED and its readiness report is Pass.
+# until its license is APPROVED and its active snapshot passes quality checks.
 
 [[sources]]
 id = "edu.school-location"

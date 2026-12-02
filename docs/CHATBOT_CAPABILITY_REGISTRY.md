@@ -18,19 +18,6 @@ Data Readiness가 충족되지 않으면 사용자에게 지원 중인 기능으
 - `데이터 준비 중`: 질문 유형은 승인되었으나 구현 또는 active snapshot이 없다.
 - `미지원`: 현재 확보 가능한 근거로 안전하게 답할 수 없거나 제품 범위 밖이다.
 
-Slice 0 종료 시점에는 챗봇 runtime이 없으므로 `지원` Capability는 없다.
-
-## 프로토타입 질문 흐름 분류
-
-| 참조 흐름 | Home Search Capability | Slice 0 상태 | 비고 |
-|---|---|---|---|
-| `simple_lookup` | `complex_identity`, `recent_trade_lookup` | 데이터 준비 중 | 지역 가격 순위는 현재 미지원 |
-| `price_trend` | `price_trend` | 데이터 준비 중 | 과거 관찰 집계만 허용 |
-| `comparison` | `comparison` | 제한 지원 | 부동산·철도·학교/학원과 좌표 확인 대규모점포 항목 활성 |
-| `recommendation` | `recommendation` | 제한 지원 | `CRITERIA` 4개 시설 조건과 `BUDGET` 활성; 어린이집·유치원 제외 |
-| 복합 질문 | `compound_question` | 제한 지원 | 학원+철도, 실거래+가격 흐름 등 명시적 조합을 하위 Capability별로 독립 검증 |
-| 미래 가격·주관적 학군·개인 법률 판단 | 미지원 Capability | 미지원 | 대체 가능한 근거 질문을 안내 |
-
 ## 근거 등급
 
 | 등급 | 의미 | 사용 범위 |
@@ -49,7 +36,7 @@ Slice 0 종료 시점에는 챗봇 runtime이 없으므로 `지원` Capability�
 
 | Capability | 대표 질문 | 상태 | 필수 데이터셋 | 최소 등급 | 허용 주장 | 금지 주장 | 신선도 | 대체 답변 |
 |---|---|---|---|---|---|---|---|---|
-| `complex_identity` | “잠실엘스 어디야?” | 지원 | `home_search.ai_read` 단지·지역·marker-safe 좌표 | A | 검증된 대표 단지명·주소와 다른 동명 후보 | 후보 fact 밖의 인지도·좌표를 임의 생성 | Slice 3 감사 통과 active view | 대표 기본정보를 먼저 답하고 다른 후보를 분리 표시 |
+| `complex_identity` | “잠실엘스 어디야?” | 지원 | `home_search.ai_read` 단지·지역·marker-safe 좌표 | A | 검증된 대표 단지명·주소와 다른 동명 후보 | 후보 fact 밖의 인지도·좌표를 임의 생성 | 검증된 active view | 대표 기본정보를 먼저 답하고 다른 후보를 분리 표시 |
 | `recent_trade_lookup` | “전용 84㎡ 최근 실거래 5건” | 지원 | `ai_read` 정상 거래·단지 | A | 실제 거래일, 전용면적, 금액, 층 | 호가·시세로 재해석, 미래 가격 | 최신 거래일과 coverage를 응답에 표시 | 조회 기간과 조건에서 거래 없음 안내 |
 | `price_trend` | “최근 1년 가격 흐름” | 지원 | `ai_read` 정상 거래 | A | 동일 조건의 월별 집계와 거래량 | 미래 추세 단정, 표본 부족 은폐 | 요청 종료일 이하 active data | 계산 불가 기간과 최소 표본 부족 설명 |
 | `comparison` | “A와 B 가격·세대수 비교” | 제한 지원 | 부동산 A, 철도 A, 좌표 확인 대규모점포 A, 명시 시 학교 A·학원 B | A | 같은 기간·단위로 계산 가능한 항목과 항목별 차이 | 기준일·평형이 다른 수치의 직접 비교, overall winner, unavailable을 열세로 해석 | 사용한 항목의 freshness·coverage 통과 | 비교 가능한 항목만 답하고 누락을 분리 |
@@ -89,105 +76,15 @@ Slice 0 종료 시점에는 챗봇 runtime이 없으므로 `지원` Capability�
 Agentic v2는 4~6의 구조 검증을 유지하면서 최종 후보·순서만 AI가 결정한다. 후보군 밖
 ID, hard constraint 위반, 중복 ID, 존재하지 않는 `factId`는 응답을 거부한다.
 
-## 활성화 승인 기록
+## 활성화 변경
 
 상태를 `지원`으로 바꾸는 PR에 데이터 준비 상태와 실제 동작·계약 검증,
-보안 영향을 기록한다. 별도 승인 실행기나 고정 질문 보고서를 요구하지 않는다.
-아래 날짜별 기록은 당시 검증 결과이며 현재 회귀 검증을 대신하지 않는다.
+보안 영향을 기록한다. 현재 runtime allowlist와 rollback 설정은
+[INFRA_AND_ENV.md](INFRA_AND_ENV.md#required-ai-service-environment)를 따른다.
+과거 승인 수치가 현재 snapshot의 freshness·coverage 검증을 대신하지 않는다.
 
-2026-07-18 기준으로 부동산 3개 Capability의 운영 `ai_read` offline 검증은 모두
-통과했다. 승인된 OpenAI live 대표 질문에서 `complex_identity` fact 1건,
-`recent_trade_lookup` fact 3건, `price_trend` 월별 fact 6건이 각각 A등급
-citation으로 검증됐고 세 Capability의 signed JWT JSON/SSE 근거 의미를 확인했다.
-
-승인된 활성화 변경에서 runtime은 identity-only rollback 또는 exact cumulative
-allowlist
-`HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend`
-까지 허용한다. 누락·순서 변경·오류·미승인 혼합 설정은 전체 비활성으로 처리한다.
-근거 기반 금액 표시 claim, live golden, signed JWT JSON/SSE와 Compose preflight를
-검증했으므로 세 부동산 Capability를 `지원`으로 유지한다. 상세 근거는
-`docs/reports/CHATBOT_SLICE_5B_PRICE_TREND_ACTIVATION.md`에 기록한다.
-
-2026-07-21 `academy_lookup`은 Sbiz 191,250행·좌표 100%, verified raw 복구,
-재수집 `NoChange`, 최대 2km p95 `156.927ms`, Sbiz B+NEIS exact A citation과 signed
-JWT JSON/SSE를 통과해 `지원`으로 승인했다. reference allowlist는 빈 rollback 또는
-`academy_lookup`만 허용하며 학교·NEIS summary·retail·rail은 이 activation에
-포함하지 않는다.
-
-2026-07-21 `rail_station_lookup`은 fixed XLSX 1,097 occurrence·좌표 100%, verified
-raw 복구, 동일 release 재수집 재사용, 최대 3km p95 `25.565ms`, exact 역 병합과
-signed JWT JSON/SSE A등급 citation을 통과해 `지원`으로 승인했다. 승인된 누적
-reference allowlist는 `academy_lookup,rail_station_lookup`이며 rail 단독 설정은
-fail-closed한다.
-
-2026-07-21 `recommendation`은 explicit `CRITERIA` mode에서 `MIN_UNIT_COUNT`와
-시설 조건 `ACADEMY`·`TRANSIT`만 제한 지원으로 활성화했다. 승인된 누적 property allowlist는
-`HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend,recommendation`이며
-직전 가격·추이 설정은 rollback 값으로 유지한다. reference allowlist는 이미 readiness
-`Pass`인 `academy_lookup,rail_station_lookup`만 사용하고 runtime mode gate는
-`BUDGET` 관찰을 DB 조회 전에 종료한다. OpenAI live 대표 질문은
-`criteria-recommendation-academy-transit`에서 `CRITERIA`, `ACADEMY→TRANSIT`, 근거
-4건으로 통과했다. 대규모점포는 전국 좌표
-coverage `83.7404%`로 기준 `95%`에 미달하므로 BUDGET 추천·comparison·SHOPPING을
-활성화하지 않는다. 어린이집과 유치원도 각각 별도 readiness와 승인 commit 전까지
-실행 경로와 allowlist에서 제외한다.
-
-2026-07-21 `school_location`은 전국 12,011행·rejected `0`·17개 교육청·좌표
-100%인 `2026-03-20-b148752f1e38` active snapshot, 동일 원본 재수집 멱등성,
-runtime p95 `114.066ms`, 실제 observation과 승인된 OpenAI live 대표 질문을 통과해
-`지원`으로 승인했다. 승인된 누적 reference allowlist는
-`academy_lookup,rail_station_lookup,school_location`이며 학교 단독 또는 순서가 다른
-설정은 fail-closed한다. 이 구성에서는 explicit `CRITERIA` 추천의 `SCHOOL` 조건도
-같은 공식 snapshot을 사용한다. 통학구역·학교군·품질·서열·도보시간은 계속 미지원이다.
-
-2026-07-21 `comparison`은 가격·거래 표본·세대수·사용승인일·철도와 사용자가 명시한
-학교/학원 항목에 한해 `제한 지원`으로 활성화했다. 누적 property allowlist는
-`complex_identity,recent_trade_lookup,price_trend,recommendation,comparison`이며 직전
-recommendation 값은 rollback으로 유지한다. 송파구 상위 행정구역을 descendant
-region code로 해석하는 batch lookup RED→GREEN과 OpenAI live 대표 질문 fact 6건,
-citation 4건을 통과했다. 대규모점포 행은 좌표 coverage `83.7404%`로 readiness에
-미달해 `unavailable`이며 점수 0이나 열세로 해석하지 않는다.
-
-2026-07-21 후속 결정에서 `retail.large-store`의 좌표 없는 원장 중 exact lot/PNU와
-Coordinate Source DB가 일치한 211건을 additive evidence로 보완했다. 좌표 확인 범위는
-`3,708/4,176` (`88.7931%`)이며, 프로젝트 책임자가 이 source 전용 `88%` 최소선과
-부분 coverage 표시를 승인했다. 누적 reference allowlist에
-`academy_lookup,rail_station_lookup,school_location,retail_location`을 추가해
-`retail_location`, comparison 대규모점포 행, `CRITERIA/SHOPPING`, `BUDGET`을 제한
-활성화한다. 미확인 468행은 시설 부재로 해석하지 않고 coverage 미달 시 fail-closed한다.
-어린이집·유치원은 계속 runtime에서 제외한다. 상세 근거는
-`docs/reports/CHATBOT_RETAIL_BUDGET_ACTIVATION.md`에 기록한다.
-
-2026-07-22 운영 배포 전 승인 case `budget-recommendation-songpa-84-retail`을 실행했다.
-송파구 후보 SQL timeout은 exact descendant region code 선조회와 bounded lateral 최근
-3건 조회로 수정해 observation을 통과했으나, 5곳과 3곳 질문 모두 답변 생성 단계에서
-`PROVIDER_TRANSPORT_FAILED`가 재현됐다. 따라서 현재 제한 활성화 코드는 유지하되 이
-live gate가 통과하기 전에는 운영 배포 승인으로 판정하지 않는다.
-
-후속 진단에서 draft의 기본 reasoning `medium`을 `none`으로 낮추자 provider timeout은
-해소됐다. claim-only 입력으로 숫자 grounding 오류를 제거하고 일반 철도 명칭 validator를
-보완했지만, 최종 live는 `GROUNDING_RAIL_TEXT_OUTSIDE_OBSERVATION`으로 종료됐다. 응답
-원문 비노출 정책과 세 번 수정 stop rule에 따라 추가 호출을 중단했으며 운영 배포 gate는
-계속 `Fail`이다.
-
-추천 fallback은 이후 서버 `RecommendationTextPresenter`가 observation fact로 직접
-조립하도록 변경해 추천 경로의 LLM draft 호출을 제거했다. 관련 offline 회귀와 전체 AI
-gate는 통과했지만 승인 live 3회는 모두 `BUDGET_RETAIL_OBSERVATION_FAILED`로 종료됐다.
-timeout과 서버 text/structured presentation 조립 단계는 제외했다. typed plan 재검증,
-recommendation observation 또는 최종 response serialization phase를 분리하기 전까지
-운영 배포 gate는 계속 `Fail`이다.
-
-후속 phase 분리로 plan, property, rail, retail, observation assembly, citation,
-`uiSummary`, response serialization을 비노출 reasonCode로 구분했다. live에서 확인된
-response serialization 실패는 대규모점포 `observed_at`의 `datetime`과 다른 fact의
-`date`가 섞인 것이 원인이었고, 점포 fact 경계의 날짜 정규화로 offline 재현을
-해소했다. 다음 승인 live는 질문의 `3곳`과 provider 기본 `limit=5` 불일치로
-`BUDGET_RETAIL_PLAN_LIMIT_INVALID`에서 차단됐다. 현재 질문의 명시 결과 수를 서버가
-재검증하고 불일치 시 observation 전에 종료하도록 보완했지만 stop rule에 따라 추가
-live는 실행하지 않았으므로 운영 배포 gate는 계속 `Fail`이다.
-
-결과 수 재검증과 provider 지침 보완 뒤 승인 case를 단일 재실행했다. 최종 live는
-`recommendation`, fact 12건, citation 5건, 기준일 `2026-06-12`, provider 요청 상한
-6으로 통과했다. 따라서 대규모점포와 `BUDGET` 추천의 운영 배포 gate는 `Pass`로
-전환한다. `retail.large-store` 전용 88% fail-closed, 좌표 미확인 원장 비포함 안내,
-정상 0건 미확정 정책은 유지하며 어린이집·유치원은 runtime에서 계속 제외한다.
+`retail.large-store`는 source 전용 좌표 coverage 최소선 88%를 적용한다.
+좌표가 확인된 부분 범위만 `retail_location`, 비교의 대규모점포 항목,
+`CRITERIA/SHOPPING`, `BUDGET` 추천에 사용하며 미확인 원장을 시설 부재로 해석하지
+않는다. 정상 0건도 전체 시설 부재를 확정하지 않는다. 어린이집·유치원은 별도
+데이터 준비와 활성화 결정 전까지 runtime에서 제외한다.

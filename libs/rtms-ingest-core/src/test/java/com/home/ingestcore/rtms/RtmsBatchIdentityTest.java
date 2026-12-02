@@ -26,11 +26,4 @@ class RtmsBatchIdentityTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("dealYmd must be yyyyMM");
     }
-
-    @Test
-    @DisplayName("RTMS batch identity는 optional 조회 조건을 null로 정규화한다")
-    void normalizesOptionalCriteria() {
-        assertThat(RtmsLawdCode.optional(" ").map(RtmsLawdCode::value)).isEmpty();
-        assertThat(RtmsDealMonth.optional(null).map(RtmsDealMonth::value)).isEmpty();
-    }
 }

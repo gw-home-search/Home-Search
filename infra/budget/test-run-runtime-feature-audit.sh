@@ -49,6 +49,17 @@ run_task() {
   "${root}/infra/deploy/run-budget-ecs-task.sh" home-search-budget-production \
     "arn:aws:ecs:ap-northeast-2:123456789012:task-definition/home-search-budget-production-$1:1" budget-test "$2"
 }
+run_task property-flyway '["-target=42","validate"]' >/dev/null
+jq -e '.containerOverrides == [{name:"property-flyway",command:["-target=42","validate"]}]' "${work}/captured/overrides.json" >/dev/null
+for invalid in '["-target=41","validate"]' '["-target=42","migrate"]'; do
+  : >"${MOCK_AWS_LOG}"
+  if run_task property-flyway "${invalid}" >/dev/null 2>&1; then
+    echo '상태: Fail - 승인되지 않은 Flyway override를 허용했습니다.' >&2
+    exit 1
+  fi
+  [[ ! -s "${MOCK_AWS_LOG}" ]]
+done
+
 log_args="$(jq -cn --arg sha "${sha}" '["v1.0.24",$sha,"1770000000000"]')"
 run_task runtime-log-audit "${log_args}" >/dev/null
 jq -e --argjson args "${log_args}" '.containerOverrides == [{name:"runtime-log-audit",command:$args}]' "${work}/captured/overrides.json" >/dev/null

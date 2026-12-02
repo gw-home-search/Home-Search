@@ -36,7 +36,7 @@ infra/deploy/upload-f37-model.sh \
 ```text
 release_tag=vX.Y.Z
 release_sha=<merged-main-40-hex>
-property_migration_target=41
+property_migration_target=42
 enable_rtms_refresh_schedule=true
 enable_prediction=true
 enable_ml_service=true
@@ -104,7 +104,7 @@ commit으로 release를 다시 실행하면 먼저 push된 repository에서
 새 commit이 필요하다. Gradle wrapper 잠금 timeout이나 OIDC token 만료처럼 build 환경
 문제로 실패한 경우에도 동일하다.
 
-prep plan은 현재 application task definition ARN과 desired count를 exact pin하고 schedule을 disabled로 둔다. saved full plan 적용 뒤 V39/V40→V41 migrate 또는 live V41 validate-only, F37 install, AI canary, ML health, RTMS first/repeat catch-up 순서로 진행한다. Application 교체 순서는 `ml → property-api → user-api → ai → chat-bff → admin-api → admin-gateway → public-gateway`이다.
+prep plan은 현재 application task definition ARN과 desired count를 exact pin하고 schedule을 disabled로 둔다. saved full plan 적용 뒤 V39/V40/V41→V42 migrate 또는 live V42 validate-only, F37 install, AI canary, ML health, RTMS first/repeat catch-up 순서로 진행한다. Application 교체 순서는 `ml → property-api → user-api → ai → chat-bff → admin-api → admin-gateway → public-gateway`이다.
 
 Workflow는 routine rollout에서 Google·Kakao·Naver 실제 login evidence를 기다리지 않는다.
 각 authorization endpoint의 redirect status와 provider host까지만 확인하고 redirect를
@@ -122,4 +122,4 @@ provider console이나 실제 secret 조합 drift는 잔여 위험으로 남는�
 
 15분 hard gate에서 public 5xx, task crash, readiness failure, secret 노출, platform 변경 중 하나라도 발생하면 rollback한다. p95 및 순간 CPU/memory는 단독 rollback 사유가 아니며 60분 후속 관찰에 누적한다.
 
-Rollback은 캡처된 application 8개 ARN/desired count만 복원하고 각 service stable waiter와 public search smoke를 실행한다. Schedule을 먼저 disable하고 PostgreSQL·Valkey, DNS, EBS, EC2, 정상 수집 데이터, V40 index, V41 SEO catalog, model S3 object는 변경하거나 삭제하지 않는다.
+Rollback은 캡처된 application 8개 ARN/desired count만 복원하고 각 service stable waiter와 public search smoke를 실행한다. Schedule을 먼저 disable하고 PostgreSQL·Valkey, DNS, EBS, EC2, 정상 수집 데이터, V40 index, V41 SEO catalog, V42 완료 제약, model S3 object는 변경하거나 삭제하지 않는다.

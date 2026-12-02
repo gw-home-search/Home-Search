@@ -15,7 +15,7 @@ class RtmsRefreshWorksetPlannerTest {
     void dailyWorksetUsesRunDateLookbackAndConfiguredLawdCds() {
         RtmsRefreshWorksetPlanner planner = new RtmsRefreshWorksetPlanner(RegionSiGunGuCodeReader.empty());
 
-        List<RtmsRefreshWorkUnit> workset = planner.daily(LocalDate.parse("2026-07-07"), "11680,11710", 1);
+        List<RtmsRefreshWorkUnit> workset = planner.daily(LocalDate.parse("2026-07-07"), List.of("11680", "11710"), 1);
 
         assertThat(workset)
                 .containsExactly(
@@ -30,7 +30,7 @@ class RtmsRefreshWorksetPlannerTest {
     void dailyWorksetFallsBackToReaderCodes() {
         RtmsRefreshWorksetPlanner planner = new RtmsRefreshWorksetPlanner(() -> List.of("11110", "11140"));
 
-        List<RtmsRefreshWorkUnit> workset = planner.daily(LocalDate.parse("2026-07-07"), "", 0);
+        List<RtmsRefreshWorkUnit> workset = planner.daily(LocalDate.parse("2026-07-07"), List.of(), 0);
 
         assertThat(workset)
                 .containsExactly(

@@ -352,6 +352,7 @@ export function MapApp({
                   insightSearch={isInsightsRoute || isNewsRoute ? location.search : ''}
                   isNewsActive={sidebarMode === 'news'}
                   isRegionActive={sidebarMode === 'region'}
+                  onModeSelect={search.endSearch}
                 />
               </div>
               {detail.selectedComplex == null ? null : (

@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
-from .models import LifecycleResult
+from .models import IngestReport
 from .postgres import PostgresDatasetRepository, SourceRefreshAlreadyRunning
 from .school_location import SchoolLocationAdapter, school_location_source_contract
 from .school_location_client import SchoolLocationApiClient, SchoolLocationApiError
@@ -33,13 +32,6 @@ def _importer_repository(dsn: str) -> PostgresDatasetRepository:
     )
 
 
-@dataclass(frozen=True)
-class SchoolLocationIngestReport:
-    result: LifecycleResult
-    page_count: int
-    raw_row_count: int
-
-
 def ingest_from_environment(
     environment: Mapping[str, str],
     *,
@@ -48,7 +40,7 @@ def ingest_from_environment(
     raw_store_factory: Callable[[Mapping[str, str]], S3RawObjectStore] = s3_raw_store_from_environment,
     today: Callable[[], date] = date.today,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-) -> SchoolLocationIngestReport:
+) -> IngestReport:
     importer_dsn = _required(environment, "HOME_AI_IMPORTER_DSN")
     service_key = _required(environment, "HOME_AI_DATA_GO_KR_SERVICE_KEY")
     _validate_importer_dsn(importer_dsn)
@@ -145,7 +137,7 @@ def ingest_from_environment(
         )
     finally:
         repository.close()
-    return SchoolLocationIngestReport(
+    return IngestReport(
         result=result,
         page_count=collected.page_count,
         raw_row_count=collected.raw_row_count,

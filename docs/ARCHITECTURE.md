@@ -78,6 +78,10 @@ JDBC adapters and web controllers use the same feature names. Nearby-place
 lookup depends on the narrow `ComplexCenterReader` port instead of a combined
 property-read facade. Public URL and JSON contracts remain unchanged.
 
+Region and trade-history composite reads use read-only `REPEATABLE_READ`
+transactions to keep each response on one database snapshot. Keep these
+transactions short and account for their MVCC cost when changing queries.
+
 `apps/property-data` is the property-data-service boundary. `core`, `api`, and `batch`
 are internal module or execution-mode boundaries
 inside that service and keep one `home_search` database ownership model.
@@ -165,7 +169,8 @@ Seoul-day request budget fails closed when the Redis quota guard is unavailable.
 `apps/ai` is an independent FastAPI deployment. Home Search facts enter only
 through the `ai_read` read-only contract; dataset metadata, quality evidence,
 POI/reference snapshots, legal corpus, chunks, and embeddings are ai-service-owned.
-Feature code does not query property-data tables directly. Conversation state is
+Feature code does not query property-data tables directly. AI does not call
+ml-inference directly. Conversation state is
 browser-owned IndexedDB data; the BFF and ai-service receive only a bounded recent
 context per request and do not persist question or answer text.
 
@@ -186,9 +191,6 @@ two at a time; recommendation and comparison are isolated. Only an explicit
 recommendation-to-comparison follow-up reference can create a dependency. The
 graph is compiled without a checkpointer or store and keeps the legacy engine
 as the default and rollback path.
-
-The implementation order is user-service first, evidence-grounded chatbot
-capabilities second, then image/ECR CI and AWS deployment preparation.
 
 ## Budget production deployment view
 

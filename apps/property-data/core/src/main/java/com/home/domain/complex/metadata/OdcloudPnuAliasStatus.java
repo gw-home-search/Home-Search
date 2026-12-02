@@ -7,8 +7,4 @@ public enum OdcloudPnuAliasStatus {
     PENDING,
     APPROVED,
     DISABLED;
-
-    public boolean isUsable() {
-        return this == APPROVED;
-    }
 }

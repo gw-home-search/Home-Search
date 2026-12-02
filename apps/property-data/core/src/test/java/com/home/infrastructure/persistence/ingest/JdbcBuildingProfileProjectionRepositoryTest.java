@@ -135,6 +135,10 @@ class JdbcBuildingProfileProjectionRepositoryTest extends JdbcPostgresTestSuppor
         JdbcBuildingProfileProjectionRepository repository =
                 new JdbcBuildingProfileProjectionRepository(jdbcClient, transactionTemplate);
         var command = new BuildingProfileProjectionCommand(PROJECTION, ANALYSIS, "PROFILE_PROJECTION_V1");
+        String complexBefore = jdbcClient
+                .sql("SELECT row_to_json(c)::text FROM complex c WHERE id=9202")
+                .query(String.class)
+                .single();
 
         var first = repository.project(command, new BuildingProfileProjectionPolicy());
         var second = repository.project(command, new BuildingProfileProjectionPolicy());
@@ -143,7 +147,6 @@ class JdbcBuildingProfileProjectionRepositoryTest extends JdbcPostgresTestSuppor
         assertThat(first.complexCount()).isOne();
         assertThat(first.projectableComplexCount()).isOne();
         assertThat(first.buildingCount()).isOne();
-        assertThat(first.complexSnapshotSha256()).hasSize(64);
         assertThat(first.alreadyCompleted()).isFalse();
         assertThat(second.alreadyCompleted()).isTrue();
         assertThat(jdbcClient
@@ -167,8 +170,8 @@ class JdbcBuildingProfileProjectionRepositoryTest extends JdbcPostgresTestSuppor
                         .single())
                 .isEqualTo("(02000,42)");
         assertThat(jdbcClient.sql("""
-                    SELECT row(name,unit_cnt)::text FROM complex WHERE id=9202
-                    """).query(String.class).single()).isEqualTo("(before,777)");
+                    SELECT row_to_json(c)::text FROM complex c WHERE id=9202
+                    """).query(String.class).single()).isEqualTo(complexBefore);
         assertThat(jdbcClient
                         .sql("""
                     SELECT count(*) FROM building_register_profile_projected_quality

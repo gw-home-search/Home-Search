@@ -9,7 +9,6 @@
     "build:renderer": "tsc --noEmit -p tsconfig.renderer.json && vite build --config vite.renderer.config.ts",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:live-api": "node scripts/live-api-smoke.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {

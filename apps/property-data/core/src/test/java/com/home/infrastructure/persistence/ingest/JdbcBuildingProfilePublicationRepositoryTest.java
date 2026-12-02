@@ -264,10 +264,10 @@ class JdbcBuildingProfilePublicationRepositoryTest extends JdbcPostgresTestSuppo
                 .sql("""
                     INSERT INTO building_register_profile_projection_run
                       (projection_run_id,analysis_run_id,collection_id,parse_run_id,projection_version,
-                       minimum_readiness,status,complex_snapshot_sha256,eligible_field_count,complex_count,
+                       minimum_readiness,status,eligible_field_count,complex_count,
                        projectable_complex_count,building_count,completed_at)
                     VALUES (:projection,:analysis,:collection,:parse,'PROFILE_PROJECTION_V1',0.5,'COMPLETED',
-                            repeat('a',64),55,1,1,1,now())
+                            55,1,1,1,now())
                     """)
                 .param("projection", PROJECTION)
                 .param("analysis", ANALYSIS)

@@ -1,27 +1,17 @@
 package com.home.infrastructure.persistence.ingest.matching;
 
 import com.home.application.ingest.matching.TradeMatchEvidenceCommand;
-import com.home.application.ingest.matching.TradeMatchEvidenceRecord;
 import com.home.application.ingest.matching.TradeMatchEvidenceRepository;
-import com.home.domain.ingest.matching.TradeMatchStatus;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class JdbcTradeMatchEvidenceRepository implements TradeMatchEvidenceRepository {
-
-    private static final TypeReference<List<Long>> LONG_LIST = new TypeReference<>() {};
 
     private final JdbcClient jdbcClient;
     private final ObjectMapper objectMapper;
@@ -37,9 +27,9 @@ public class JdbcTradeMatchEvidenceRepository implements TradeMatchEvidenceRepos
     }
 
     @Override
-    public TradeMatchEvidenceRecord save(TradeMatchEvidenceCommand command) {
+    public void save(TradeMatchEvidenceCommand command) {
         Objects.requireNonNull(command, "command is required");
-        return jdbcClient
+        jdbcClient
                 .sql("""
 			INSERT INTO trade_match_evidence (
 			    raw_ingest_id,
@@ -105,7 +95,6 @@ public class JdbcTradeMatchEvidenceRepository implements TradeMatchEvidenceRepos
 			    candidate_count = EXCLUDED.candidate_count,
 			    candidate_complex_ids = EXCLUDED.candidate_complex_ids,
 			    failure_reason = EXCLUDED.failure_reason
-			RETURNING *, candidate_complex_ids::text AS candidate_complex_ids_text
 			""")
                 .param("rawIngestId", command.rawIngestId())
                 .param("source", command.source())
@@ -127,47 +116,7 @@ public class JdbcTradeMatchEvidenceRepository implements TradeMatchEvidenceRepos
                 .param("candidateCount", command.candidateCount())
                 .param("candidateComplexIds", candidateJson(command.candidateComplexIds()))
                 .param("failureReason", command.failureReason())
-                .query(this::mapRecord)
-                .single();
-    }
-
-    @Override
-    public Optional<TradeMatchEvidenceRecord> findByRawIngestId(Long rawIngestId) {
-        return jdbcClient
-                .sql("""
-			SELECT *, candidate_complex_ids::text AS candidate_complex_ids_text
-			FROM trade_match_evidence
-			WHERE raw_ingest_id = :rawIngestId
-			""")
-                .param("rawIngestId", rawIngestId)
-                .query(this::mapRecord)
-                .optional();
-    }
-
-    private TradeMatchEvidenceRecord mapRecord(ResultSet resultSet, int rowNumber) throws SQLException {
-        return new TradeMatchEvidenceRecord(
-                resultSet.getLong("id"),
-                resultSet.getLong("raw_ingest_id"),
-                resultSet.getString("source"),
-                resultSet.getString("raw_jibun"),
-                resultSet.getString("normalized_jibun"),
-                resultSet.getString("sgg_cd"),
-                resultSet.getString("umd_cd"),
-                resultSet.getString("land_code"),
-                resultSet.getString("bonbun"),
-                resultSet.getString("bubun"),
-                resultSet.getString("derived_pnu"),
-                resultSet.getString("pnu_unavailable_reason"),
-                resultSet.getString("apt_seq"),
-                resultSet.getString("apt_name"),
-                TradeMatchStatus.valueOf(resultSet.getString("match_status")),
-                resultSet.getString("match_path"),
-                longOrNull(resultSet, "matched_complex_id"),
-                resultSet.getString("matched_complex_pk"),
-                resultSet.getInt("candidate_count"),
-                parseCandidateIds(resultSet.getString("candidate_complex_ids_text")),
-                resultSet.getString("failure_reason"),
-                instantOrNull(resultSet, "created_at"));
+                .update();
     }
 
     private String candidateJson(List<Long> candidateComplexIds) {
@@ -176,26 +125,5 @@ public class JdbcTradeMatchEvidenceRepository implements TradeMatchEvidenceRepos
         } catch (JacksonException exception) {
             throw new IllegalStateException("Failed to serialize trade match candidate ids", exception);
         }
-    }
-
-    private List<Long> parseCandidateIds(String json) {
-        if (json == null || json.isBlank()) {
-            return List.of();
-        }
-        try {
-            return objectMapper.readValue(json, LONG_LIST);
-        } catch (JacksonException exception) {
-            throw new IllegalStateException("Failed to parse trade match candidate ids", exception);
-        }
-    }
-
-    private Long longOrNull(ResultSet resultSet, String column) throws SQLException {
-        long value = resultSet.getLong(column);
-        return resultSet.wasNull() ? null : value;
-    }
-
-    private Instant instantOrNull(ResultSet resultSet, String column) throws SQLException {
-        OffsetDateTime value = resultSet.getObject(column, OffsetDateTime.class);
-        return value == null ? null : value.toInstant();
     }
 }

@@ -23,7 +23,7 @@ GLOBAL_PATHS = ('.dockerignore',)
 CI_POLICY_PATHS = ('.github/workflows/ci.yml', '.codex/harness/verification_policy.py')
 INFRA_PATHS = ('infra/', 'docs/INFRA_AND_ENV.md') + GLOBAL_PATHS
 DEPENDENTS = {
-    'libs/rtms-ingest-core/': ('backend', 'source-data'),
+    'libs/rtms-ingest-core/': ('backend',),
     'libs/security-jwt-core/': ('backend', 'admin-service', 'user-service', 'chat-bff'),
     'libs/user-auth-contract/': ('user-service', 'chat-bff'),
     'tools/eslint/': ('frontend', 'admin-web'),

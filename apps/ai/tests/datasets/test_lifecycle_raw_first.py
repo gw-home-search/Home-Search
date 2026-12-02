@@ -14,7 +14,7 @@ from ai_service.datasets.raw_store import RawObjectIntegrityError, StoredRawObje
 from ai_service.datasets.service import DatasetLifecycleService
 from ai_service.datasets.bundle import PreparedBundle
 from ai_service.datasets.models import ParsedDataset
-from tests.datasets.test_dataset_lifecycle import source_contract
+from tests.datasets.test_dataset_lifecycle import JsonFixtureAdapter, VerifiedRawStore, source_contract
 
 
 class NeverCalledRepository:
@@ -43,6 +43,7 @@ def test_s3_verification_failure_happens_before_database_registration() -> None:
             b'{"rows":[]}',
             source_date=date(2026, 7, 19),
             content_type="application/zip",
+            adapter=JsonFixtureAdapter(),
         )
 
 
@@ -63,6 +64,7 @@ def test_prepared_file_s3_failure_happens_before_database_and_uses_file_api(
         lifecycle.ingest_validate_publish_prepared(
             source_contract(), prepared, source_date=date(2026, 7, 19),
             content_type="application/zip",
+            adapter=JsonFixtureAdapter(),
         )
 
 
@@ -81,18 +83,7 @@ def test_prepared_file_checksum_mismatch_stops_before_database(tmp_path: Path) -
             source_contract(),
             PreparedBundle(path, len(content), "0" * 64),
             source_date=date(2026, 7, 19),
-        )
-
-
-class VerifiedRawStore:
-    def put_verified(self, *, source_id, checksum, content, content_type):
-        return StoredRawObject(
-            storage_backend="S3",
-            object_key=f"raw/v1/{source_id}/{checksum[:2]}/{checksum}.zip",
-            object_version_id="version-1",
-            content_type=content_type,
-            byte_length=len(content),
-            checksum=checksum,
+            adapter=JsonFixtureAdapter(),
         )
 
 
@@ -133,6 +124,7 @@ def test_prepared_lifecycle_registers_verified_file_without_bytes_upload(
         source_contract(),
         PreparedBundle(path, len(content), sha256(content).hexdigest()),
         source_date=date(2026, 7, 15),
+        adapter=JsonFixtureAdapter(),
     )
 
     assert result.status == "Pass"
@@ -209,6 +201,7 @@ def test_verified_s3_metadata_is_registered_before_parse_and_inline_content_is_a
         raw,
         source_date=date(2026, 7, 15),
         content_type="application/zip",
+        adapter=JsonFixtureAdapter(),
     )
 
     assert result.status == "Pass"
@@ -253,13 +246,15 @@ def test_source_refresh_lock_does_not_block_its_publication_transaction(
     lifecycle = DatasetLifecycleService(
         repository,
         clock=lambda: datetime(2026, 7, 19, tzinfo=UTC),
+        raw_store=VerifiedRawStore(),
     )
     raw = b'{"rows":[{"station_id":"station-1","name":"Station","latitude":37.5,"longitude":127.0}]}'
 
     try:
         with repository.source_lock("fixture.rail-station"):
             result = lifecycle.ingest_validate_publish(
-                source_contract(), raw, source_date=date(2026, 7, 19)
+                source_contract(), raw, source_date=date(2026, 7, 19),
+                adapter=JsonFixtureAdapter(),
             )
     finally:
         repository.close()
@@ -316,20 +311,13 @@ def test_incomplete_prepared_bundle_uses_verified_file_and_is_never_published(
     assert dataset_repository.publication_count("fixture.rail-station") == 0
 
 
-def test_incomplete_prepared_bundle_rejects_missing_storage_reason_and_temporal_value(
+def test_incomplete_prepared_bundle_rejects_missing_reason_and_temporal_value(
     tmp_path: Path,
 ) -> None:
     content = b"incomplete-provider-pages"
     path = tmp_path / "invalid-incomplete-bundle.zip"
     path.write_bytes(content)
     prepared = PreparedBundle(path, len(content), sha256(content).hexdigest())
-
-    without_storage = DatasetLifecycleService(NeverCalledRepository())  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match="verified external raw storage"):
-        without_storage.preserve_incomplete_prepared(
-            source_contract(), prepared, source_date=date(2026, 7, 15),
-            reason_codes=("API_SERVER_ERROR",),
-        )
 
     lifecycle = DatasetLifecycleService(
         NeverCalledRepository(),  # type: ignore[arg-type]

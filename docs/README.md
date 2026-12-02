@@ -79,8 +79,8 @@ home-search/
   built and deployed applications.
 - `apps/user/service/`: OAuth identity, user JWT, and refresh-token ownership
   boundary with its own build, container, and database.
-- `apps/ai/`: evidence-grounded FastAPI chatbot service. Slice 1에서는 외부
-  provider 없이 fail-closed skeleton만 활성화한다.
+- `apps/ai/`: evidence-grounded FastAPI chatbot service. 지원 범위는
+  `CHATBOT_CAPABILITY_REGISTRY.md`와 runtime 활성 설정을 따른다.
 - `apps/chat-bff/`: JWT를 다시 검증하고 AI timeout/error를 JSON/SSE 계약으로
   변환하는 Spring WebFlux 경계다.
 - `apps/ml/`: optional prediction runtime. Model artifacts are supplied at
@@ -112,40 +112,37 @@ chatbot overlay에서만 연결된다. 두 서비스는
 8. [UI_UX_MIGRATION.md](UI_UX_MIGRATION.md)
 9. [INFRA_AND_ENV.md](INFRA_AND_ENV.md)
 10. [STAGING_RUNBOOK.md](STAGING_RUNBOOK.md)
-11. [VERIFICATION_EVIDENCE.md](VERIFICATION_EVIDENCE.md)
-12. [JAVA_SPRING_BOOT_MODERNIZATION.md](JAVA_SPRING_BOOT_MODERNIZATION.md)
-13. [RESTRUCTURING_PLAN.md](RESTRUCTURING_PLAN.md)
-14. [USER_SERVICE_PLAN.md](USER_SERVICE_PLAN.md)
-15. [AI_SERVICE_PLAN.md](AI_SERVICE_PLAN.md)
-16. [CHATBOT_CAPABILITY_REGISTRY.md](CHATBOT_CAPABILITY_REGISTRY.md)
-17. [CHATBOT_DATA_SOURCES.md](CHATBOT_DATA_SOURCES.md)
-18. [CHATBOT_API_CONTRACT.md](CHATBOT_API_CONTRACT.md)
-19. [ADR 0001](adr/0001-evidence-grounded-chatbot-and-browser-memory.md)
-20. [ADR 0002](adr/0002-market-insight-news-and-digest-boundary.md)
-21. [ADR 0003](adr/0003-rolling-seven-day-market-insight.md)
-22. [ADR 0004](adr/0004-rolling-registration-date-fallback.md)
-23. [ADR 0005](adr/0005-recent-comparable-trade-rankings.md)
-24. [ADR 0006](adr/0006-market-news-evidence-publication-and-quality.md)
-25. [OPERATING_PLATFORM_PLAN.md](OPERATING_PLATFORM_PLAN.md)
-26. [KAFKA_EVENT_ARCHITECTURE.md](KAFKA_EVENT_ARCHITECTURE.md)
-27. [TERRAFORM_ENVIRONMENT_DESIGN.md](TERRAFORM_ENVIRONMENT_DESIGN.md)
-28. [CD_AND_RELEASE_RUNBOOK.md](CD_AND_RELEASE_RUNBOOK.md)
-29. [DATA_MIGRATION_AND_DR_RUNBOOK.md](DATA_MIGRATION_AND_DR_RUNBOOK.md)
-30. [ADR 0007](adr/0007-kafka-first-asynchronous-state-and-http-exceptions.md)
-31. [ADR 0008](adr/0008-production-database-ownership-and-ai-read-retirement.md)
-32. [ADR 0009](adr/0009-immutable-digest-promotion-and-terraform-environment-isolation.md)
-33. [BUDGET_PRODUCTION_ARCHITECTURE.md](BUDGET_PRODUCTION_ARCHITECTURE.md)
-34. [BUDGET_PRODUCTION_RUNBOOK.md](BUDGET_PRODUCTION_RUNBOOK.md)
-35. [BUDGET_PRODUCTION_THREAT_MODEL.md](BUDGET_PRODUCTION_THREAT_MODEL.md)
-36. [Budget Production 비용 보고서](reports/BUDGET_PRODUCTION_COST.md)
-37. [ADR 0011](adr/0011-budget-production-single-node-profile.md)
+11. [USER_SERVICE_PLAN.md](USER_SERVICE_PLAN.md)
+12. [AI_SERVICE_PLAN.md](AI_SERVICE_PLAN.md)
+13. [CHATBOT_CAPABILITY_REGISTRY.md](CHATBOT_CAPABILITY_REGISTRY.md)
+14. [CHATBOT_DATA_SOURCES.md](CHATBOT_DATA_SOURCES.md)
+15. [CHATBOT_API_CONTRACT.md](CHATBOT_API_CONTRACT.md)
+16. [ADR 0001](adr/0001-evidence-grounded-chatbot-and-browser-memory.md)
+17. [ADR 0002](adr/0002-market-insight-news-and-digest-boundary.md)
+18. [ADR 0003](adr/0003-rolling-seven-day-market-insight.md)
+19. [ADR 0004](adr/0004-rolling-registration-date-fallback.md)
+20. [ADR 0005](adr/0005-recent-comparable-trade-rankings.md)
+21. [ADR 0006](adr/0006-market-news-evidence-publication-and-quality.md)
+22. [OPERATING_PLATFORM_PLAN.md](OPERATING_PLATFORM_PLAN.md)
+23. [KAFKA_EVENT_ARCHITECTURE.md](KAFKA_EVENT_ARCHITECTURE.md)
+24. [TERRAFORM_ENVIRONMENT_DESIGN.md](TERRAFORM_ENVIRONMENT_DESIGN.md)
+25. [CD_AND_RELEASE_RUNBOOK.md](CD_AND_RELEASE_RUNBOOK.md)
+26. [DATA_MIGRATION_AND_DR_RUNBOOK.md](DATA_MIGRATION_AND_DR_RUNBOOK.md)
+27. [ADR 0007](adr/0007-kafka-first-asynchronous-state-and-http-exceptions.md)
+28. [ADR 0008](adr/0008-production-database-ownership-and-ai-read-retirement.md)
+29. [ADR 0009](adr/0009-immutable-digest-promotion-and-terraform-environment-isolation.md)
+30. [BUDGET_PRODUCTION_ARCHITECTURE.md](BUDGET_PRODUCTION_ARCHITECTURE.md)
+31. [BUDGET_PRODUCTION_RUNBOOK.md](BUDGET_PRODUCTION_RUNBOOK.md)
+32. [BUDGET_PRODUCTION_THREAT_MODEL.md](BUDGET_PRODUCTION_THREAT_MODEL.md)
+33. [Budget Production 비용 보고서](reports/BUDGET_PRODUCTION_COST.md)
+34. [ADR 0011](adr/0011-budget-production-single-node-profile.md)
 
 ## 디자인 작업 참고
 
 공개 웹 리디자인을 준비할 때는 [DESIGN.md](DESIGN.md)를 진입점으로 사용한다.
 구조를 선택하는 이유는 [디자인 판단의 개념](design/DESIGN_REASONING.md)에 정리한다.
 디자인 개념과 구현 규칙, [참고 조사](design/REFERENCE_RESEARCH.md),
-[현재 UI 감사](design/CURRENT_UI_AUDIT.md),
+[현재 UI 결정](../apps/web/DESIGN_DECISIONS.md),
 [팔레트 비교](design/PALETTE_STUDY.html)를 연결한다.
 사용자 방향과 후보 값을 구분한 준비안이며 기존 API·동작 정본을 대체하지 않는다.
 
@@ -166,6 +163,5 @@ the product/API/data authorities listed above.
   snapshots are not copied into the operational database.
 - UI/UX may change, but frontend calls must remain compatible with the public API
   contract.
-- Expansion order is user-service, chatbot parity, image/ECR CI, then AWS
-  deployment preparation. These services do not change the property-data
-  database or its public map/trade surface.
+- Approved extensions keep independent service ownership and do not add their
+  state to the public map/trade critical path.

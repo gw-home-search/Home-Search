@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 from .bundle import FileBundleArtifact, build_deterministic_bundle_file
 from .contracts import ReferenceSourceContract, load_reference_source_catalog
 from .file_snapshot_client import FileSnapshotClient, FileSnapshotError
-from .models import LifecycleResult
+from .models import IngestReport
 from .postgres import PostgresDatasetRepository
 from .rail_station import RailStationAdapter, rail_station_source_contract
 from .raw_store import S3RawObjectStore, s3_raw_store_from_environment
@@ -30,13 +29,6 @@ _XLSX_MEDIA_TYPES = (
 )
 
 
-@dataclass(frozen=True)
-class RailStationIngestReport:
-    result: LifecycleResult
-    page_count: int
-    raw_row_count: int
-
-
 def ingest_from_environment(
     environment: Mapping[str, str],
     *,
@@ -45,7 +37,7 @@ def ingest_from_environment(
     raw_store_factory: Callable[[Mapping[str, str]], S3RawObjectStore] = s3_raw_store_from_environment,
     today: Callable[[], date] = date.today,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-) -> RailStationIngestReport:
+) -> IngestReport:
     importer_dsn = _required(environment, "HOME_AI_IMPORTER_DSN")
     _validate_importer_dsn(importer_dsn)
     try:
@@ -123,7 +115,7 @@ def ingest_from_environment(
         )
     finally:
         repository.close()
-    return RailStationIngestReport(
+    return IngestReport(
         result=result, page_count=1, raw_row_count=result.raw_row_count
     )
 

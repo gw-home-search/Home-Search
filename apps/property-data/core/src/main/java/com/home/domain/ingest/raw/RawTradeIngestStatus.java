@@ -11,11 +11,4 @@ public enum RawTradeIngestStatus {
     MATCH_FAILED,
     PARSE_FAILED,
     SKIPPED_INVALID;
-
-    /**
-     * 추가 정규화 작업이 끝난 상태인지 판단한다.
-     */
-    public boolean isTerminal() {
-        return this != RECEIVED;
-    }
 }

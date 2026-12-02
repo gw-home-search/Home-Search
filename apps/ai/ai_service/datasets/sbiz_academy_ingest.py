@@ -4,12 +4,11 @@ import csv
 import hashlib
 import json
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 from .contracts import load_reference_source_catalog
-from .models import LifecycleResult
+from .models import IngestReport
 from .postgres import PostgresDatasetRepository
 from .raw_store import S3RawObjectStore, s3_raw_store_from_environment
 from .sbiz_academy import (
@@ -32,13 +31,6 @@ _TAXONOMY_COLUMNS = (
 )
 
 
-@dataclass(frozen=True)
-class SbizAcademyIngestReport:
-    result: LifecycleResult
-    page_count: int
-    raw_row_count: int
-
-
 def ingest_from_environment(
     environment: Mapping[str, str],
     *,
@@ -48,7 +40,7 @@ def ingest_from_environment(
     taxonomy_loader: Callable[[], tuple[SbizTaxonomyContract, dict[str, object]]] | None = None,
     today: Callable[[], date] = date.today,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-) -> SbizAcademyIngestReport:
+) -> IngestReport:
     importer_dsn = _required(environment, "HOME_AI_IMPORTER_DSN")
     service_key = _required(environment, "HOME_AI_DATA_GO_KR_SERVICE_KEY")
     _validate_importer_dsn(importer_dsn)
@@ -110,7 +102,7 @@ def ingest_from_environment(
         )
     finally:
         repository.close()
-    return SbizAcademyIngestReport(result, collected.page_count, collected.raw_row_count)
+    return IngestReport(result, collected.page_count, collected.raw_row_count)
 
 
 def _load_taxonomy() -> tuple[SbizTaxonomyContract, dict[str, object]]:

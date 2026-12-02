@@ -11,8 +11,9 @@
   기능 작업으로 범위를 넓히지 않는다. 결정이 필요한 부분만 대화로 확인한다.
 - 수정 중에는 관련 테스트로 확인하고, 완료 전에 해당 영역의 검증을 실행한다.
   실패와 미실행 항목을 숨기지 않는다.
-- 작업 기록은 PR에 모은다. 변경 이유와 결과, 실제 검증, 계약·데이터·보안 영향과
-  남은 위험을 적는다. PR 검사는 민감 파일·생성물 반입을 차단하며, 본문의
+- 미해결 결정·후속 작업은 이슈에, 완료 변경·실제 검증·영향·남은 위험은 PR에 모은다.
+  관련 이슈가 있으면 PR에서 연결한다. 명확한 요청에 이슈 등록을 선행 조건으로 두지 않는다.
+  PR 검사는 민감 파일·생성물 반입을 차단하며, 본문의
   정확한 제목이나 문구 형식을 판정하지 않는다. 별도 worklog, 실행 JSON,
   Markdown 보고서, 스킬 사용표는 만들지 않는다.
 - 오래 유지할 제품·운영 결정만 정본 문서에 반영한다. 일회성 점검 결과를 문서로 쌓지 않는다.
@@ -101,7 +102,11 @@ Java record 자동 생성 메서드는 JaCoCo의 기본 필터를 사용한다.
 property-data 커버리지 검사도 Gradle의 변경 감지를 따른다. 외부 SQL/설정 파일은
 테스트 입력에 등록하여 변경 시 다시 실행한다. 테스트 코드·입력·산출물이 그대로면
 기존 실행 결과를 재사용하며, 환경 문제 재현에 필요한 경우에만 `--rerun-tasks`를
-명시한다.
+명시한다. 같은 worktree의 공유 included-build 출력을 갱신하는 서비스 gate에
+`--rerun-tasks`를 적용할 때는 순차 실행한다.
+
+Gradle 10 전환 시에는 기존 Asciidoctor/Grolifant deprecation의 호환성을
+확인한다. 과거 검증 수치를 현재 버전의 통과 근거로 사용하지 않는다.
 
 DB 저장소 동작 테스트는 기존 `JdbcPostgresTestSupport`로 스키마를 한 번 준비하고
 각 테스트의 데이터를 초기화한다. 테스트마다 전체 migration을 다시 수행하지
@@ -144,6 +149,10 @@ DB 연결 실패는 동작 RED가 아니다. 실제 테스트 이름·assertion�
 해당 CI와 runbook을 추가 확인한다. Terraform은 해당 root의 backend 없는 init,
 validate/test를 요구하며 apply는 포함하지 않는다. Compose 검사로 Terraform을
 검증하지 않는다. 미실행 검증은 `not run`과 사유를 남긴다.
+
+Infra는 변경 경계에 맞춰 `infra/test-compose-config.sh`,
+`infra/postgres/verify-service-boundaries.sh`, `infra/nginx/test-property-public.sh`를
+선택한다. 나머지 배포·복구 도구는 CI의 해당 검사와 소유 runbook을 따른다.
 
 ## 작업 깊이와 역할
 

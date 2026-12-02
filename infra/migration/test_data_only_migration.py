@@ -285,7 +285,9 @@ class ManifestValidationTest(unittest.TestCase):
             path.write_text(json.dumps(manifest), encoding="utf-8")
 
             with self.assertRaisesRegex(migration.MigrationError, "checksum"):
-                migration.validate_manifest_artifacts(path, expected_catalog_sha256="a" * 64)
+                migration.validate_manifest_artifacts(
+                    path, expected_catalog_sha256="a" * 64, allowed_datasets={"property:public.region"}
+                )
 
     def test_symlink_chunk_is_rejected_before_import(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

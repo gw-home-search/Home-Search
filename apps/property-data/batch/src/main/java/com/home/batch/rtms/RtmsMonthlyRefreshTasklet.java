@@ -71,16 +71,15 @@ public class RtmsMonthlyRefreshTasklet implements Tasklet {
                 .getStepExecution()
                 .getJobExecution()
                 .getExecutionContext();
+        List<String> dailyLawdCds = daily ? RtmsRefreshWorksetPlanner.parseLawdCds(configuredDailyLawdCds) : List.of();
         List<RtmsRefreshWorkUnit> workset =
-                workset(jobContext, contribution.getStepExecution().getJobParameters());
+                workset(jobContext, contribution.getStepExecution().getJobParameters(), dailyLawdCds);
         ExecutionCorrelationId correlationId = ExecutionCorrelationId.from(
                 contribution.getStepExecution().getJobParameters().getString("requestId"));
         collectionTracker.plan(
                 correlationId,
                 daily ? RtmsCollectionMode.DAILY : RtmsCollectionMode.BACKFILL,
-                daily && (configuredDailyLawdCds == null || configuredDailyLawdCds.isBlank())
-                        ? RtmsCollectionScopeType.NATIONWIDE
-                        : RtmsCollectionScopeType.TARGETED,
+                daily && dailyLawdCds.isEmpty() ? RtmsCollectionScopeType.NATIONWIDE : RtmsCollectionScopeType.TARGETED,
                 runDate(contribution.getStepExecution().getJobParameters()),
                 workset.stream()
                         .map(unit -> new RtmsCollectionWorkUnitPlan(unit.lawdCd(), unit.dealYmd()))
@@ -124,26 +123,22 @@ public class RtmsMonthlyRefreshTasklet implements Tasklet {
         };
     }
 
-    private List<RtmsRefreshWorkUnit> workset(ExecutionContext jobContext, JobParameters parameters) {
+    private List<RtmsRefreshWorkUnit> workset(
+            ExecutionContext jobContext, JobParameters parameters, List<String> dailyLawdCds) {
         if (jobContext.containsKey(WORKSET_CONTEXT_KEY)) {
             return Arrays.stream(jobContext.getString(WORKSET_CONTEXT_KEY).split(";"))
                     .filter(value -> !value.isBlank())
                     .map(RtmsRefreshWorkUnit::parse)
                     .toList();
         }
-        List<RtmsRefreshWorkUnit> planned = daily ? dailyWorkset(parameters) : backfillWorkset(parameters);
+        List<RtmsRefreshWorkUnit> planned = daily
+                ? planner.daily(LocalDate.parse(parameters.getString("runDate")), dailyLawdCds, dailyLookbackMonths)
+                : planner.backfill(
+                        parameters.getString("fromYmd"),
+                        parameters.getString("toYmd"),
+                        parameters.getString("lawdCds"));
         jobContext.putString(WORKSET_CONTEXT_KEY, serialize(planned));
         return planned;
-    }
-
-    private List<RtmsRefreshWorkUnit> dailyWorkset(JobParameters parameters) {
-        LocalDate runDate = LocalDate.parse(parameters.getString("runDate"));
-        return planner.daily(runDate, configuredDailyLawdCds, dailyLookbackMonths);
-    }
-
-    private List<RtmsRefreshWorkUnit> backfillWorkset(JobParameters parameters) {
-        return planner.backfill(
-                parameters.getString("fromYmd"), parameters.getString("toYmd"), parameters.getString("lawdCds"));
     }
 
     private static String serialize(List<RtmsRefreshWorkUnit> workset) {

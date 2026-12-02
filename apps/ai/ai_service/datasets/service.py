@@ -21,7 +21,7 @@ from .checksum import normalized_dataset_checksum_from_hashes
 from .normalized_spool import NormalizedRowSpool
 from .raw_store import StoredRawObject
 from .secure_temp import SecureTempWorkspace
-from .validation import RawPayloadError, parse_rows, validate_rows
+from .validation import RawPayloadError, validate_rows
 from .bundle import PreparedBundle
 
 
@@ -31,17 +31,6 @@ class PublicationStoreError(RuntimeError):
 
 class DatasetRepository(Protocol):
     def register_source_contract(self, contract: DatasetSourceContract, registered_at: datetime) -> UUID: ...
-
-    def acquire_raw(
-        self,
-        contract: DatasetSourceContract,
-        contract_id: UUID,
-        checksum: str,
-        raw_bytes: bytes,
-        source_date: date | None,
-        observed_at: datetime | None,
-        collected_at: datetime,
-    ) -> AcquisitionRecord: ...
 
     def acquire_stored_raw(
         self,
@@ -92,7 +81,7 @@ class DatasetLifecycleService:
         self,
         repository: DatasetRepository,
         *,
-        raw_store: RawObjectStore | None = None,
+        raw_store: RawObjectStore,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._repository = repository
@@ -106,7 +95,7 @@ class DatasetLifecycleService:
         *,
         source_date: date | None,
         observed_at: datetime | None = None,
-        adapter: DatasetAdapter | None = None,
+        adapter: DatasetAdapter,
         content_type: str = "application/octet-stream",
     ) -> LifecycleResult:
         return self._ingest_validate_publish(
@@ -121,19 +110,18 @@ class DatasetLifecycleService:
         *,
         source_date: date | None,
         observed_at: datetime | None,
-        adapter: DatasetAdapter | None,
+        adapter: DatasetAdapter,
         content_type: str,
         stored_raw: StoredRawObject | None,
     ) -> LifecycleResult:
         checksum = hashlib.sha256(raw_bytes).hexdigest()
-        selected_adapter = adapter or JsonDatasetAdapter()
-        parse_lazy = getattr(selected_adapter, "parse_lazy", None)
+        parse_lazy = getattr(adapter, "parse_lazy", None)
         if callable(parse_lazy):
             parser = lambda: parse_lazy(
                 raw_bytes, contract, source_date=source_date
             )
         else:
-            parser = lambda: selected_adapter.parse(
+            parser = lambda: adapter.parse(
                 raw_bytes, contract, source_date=source_date
             )
         return self._register_validate_publish(
@@ -176,7 +164,7 @@ class DatasetLifecycleService:
                 or stored_raw.byte_length != raw_byte_length
             ):
                 raise ValueError("verified raw metadata does not match prepared content")
-        elif self._raw_store is not None:
+        else:
             if raw_bytes is None:
                 raise ValueError("inline raw bytes are required")
             stored_raw = self._raw_store.put_verified(
@@ -186,20 +174,8 @@ class DatasetLifecycleService:
                 content_type=content_type,
             )
         contract_id = self._repository.register_source_contract(contract, collected_at)
-        acquisition = (
-            self._repository.acquire_stored_raw(
-                contract, contract_id, stored_raw, source_date, observed_at, collected_at
-            )
-            if stored_raw is not None
-            else self._repository.acquire_raw(
-                contract,
-                contract_id,
-                checksum,
-                _required_raw_bytes(raw_bytes),
-                source_date,
-                observed_at,
-                collected_at,
-            )
+        acquisition = self._repository.acquire_stored_raw(
+            contract, contract_id, stored_raw, source_date, observed_at, collected_at
         )
         if not acquisition.created:
             existing = self._repository.result(
@@ -319,11 +295,9 @@ class DatasetLifecycleService:
         *,
         source_date: date | None,
         observed_at: datetime | None = None,
-        adapter: DatasetAdapter | None = None,
+        adapter: DatasetAdapter,
         content_type: str = "application/zip",
     ) -> LifecycleResult:
-        if self._raw_store is None:
-            raise ValueError("prepared bundles require verified external raw storage")
         stored_raw = self._raw_store.put_verified_file(
             source_id=contract.source_id,
             checksum=prepared.checksum,
@@ -334,8 +308,7 @@ class DatasetLifecycleService:
         checksum, byte_length = _file_checksum_and_length(prepared.path)
         if checksum != prepared.checksum or byte_length != prepared.byte_length:
             raise ValueError("prepared bundle metadata does not match file content")
-        selected_adapter = adapter or JsonDatasetAdapter()
-        parse_file = getattr(selected_adapter, "parse_file", None)
+        parse_file = getattr(adapter, "parse_file", None)
         if callable(parse_file):
             return self._register_validate_publish(
                 contract,
@@ -376,8 +349,6 @@ class DatasetLifecycleService:
         reason_codes: tuple[str, ...],
         content_type: str = "application/zip",
     ) -> LifecycleResult:
-        if self._raw_store is None:
-            raise ValueError("incomplete bundles require verified external raw storage")
         if not reason_codes or any(not reason.strip() for reason in reason_codes):
             raise ValueError("incomplete bundle reason codes are required")
         collected_at = self._clock()
@@ -423,8 +394,6 @@ class DatasetLifecycleService:
         reason_codes: tuple[str, ...],
         content_type: str = "application/zip",
     ) -> LifecycleResult:
-        if self._raw_store is None:
-            raise ValueError("incomplete bundles require verified external raw storage")
         if not reason_codes or any(not reason.strip() for reason in reason_codes):
             raise ValueError("incomplete bundle reason codes are required")
         collected_at = self._clock()
@@ -469,24 +438,6 @@ class DatasetAdapter(Protocol):
         *,
         source_date: date | None,
     ) -> ParsedDataset: ...
-
-
-class JsonDatasetAdapter:
-    def parse(
-        self,
-        raw_bytes: bytes,
-        contract: DatasetSourceContract,
-        *,
-        source_date: date | None,
-    ) -> ParsedDataset:
-        del source_date
-        return ParsedDataset(rows=parse_rows(raw_bytes, contract.encoding))
-
-
-def _required_raw_bytes(raw_bytes: bytes | None) -> bytes:
-    if raw_bytes is None:
-        raise ValueError("inline raw bytes are required")
-    return raw_bytes
 
 
 def _file_checksum_and_length(path: Path) -> tuple[str, int]:

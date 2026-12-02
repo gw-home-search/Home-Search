@@ -202,8 +202,7 @@ else
     bff_public_key_paths="$(required_value "$bff_vars_file" HOME_CHAT_BFF_JWT_PUBLIC_KEY_PATHS)"
     ai_public_key_paths="$(required_value "$ai_vars_file" HOME_AI_JWT_PUBLIC_KEY_PATHS)"
 fi
-if [[ "$using_default_runtime_files" == "true" ]]; then
-    ai_property_dsn="$(AI_READER_PASSWORD="$ai_property_reader_db_password" python3 - <<'PY'
+default_ai_property_dsn="$(AI_READER_PASSWORD="$ai_property_reader_db_password" python3 - <<'PY'
 import os
 from urllib.parse import quote
 
@@ -211,6 +210,8 @@ password = quote(os.environ["AI_READER_PASSWORD"], safe="")
 print(f"postgresql://home_search_ai_reader:{password}@postgis:5432/home_search")
 PY
 )"
+if [[ "$using_default_runtime_files" == "true" ]]; then
+    ai_property_dsn="$default_ai_property_dsn"
 else
     ai_property_dsn="$(required_value "$ai_vars_file" HOME_AI_PROPERTY_DSN)"
 fi
@@ -267,71 +268,13 @@ fi
 
 [[ "$ai_property_dsn" != *[[:space:]]* ]] \
     || reject "HOME_AI_PROPERTY_DSN에 공백을 사용할 수 없습니다."
-if ! AI_PROPERTY_DSN="$ai_property_dsn" AI_READER_PASSWORD="$ai_property_reader_db_password" python3 - <<'PY'
-import os
-import sys
-from urllib.parse import quote, unquote, urlsplit
-
-try:
-    raw_dsn = os.environ["AI_PROPERTY_DSN"]
-    reader_password = os.environ["AI_READER_PASSWORD"]
-    expected_dsn = (
-        "postgresql://home_search_ai_reader:"
-        f"{quote(reader_password, safe='')}@postgis:5432/home_search"
-    )
-    parsed = urlsplit(raw_dsn)
-    valid = (
-        raw_dsn == expected_dsn
-        and parsed.scheme == "postgresql"
-        and parsed.username == "home_search_ai_reader"
-        and unquote(parsed.password or "") == reader_password
-        and parsed.hostname == "postgis"
-        and parsed.port == 5432
-        and parsed.path == "/home_search"
-        and not parsed.query
-        and not parsed.fragment
-    )
-except (KeyError, ValueError):
-    valid = False
-sys.exit(0 if valid else 1)
-PY
-then
-    reject "HOME_AI_PROPERTY_DSN과 AI_PROPERTY_READER_DB_PASSWORD가 일치하지 않습니다."
-fi
+[[ "$ai_property_dsn" == "$default_ai_property_dsn" ]] \
+    || reject "HOME_AI_PROPERTY_DSN과 AI_PROPERTY_READER_DB_PASSWORD가 일치하지 않습니다."
 
 [[ "$ai_reference_dsn" != *[[:space:]]* ]] \
     || reject "HOME_AI_REFERENCE_DSN에 공백을 사용할 수 없습니다."
-if ! AI_REFERENCE_DSN="$ai_reference_dsn" AI_RUNTIME_PASSWORD="$ai_data_runtime_db_password" python3 - <<'PY'
-import os
-import sys
-from urllib.parse import quote, unquote, urlsplit
-
-try:
-    raw_dsn = os.environ["AI_REFERENCE_DSN"]
-    runtime_password = os.environ["AI_RUNTIME_PASSWORD"]
-    expected_dsn = (
-        "postgresql://home_search_ai_runtime:"
-        f"{quote(runtime_password, safe='')}@postgis:5432/home_search_ai"
-    )
-    parsed = urlsplit(raw_dsn)
-    valid = (
-        raw_dsn == expected_dsn
-        and parsed.scheme == "postgresql"
-        and parsed.username == "home_search_ai_runtime"
-        and unquote(parsed.password or "") == runtime_password
-        and parsed.hostname == "postgis"
-        and parsed.port == 5432
-        and parsed.path == "/home_search_ai"
-        and not parsed.query
-        and not parsed.fragment
-    )
-except (KeyError, ValueError):
-    valid = False
-sys.exit(0 if valid else 1)
-PY
-then
-    reject "HOME_AI_REFERENCE_DSN과 AI_DATA_RUNTIME_DB_PASSWORD가 일치하지 않습니다."
-fi
+[[ "$ai_reference_dsn" == "$default_ai_reference_dsn" ]] \
+    || reject "HOME_AI_REFERENCE_DSN과 AI_DATA_RUNTIME_DB_PASSWORD가 일치하지 않습니다."
 
 if ! AI_OPENAI_API_KEY="$ai_openai_api_key" \
     AI_OPENAI_PRIMARY_MODEL="$ai_openai_primary_model" \

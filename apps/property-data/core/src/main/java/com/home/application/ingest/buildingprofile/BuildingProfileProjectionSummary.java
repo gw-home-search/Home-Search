@@ -5,5 +5,4 @@ public record BuildingProfileProjectionSummary(
         int complexCount,
         int projectableComplexCount,
         int buildingCount,
-        String complexSnapshotSha256,
         boolean alreadyCompleted) {}

@@ -14,32 +14,6 @@ class JdbcBuildingRegisterProfileMigrationTest extends JdbcMigrationTestSupport 
     private static final UUID PARSE_RUN_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174201");
 
     @Test
-    @DisplayName("profile discovery schema는 versioned typed evidence를 append-only로 보존한다")
-    void createsVersionedProfileEvidenceSchema() {
-        flyway(null).clean();
-        flyway(null).migrate();
-
-        assertThat(List.of(
-                        "building_register_profile_sample_stratum",
-                        "building_register_profile_sample_pnu",
-                        "building_register_profile_parse_run",
-                        "building_register_profile_parse_page",
-                        "building_register_profile_record",
-                        "building_register_profile_value",
-                        "building_register_profile_schema_observation",
-                        "building_register_profile_hierarchy_reason",
-                        "building_register_profile_scope_assignment",
-                        "building_register_profile_complex_match",
-                        "legal_dong_code_import",
-                        "legal_dong_code_mapping",
-                        "building_register_profile_code_lookup",
-                        "building_register_profile_analysis_run",
-                        "building_register_profile_comparison",
-                        "building_register_profile_field_quality"))
-                .allMatch(table -> regclass(table) != null);
-    }
-
-    @Test
     @DisplayName("profile evidence는 runtime role에 삭제 없는 최소 권한만 부여한다")
     void grantsAppendOnlyRuntimePrivileges() {
         flyway(null).clean();
@@ -213,15 +187,6 @@ class JdbcBuildingRegisterProfileMigrationTest extends JdbcMigrationTestSupport 
                 .param("state", state)
                 .param("raw", value)
                 .update();
-    }
-
-    private String regclass(String name) {
-        return jdbcClient
-                .sql("SELECT to_regclass(:name)::text")
-                .param("name", name)
-                .query(String.class)
-                .optional()
-                .orElse(null);
     }
 
     private boolean hasTablePrivilege(String table, String privileges) {

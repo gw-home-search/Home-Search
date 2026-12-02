@@ -10,11 +10,9 @@ import answer_first_eval
 from answer_first_eval import (
     AnswerFirstGoldenCase,
     grade_answer_first_response,
-    grade_agentic_selection_stability,
     compare_rollout_responses,
     load_answer_first_catalog,
     AnswerFirstEvalError,
-    assess_production_coverage,
     evaluate_rollout_catalog,
     rollout_fingerprint,
 )
@@ -83,7 +81,6 @@ def test_answer_first_catalog_has_the_approved_agentic_120_case_distribution() -
         for category in answer_first_eval.EXPECTED_CATEGORY_COUNTS
     } == answer_first_eval.EXPECTED_CATEGORY_COUNTS
     assert all(len(case.allowed_modes) == 1 for case in cases)
-    assert {case.cohort for case in cases} == {"PRODUCTION", "EXPERIMENTAL"}
     assert {case.scenario for case in cases}.issuperset({
         "NORMAL_FULL", "DEFAULTED_INPUT", "VERIFIED_ZERO",
         "OPTIONAL_SOURCE_UNAVAILABLE", "LLM_ALL_TIMEOUT",
@@ -233,18 +230,6 @@ def test_answer_first_grader_accepts_grounded_best_effort_result() -> None:
     assert grade_answer_first_response(case, response) == ()
 
 
-def test_agentic_selection_stability_requires_two_shared_candidates_across_five_runs() -> None:
-    assert grade_agentic_selection_stability((
-        (10, 20, 30), (20, 10, 40), (10, 50, 20), (20, 60, 10), (10, 20, 70),
-    )) == ()
-    assert grade_agentic_selection_stability((
-        (10, 20, 30), (10, 40, 50), (10, 60, 70), (10, 80, 90), (10, 11, 12),
-    )) == ("TOP_THREE_OVERLAP_BELOW_TWO",)
-    assert grade_agentic_selection_stability(((1, 1, 2),)) == (
-        "SELECTION_RUNS_INVALID",
-    )
-
-
 @pytest.mark.parametrize("values", [
     ("BAD_ID", "exact_simple", "질문", ("COMPLETE",)),
     ("valid-id", "unknown", "질문", ("COMPLETE",)),
@@ -325,35 +310,6 @@ def test_answer_first_grader_rejects_missing_requested_goal_and_open_citations()
         "REQUESTED_CAPABILITY_MISSING",
         "FACT_CITATION_CLOSURE_FAILED",
     )
-
-
-def test_production_coverage_separates_inactive_and_missing_condition_cases() -> None:
-    cases = load_answer_first_catalog(_catalog_path())
-    by_id = {case.case_id: case for case in cases}
-    enabled_property = frozenset({
-        "complex_identity", "recent_trade_lookup", "price_trend",
-        "recommendation", "comparison",
-    })
-    enabled_reference = frozenset({
-        "academy_lookup", "rail_station_lookup", "school_location", "retail_location",
-    })
-
-    trade = assess_production_coverage(
-        by_id["exact-simple-01"], enabled_property, enabled_reference
-    )
-    childcare = assess_production_coverage(
-        by_id["exact-simple-08"], enabled_property, enabled_reference
-    )
-    missing_area = assess_production_coverage(
-        by_id["missing-conditions-02"], enabled_property, enabled_reference
-    )
-
-    assert trade.production_answerable is True
-    assert trade.blockers == ()
-    assert childcare.production_answerable is False
-    assert childcare.blockers == ("CAPABILITY_INACTIVE:childcare_lookup",)
-    assert missing_area.production_answerable is False
-    assert missing_area.blockers == ("PRICE_TREND_AREA_REQUIRED",)
 
 
 @pytest.mark.parametrize(

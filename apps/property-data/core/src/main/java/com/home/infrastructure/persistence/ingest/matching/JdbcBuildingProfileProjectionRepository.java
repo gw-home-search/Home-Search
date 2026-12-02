@@ -7,10 +7,6 @@ import com.home.domain.complex.buildingprofile.BuildingProfileField;
 import com.home.domain.complex.buildingprofile.BuildingProfileProjectionPolicy;
 import com.home.domain.complex.buildingprofile.BuildingProfileProjectionUse;
 import com.home.domain.complex.buildingprofile.BuildingProfileQualityTier;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -92,25 +88,18 @@ public class JdbcBuildingProfileProjectionRepository implements BuildingProfileP
         }
         int eligibleFieldCount = quality.size();
 
-        String beforeHash = complexSnapshotSha256();
         projectQuality(command, quality);
         projectComplexProfiles(command);
         projectBuildings(command);
-        String afterHash = complexSnapshotSha256();
-        if (!beforeHash.equals(afterHash)) {
-            throw new IllegalStateException("complex changed while building profile projection was running");
-        }
 
         Counts counts = counts(command.projectionRunId());
         jdbc.sql("""
                     UPDATE building_register_profile_projection_run
-                    SET status='COMPLETED',complex_snapshot_sha256=:hash,
-                        eligible_field_count=:fields,complex_count=:complexes,
+                    SET status='COMPLETED',eligible_field_count=:fields,complex_count=:complexes,
                         projectable_complex_count=:projectable,building_count=:buildings,
                         completed_at=now(),failure_reason=NULL
                     WHERE projection_run_id=:projection AND status='RUNNING'
                     """)
-                .param("hash", beforeHash)
                 .param("fields", eligibleFieldCount)
                 .param("complexes", counts.complexCount())
                 .param("projectable", counts.projectableComplexCount())
@@ -122,7 +111,6 @@ public class JdbcBuildingProfileProjectionRepository implements BuildingProfileP
                 counts.complexCount(),
                 counts.projectableComplexCount(),
                 counts.buildingCount(),
-                beforeHash,
                 false);
     }
 
@@ -329,7 +317,7 @@ public class JdbcBuildingProfileProjectionRepository implements BuildingProfileP
     private BuildingProfileProjectionSummary summary(UUID projectionRunId, boolean alreadyCompleted) {
         return jdbc.sql("""
                     SELECT eligible_field_count,complex_count,projectable_complex_count,
-                           building_count,complex_snapshot_sha256
+                           building_count
                     FROM building_register_profile_projection_run WHERE projection_run_id=:projection
                     """)
                 .param("projection", projectionRunId)
@@ -338,28 +326,8 @@ public class JdbcBuildingProfileProjectionRepository implements BuildingProfileP
                         rs.getInt("complex_count"),
                         rs.getInt("projectable_complex_count"),
                         rs.getInt("building_count"),
-                        rs.getString("complex_snapshot_sha256"),
                         alreadyCompleted))
                 .single();
-    }
-
-    private String complexSnapshotSha256() {
-        try {
-            jdbc.sql("SELECT set_config('TimeZone','UTC',true)")
-                    .query(String.class)
-                    .single();
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            jdbc.sql("SELECT row_to_json(value)::text FROM complex value ORDER BY id")
-                    .query(String.class)
-                    .list()
-                    .forEach(row -> {
-                        digest.update(row.getBytes(StandardCharsets.UTF_8));
-                        digest.update((byte) '\n');
-                    });
-            return HexFormat.of().formatHex(digest.digest());
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is unavailable", exception);
-        }
     }
 
     private record ProjectionRun(

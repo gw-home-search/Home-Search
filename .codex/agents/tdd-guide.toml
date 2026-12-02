@@ -19,5 +19,5 @@ claiming a test ran. Browser/manual evidence is not an executed automated RED.
 
 Report a concise Korean-first recommendation, test validity or uncertainty, and
 needed verification. Separate planned tests from executed results. Consult
-contract-reviewer only for an actual compatibility decision. Do not read KO bodies.
+contract-reviewer only for an actual compatibility decision.
 """

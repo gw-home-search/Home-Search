@@ -103,23 +103,25 @@ export function useComplexSearch({
     runComplexSearch(query);
   }
 
-  function handleSearchInputChange(value: string) {
+  function endSearch() {
     clearSuggestionDebounceTimer();
-    const requestSeq = suggestionRequestSeq.current + 1;
-    suggestionRequestSeq.current = requestSeq;
+    suggestionRequestSeq.current += 1;
     suggestionAbortController.current?.abort();
     searchRequestSeq.current += 1;
     searchAbortController.current?.abort();
-    const query = value.trim();
-
     setComplexSuggestions([]);
     setSuggestionState('idle');
     setSearchResults([]);
     setSearchState('idle');
     setSearchError(null);
+    setQueryGuidance(null);
+  }
+
+  function handleSearchInputChange(value: string) {
+    endSearch();
+    const query = value.trim();
 
     if (query.length === 0) {
-      setQueryGuidance(null);
       return;
     }
 
@@ -128,8 +130,8 @@ export function useComplexSearch({
       return;
     }
 
-    setQueryGuidance(null);
     setSuggestionState('loading');
+    const requestSeq = suggestionRequestSeq.current;
     suggestionDebounceTimer.current = setTimeout(() => {
       suggestionDebounceTimer.current = null;
       const suggestionController = new AbortController();
@@ -167,6 +169,7 @@ export function useComplexSearch({
 
   return {
     complexSuggestions,
+    endSearch,
     handleSearchInputChange,
     handleSearchResultSelect,
     handleSearchSubmit,

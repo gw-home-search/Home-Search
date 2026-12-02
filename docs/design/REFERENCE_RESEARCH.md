@@ -1,6 +1,6 @@
 # 리디자인 참고 조사와 해석
 
-조사일: 2026-12-01~02 KST. 적용 기준은 [DESIGN.md](../DESIGN.md), 코드 기준 현황은 [CURRENT_UI_AUDIT.md](CURRENT_UI_AUDIT.md)를 본다.
+조사일: 2026-12-01~02 KST. 적용 기준은 [DESIGN.md](../DESIGN.md), 현재 구현 기준은 [UI 결정](../../apps/web/DESIGN_DECISIONS.md)과 해당 코드를 본다.
 
 이 문서는 공개 서비스 관찰, 공식 설계 자료, 접근성 표준, Home Search 제안을 구분한다. 경쟁 서비스의 내부 의도·사용자 성과·정확한 CSS 값은 외형만 보고 추정하지 않는다.
 

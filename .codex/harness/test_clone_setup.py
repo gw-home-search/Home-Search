@@ -23,10 +23,8 @@ class CloneSetupTests(unittest.TestCase):
         cls.base = Path(cls.temporary.name).resolve()
         seed = cls.base / 'seed'
         seed.mkdir()
-        for directory in ('.codex', '.agents'):
-            shutil.copytree(ROOT / directory, seed / directory,
-                            ignore=shutil.ignore_patterns('__pycache__', 'reports'))
-        for name in ('AGENTS.md', '.gitignore', 'docs/README.md', 'docs/AGENT_WORKFLOW.md'):
+        for name in ('.codex/hooks.json', '.codex/hooks/hook_common.py',
+                     '.codex/hooks/pre_tool_use_policy.py'):
             target = seed / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, target)

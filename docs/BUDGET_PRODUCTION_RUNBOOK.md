@@ -139,7 +139,7 @@ branch에는 권한을 주지 않는다.
 
 1. 병합된 `main` commit에 아직 사용되지 않은 exact release tag를 붙이고 18개
    application image와 2개 platform manifest, SBOM, provenance가 성공한 뒤 tag/SHA와
-   `property_migration_target=41`을 입력한다.
+   `property_migration_target=42`을 입력한다.
 2. plan job이 live phase `public`, DNS enablement, PostgreSQL/Valkey health, 26시간 이내
    backup, root 8GiB/data 20GiB 여유 공간을 확인한다. release의 application digest만
    사용하고 live PostgreSQL/Valkey digest 두 개는 그대로 tfvars에 넣는다.
@@ -147,13 +147,14 @@ branch에는 권한을 주지 않는다.
    `rtms-daily-refresh`의 제한된 Scheduler/Step Functions/IAM/alarm만 허용한다. EC2, EBS, EIP, VPC, S3,
    DNS, platform service 변경 또는 보존형 task definition 외 delete가 있으면 승인하지 않는다.
 4. protected 승인 뒤 기존 application task definition ARN과 desired count를 캡처한다.
-   새 backup one-shot의 read-only audit가 V39, V40 또는 V41 exact history와
+   새 backup one-shot의 read-only audit가 V39~V42 exact history와
    `complex`/`complex_name_alias`/`parcel`/`trade` row count·식별자 checksum을 S3의
    release별 `logical/rollout-audit` prefix에 기록한다.
-5. property Flyway만 `target=41 migrate`, `target=41 validate` 순서로 실행한다. V40/V41의
+5. property Flyway만 `target=42 migrate`, `target=42 validate` 순서로 실행한다. V40~V42의
    migration 실패, history drift, failed/missing/out-of-order migration이면
-   application rollout을 시작하지 않는다. after audit는 V41 history와 before snapshot의
-   row count/checksum 동일성을 함께 강제한다.
+   application rollout을 시작하지 않는다. after audit는 V42 history와 before snapshot의
+   row count/checksum 동일성을 함께 강제한다. V42가 먼저 적용되어야 새 profile Batch가
+   해시 없이 완료할 수 있다. 과거 해시는 보존하며 이전 Batch로 롤백해도 V42는 유지한다.
 6. `property-api → user-api → ai → chat-bff`를 각각 stable까지 교체한다. 기존
    public gateway를 통해 20개 동시 prefix 검색과 backend smoke가 성공한 뒤
    `public-gateway`를 마지막으로 교체한다.

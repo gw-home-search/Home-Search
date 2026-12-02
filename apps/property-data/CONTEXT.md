@@ -20,8 +20,6 @@ service. It uses the `batch` directory and keeps the same
 **External database CLI** is the explicit run-and-exit Flyway mode backed by
 `db/migration/api`, `db/flyway.conf`, and `ops/property-flyway.sh`. API and Batch
 keep Flyway auto-execution disabled and do not package Flyway or migration SQL.
-The completed local Java-to-SQL history cutover remains sanitized documentation
-evidence only; its executable one-time repair command has been removed.
 
 **Layered backend** means `application`, `domain`, `infrastructure`, and `global` responsibilities remain separate.
 

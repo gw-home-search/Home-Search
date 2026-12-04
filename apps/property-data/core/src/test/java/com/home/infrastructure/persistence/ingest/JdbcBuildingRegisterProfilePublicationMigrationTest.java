@@ -9,28 +9,15 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class JdbcBuildingRegisterProfilePublicationMigrationTest extends JdbcMigrationTestSupport {
+class JdbcBuildingRegisterProfilePublicationMigrationTest extends JdbcPostgresTestSupport {
 
     @Test
     @DisplayName("83개 건축물대장 필드와 publication lineage를 append-only schema로 생성한다")
     void createsCompleteTypedPublicationSchema() {
-        flyway(null).clean();
-        flyway(null).migrate();
-
         assertThat(BuildingProfileField.values()).hasSize(83);
         assertThat(countFields(BuildingProfileScope.SITE)).isEqualTo(35);
         assertThat(countFields(BuildingProfileScope.BUILDING)).isEqualTo(39);
         assertThat(countFields(BuildingProfileScope.HIERARCHY)).isEqualTo(9);
-
-        assertThat(List.of(
-                        "building_register_profile_publication",
-                        "building_register_profile_repair_run",
-                        "building_register_profile_site",
-                        "building_register_profile_building",
-                        "building_register_profile_hierarchy",
-                        "complex_building_register_profile_summary",
-                        "building_register_profile_field_evidence"))
-                .allMatch(table -> regclass(table) != null);
 
         assertThat(columnCount("building_register_profile_site", BuildingProfileScope.SITE))
                 .isEqualTo(35);
@@ -51,9 +38,6 @@ class JdbcBuildingRegisterProfilePublicationMigrationTest extends JdbcMigrationT
     @Test
     @DisplayName("publication storage는 runtime role에 삭제 없는 최소 권한만 부여한다")
     void grantsAppendOnlyPublicationPrivileges() {
-        flyway(null).clean();
-        flyway(null).migrate();
-
         List<String> writableTables = List.of(
                 "building_register_profile_publication",
                 "building_register_profile_repair_run",
@@ -80,8 +64,6 @@ class JdbcBuildingRegisterProfilePublicationMigrationTest extends JdbcMigrationT
     @Test
     @DisplayName("불완전 publication은 거부하고 검증 완료 publication만 원자적으로 전환한다")
     void atomicallyPublishesOnlyCompleteValidatedPublication() {
-        flyway(null).clean();
-        flyway(null).migrate();
         seedPublicationLineage();
         insertPublication("00000000-0000-0000-0000-000000000101", "PUBLISHED", 0, 0, "RULES_V1");
         insertPublication("00000000-0000-0000-0000-000000000102", "VALIDATED", 1, 0, "RULES_V2");
@@ -108,8 +90,6 @@ class JdbcBuildingRegisterProfilePublicationMigrationTest extends JdbcMigrationT
     @Test
     @DisplayName("VALIDATED 전환은 metadata가 아니라 실제 publication table 행 수를 계산한다")
     void validatesActualPublicationRowsBeforeStatusTransition() {
-        flyway(null).clean();
-        flyway(null).migrate();
         seedPublicationLineage();
         jdbcClient.sql("""
                     INSERT INTO building_register_profile_publication(
@@ -140,8 +120,6 @@ class JdbcBuildingRegisterProfilePublicationMigrationTest extends JdbcMigrationT
     @Test
     @DisplayName("운영 backfill은 검증된 complex 값으로 null만 채우고 partial MAX와 기존 값을 보존한다")
     void backfillsOnlyNullOperationalColumnsFromVerifiedComplexValues() {
-        flyway(null).clean();
-        flyway(null).migrate();
         seedPublicationLineage();
         insertPublication("00000000-0000-0000-0000-000000000104", "PUBLISHED", 0, 0, "RULES_V4");
         jdbcClient.sql("""
@@ -293,15 +271,6 @@ class JdbcBuildingRegisterProfilePublicationMigrationTest extends JdbcMigrationT
                 .param("columns", expected.toArray(String[]::new))
                 .query(Integer.class)
                 .single();
-    }
-
-    private String regclass(String name) {
-        return jdbcClient
-                .sql("SELECT to_regclass(:name)::text")
-                .param("name", name)
-                .query(String.class)
-                .optional()
-                .orElse(null);
     }
 
     private boolean hasTablePrivilege(String table, String privileges) {

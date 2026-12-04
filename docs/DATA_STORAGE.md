@@ -31,34 +31,10 @@ Store real-estate trade data safely enough that failed processing can be
 explained and repeated. Home Search prioritizes correctness, traceability, and map
 display over aggregate analytics.
 
-Fixed paths:
-
-- Source backend: `/Users/gwongwangjae/IdeaProjects/home-server`
-- Target repository: `/Users/gwongwangjae/home-search`
-
-## Source Findings
-
-Current trade collection code:
-
-- `ApisClient.getAptTrade(...)`
-- `TradeDailyCollectService`
-- `TradeDailyCollectTasklet`
-- `TradeInitTasklet`
-- `ComplexResolveService`
-- `TradeBulkWriter`
-
-Current persistence mismatch:
-
-- `domain/trade/Trade.java` maps `trade.complex_id`.
-- `DetailUseCase.findAllTradeByParcelId(...)` queries by complex IDs.
-- `TradeBulkWriter` inserts `complex_pk`, `apt_seq`, `source`, `source_key`.
-- Batch migration `V12__create_trade_partitioned_table.sql` creates a
-  partitioned `trade` table around `complex_pk`.
-
-Home Search resolves this by using `complex_id` as the operational relation and keeping
-source identifiers for audit and deduplication.
-
 ## Project Storage Model
+
+`complex_id` is the operational trade relation. Keep `complex_pk`, `apt_seq`,
+`source`, and `source_key` for audit, matching, and deduplication.
 
 Use two layers:
 
@@ -318,14 +294,7 @@ Normalize whitespace and comma-formatted amounts before hashing or joining.
 
 ## Complex Matching
 
-Current matching order in source code:
-
-1. `aptSeq -> complex.complex_pk`
-2. PNU exact single match.
-3. PNU plus apartment name score.
-4. Name plus `umdCd` fallback in `TradeInitTasklet`.
-
-Home Search should preserve the matching intent but record match outcomes:
+Matching records the outcome and evidence needed for review and replay:
 
 - Match path.
 - Matched `complex_id`.

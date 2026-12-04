@@ -1,30 +1,6 @@
 # Infrastructure and Environment
 
 
-## Fixed Paths
-
-- Source backend: `/Users/gwongwangjae/IdeaProjects/home-server`
-- Source frontend: `/Users/gwongwangjae/frontend/home-client`
-- Target repository: `/Users/gwongwangjae/home-search`
-
-## Source Infrastructure
-
-The source backend includes:
-
-- `docker-compose.yml`
-- `docker-compose-prod.yml`
-- `docker-compose-batch.yml`
-- `Dockerfile`
-- `prometheus.yml`
-- Spring profiles:
-  - `local`
-  - `prod`
-  - `batch`
-
-The local database image is:
-
-- `postgis/postgis:16-3.4`
-
 ## Required Infrastructure
 
 Home Search needs:

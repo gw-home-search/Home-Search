@@ -19,32 +19,6 @@ new route names. Internal implementation may change to support safer storage,
 but those changes must not leak into the public API unless this contract is
 updated first.
 
-## Current Work Package
-
-This work package clarifies the API contract only. It does not implement
-backend code, frontend adapters, OpenAPI YAML, or new tests.
-
-The next implementation batches should use this document to build:
-
-- Backend request/response DTOs and controller tests.
-- Repository projections that emit the canonical response fields.
-- Frontend adapters that normalize temporary source-field variants.
-- Integration tests for the map, search, region, detail, and trade flows.
-
-## Fixed Paths
-
-Source backend:
-
-- `/Users/gwongwangjae/IdeaProjects/home-server`
-
-Source frontend:
-
-- `/Users/gwongwangjae/frontend/home-client`
-
-Target repository:
-
-- `/Users/gwongwangjae/home-search`
-
 ## Contract Authority
 
 The source backend and source frontend are read-only references. If source code

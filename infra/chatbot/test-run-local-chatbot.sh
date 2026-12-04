@@ -33,6 +33,13 @@ bff_env="$tmp_dir/bff.env"
 ai_env="$tmp_dir/ai.env"
 docker_log="$tmp_dir/docker.log"
 
+export PATH="$tmp_dir/bin:$PATH"
+export CHATBOT_TEST_DOCKER_LOG="$docker_log"
+export CHATBOT_PROPERTY_VARS_FILE="$property_env"
+export CHATBOT_USER_VARS_FILE="$user_env"
+export CHATBOT_BFF_VARS_FILE="$bff_env"
+export CHATBOT_AI_VARS_FILE="$ai_env"
+
 export CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar"
 export CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile"
 export CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public"
@@ -70,11 +77,7 @@ printf '%s\n' \
     'HOME_AI_REFERENCE_DSN=postgresql://home_search_ai_runtime:ai-data-runtime-secret@postgis:5432/home_search_ai' \
     'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=' >"$ai_env"
 
-output="$(
-    PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env"
-)"
+output="$("$runner" "$property_env" "$user_env" "$bff_env" "$ai_env")"
 
 grep -Fq '상태: Pass - chatbot local preflight' <<<"$output"
 if grep -Eq 'cluster-secret|migrator-secret|reader-secret|runtime-secret|openai-test-secret' <<<"$output"; then
@@ -92,17 +95,13 @@ grep -Fq -- '--profile user' "$docker_log"
 grep -Fq 'up -d --build --force-recreate --no-deps user-service ai chat-bff public-api-gateway' "$docker_log"
 
 override_output="$(
-    PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
     "$runner" --reference-capabilities academy_lookup,rail_station_lookup \
         "$property_env" "$user_env" "$bff_env" "$ai_env"
 )"
 grep -Fq '상태: Pass - chatbot local preflight' <<<"$override_output"
 grep -Fq 'reference-capabilities=academy_lookup,rail_station_lookup' "$docker_log"
 
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" --reference-capabilities rail_station_lookup \
+if "$runner" --reference-capabilities rail_station_lookup \
         "$property_env" "$user_env" "$bff_env" "$ai_env" \
         >"$tmp_dir/reference-order-invalid.out" 2>&1; then
     echo '상태: Fail - rail 단독 capability가 허용됐습니다.' >&2
@@ -123,15 +122,7 @@ printf '%s\n' \
     'HOME_AI_REFERENCE_DSN=postgresql://home_search_ai_runtime:stale-runtime-secret@postgis:5432/home_search_ai' \
     'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=' >"$ai_env"
 
-default_output="$(
-    PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_PROPERTY_VARS_FILE="$property_env" \
-    CHATBOT_USER_VARS_FILE="$user_env" \
-    CHATBOT_BFF_VARS_FILE="$bff_env" \
-    CHATBOT_AI_VARS_FILE="$ai_env" \
-    "$runner"
-)"
+default_output="$("$runner")"
 grep -Fq '상태: Pass - chatbot local preflight' <<<"$default_output"
 if grep -Eq 'cluster-secret|migrator-secret|reader-secret|runtime-secret|openai-test-secret' \
     <<<"$default_output"; then
@@ -148,13 +139,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-primary-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_OPENAI_TIMEOUT_SECONDS=7' >"$ai_env"
-PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_PROPERTY_VARS_FILE="$property_env" \
-    CHATBOT_USER_VARS_FILE="$user_env" \
-    CHATBOT_BFF_VARS_FILE="$bff_env" \
-    CHATBOT_AI_VARS_FILE="$ai_env" \
-    "$runner" >/dev/null
+"$runner" >/dev/null
 grep -Fq 'bff-mapping=local-user-1=/run/keys/user-signing-public' "$docker_log"
 grep -Fq 'ai-mapping={"local-user-1":"/run/keys/user-signing-public"}' "$docker_log"
 printf '%s\n' \
@@ -175,18 +160,10 @@ printf '%s\n' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-primary-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
-PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    CHATBOT_PROPERTY_VARS_FILE="$property_env" \
-    CHATBOT_USER_VARS_FILE="$user_env" \
-    CHATBOT_BFF_VARS_FILE="$bff_env" \
-    CHATBOT_AI_VARS_FILE="$ai_env" \
-    "$runner" >/dev/null
+"$runner" >/dev/null
 grep -Fq 'dsn-reserved-encoded=yes' "$docker_log"
 
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/ai-dsn-not-encoded.out" 2>&1; then
     echo "상태: Fail - URL-encode되지 않은 AI reader DSN이 거부되지 않았습니다." >&2
     exit 1
@@ -210,12 +187,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-primary-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_OPENAI_TIMEOUT_SECONDS=7' >"$ai_env"
-PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$tmp_dir/default-capabilities.docker.log" \
-    CHATBOT_PROPERTY_VARS_FILE="$property_env" \
-    CHATBOT_USER_VARS_FILE="$user_env" \
-    CHATBOT_BFF_VARS_FILE="$bff_env" \
-    CHATBOT_AI_VARS_FILE="$ai_env" \
+CHATBOT_TEST_DOCKER_LOG="$tmp_dir/default-capabilities.docker.log" \
     "$runner" >/dev/null
 grep -Eq 'capabilities=complex_identity,recent_trade_lookup,price_trend,recommendation,comparison$' "$tmp_dir/default-capabilities.docker.log"
 
@@ -227,9 +199,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_OPENAI_TIMEOUT_SECONDS=7' \
     '  HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
-PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" >/dev/null
+"$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" >/dev/null
 
 printf '%s\n' \
     'DB_JDBC_URL=jdbc:postgresql://localhost:15432/home_search' \
@@ -238,9 +208,7 @@ printf '%s\n' \
     'PROPERTY_MIGRATOR_DB_PASSWORD=property-migrator-secret' \
     'AI_PROPERTY_READER_DB_PASSWORD=ai-reader-secret' >"$property_env"
 append_ai_data_passwords
-PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" >/dev/null
+"$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" >/dev/null
 grep -Fq 'home-search-set=yes|property-runtime=property_runtime_local_password' "$docker_log"
 
 printf '%s\n' \
@@ -251,9 +219,7 @@ printf '%s\n' \
     'AI_PROPERTY_READER_DB_PASSWORD=ai-reader-secret' \
     'USER_MIGRATOR_DB_PASSWORD=user-migrator-secret' >"$property_env"
 append_ai_data_passwords
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/bootstrap-alias-invalid.out" 2>&1; then
     echo "상태: Fail - runtime DB_PASSWORD의 bootstrap 재사용이 거부되지 않았습니다." >&2
     exit 1
@@ -282,16 +248,12 @@ printf '%s\n' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-primary-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
-PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" >/dev/null
+"$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" >/dev/null
 grep -Fq 'openai-key-set=yes|primary=gpt-5-primary-test|secondary=gpt-5-secondary-test|timeout=8|query-timeout=55' "$docker_log"
 
 printf '%s\n' \
     'HOME_CHAT_BFF_JWT_PUBLIC_KEY_PATHS=wrong-kid=/run/keys/user-signing-public' >"$bff_env"
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/mismatch.out" 2>&1; then
     echo "상태: Fail - kid 불일치가 거부되지 않았습니다." >&2
     exit 1
@@ -307,9 +269,7 @@ printf '%s\n' \
 printf '%s\n' \
     'USER_JWT_ACTIVE_KID=local-user-1' \
     'USER_DB_PASSWORD=different-secret' >"$user_env"
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/user-password-mismatch.out" 2>&1; then
     echo "상태: Fail - user runtime password 불일치가 거부되지 않았습니다." >&2
     exit 1
@@ -328,9 +288,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_OPENAI_TIMEOUT_SECONDS=7' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/ai-password-mismatch.out" 2>&1; then
     echo "상태: Fail - AI reader password 불일치가 거부되지 않았습니다." >&2
     exit 1
@@ -344,9 +302,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-primary-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/openai-key-missing.out" 2>&1; then
     echo "상태: Fail - OpenAI API key 누락이 거부되지 않았습니다." >&2
     exit 1
@@ -362,9 +318,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_OPENAI_TIMEOUT_SECONDS=31' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/openai-timeout-invalid.out" 2>&1; then
     echo "상태: Fail - OpenAI timeout 범위 오류가 거부되지 않았습니다." >&2
     exit 1
@@ -379,9 +333,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-same-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-same-test' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity' >"$ai_env"
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/openai-models-invalid.out" 2>&1; then
     echo "상태: Fail - 동일한 OpenAI primary/secondary model이 거부되지 않았습니다." >&2
     exit 1
@@ -395,9 +347,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_API_KEY=openai-test-secret' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-primary-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' >"$ai_env"
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-missing.out" 2>&1; then
     echo "상태: Fail - property Capability 누락이 거부되지 않았습니다." >&2
     exit 1
@@ -412,9 +362,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-primary-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup' >"$ai_env"
-if ! PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if ! "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-approved.out" 2>&1; then
     echo "상태: Fail - 승인된 recent trade 누적 Capability가 허용되지 않았습니다." >&2
     exit 1
@@ -429,9 +377,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_QUERY_TIMEOUT_SECONDS=60' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend' >"$ai_env"
-if ! PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if ! "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-trend-approved.out" 2>&1; then
     echo "상태: Fail - 승인된 price trend 누적 Capability가 허용되지 않았습니다." >&2
     exit 1
@@ -446,9 +392,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend,recommendation,comparison' \
     'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=academy_lookup,rail_station_lookup,school_location,retail_location' >"$ai_env"
-if ! PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if ! "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-recommendation-approved.out" 2>&1; then
     echo "상태: Fail - 승인된 criteria recommendation 누적 Capability가 허용되지 않았습니다." >&2
     exit 1
@@ -463,9 +407,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-primary-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend,recommendation,comparison,childcare_lookup' >"$ai_env"
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-childcare-invalid.out" 2>&1; then
     echo "상태: Fail - 어린이집 Capability가 승인 없이 허용됐습니다." >&2
     exit 1
@@ -480,9 +422,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-primary-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend,price_trend' >"$ai_env"
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/capability-invalid.out" 2>&1; then
     echo "상태: Fail - 중복 price trend Capability가 거부되지 않았습니다." >&2
     exit 1
@@ -498,8 +438,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend' \
     'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=academy_lookup,rail_station_lookup,school_location' >"$ai_env"
-if ! PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$tmp_dir/reference-capability-approved.docker.log" \
+if ! CHATBOT_TEST_DOCKER_LOG="$tmp_dir/reference-capability-approved.docker.log" \
     "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/reference-capability-approved.out" 2>&1; then
     echo "상태: Fail - 승인된 누적 reference Capability가 허용되지 않았습니다." >&2
@@ -515,9 +454,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend' \
     'HOME_AI_ENABLED_REFERENCE_CAPABILITIES=academy_lookup,academy_lookup' >"$ai_env"
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/reference-capability-invalid.out" 2>&1; then
     echo "상태: Fail - 중복 academy_lookup Capability가 거부되지 않았습니다." >&2
     exit 1
@@ -533,9 +470,7 @@ printf '%s\n' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-primary-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_ENABLED_PROPERTY_CAPABILITIES=complex_identity,recent_trade_lookup,price_trend' >"$ai_env"
-if PATH="$tmp_dir/bin:$PATH" \
-    CHATBOT_TEST_DOCKER_LOG="$docker_log" \
-    "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
     >"$tmp_dir/reference-dsn-invalid.out" 2>&1; then
     echo "상태: Fail - reference runtime password 불일치가 거부되지 않았습니다." >&2
     exit 1

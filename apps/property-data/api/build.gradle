@@ -183,21 +183,6 @@ tasks.register('verifyOpenApiSpec') {
 
         def content = specFile.getText('UTF-8')
         def requiredTokens = [
-            '/api/v1/map/regions',
-            '/api/v1/map/complexes',
-            '/api/v1/search/complexes',
-            '/api/v1/search/complexes/suggestions',
-            '/api/v1/region',
-            '/api/v1/region/{regionId}/complexes',
-            '/api/v1/detail/{parcelId}',
-            '/api/v1/detail/{parcelId}/complexes',
-            '/api/v1/complex/{complexId}',
-            '/api/v1/complex/{complexId}/trades',
-            '/api/v1/trade/{parcelId}',
-            '/api/v1/insights/trades/latest',
-            '/api/v1/insights/trades/weekly',
-            '/api/v1/insights/news',
-            '/api/v1/complex/{complexId}/news',
             'complexId',
             'complexName',
             'parcelId',

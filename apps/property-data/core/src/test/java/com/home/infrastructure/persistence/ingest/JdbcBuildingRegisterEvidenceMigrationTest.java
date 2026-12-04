@@ -9,16 +9,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 
-class JdbcBuildingRegisterEvidenceMigrationTest extends JdbcMigrationTestSupport {
+class JdbcBuildingRegisterEvidenceMigrationTest extends JdbcPostgresTestSupport {
     private static final UUID COLLECTION_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174100");
     private static final UUID REQUEST_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174101");
 
     @Test
     @DisplayName("건축물대장 evidence schema는 runtime role에 삭제 없는 최소 쓰기 권한을 부여한다")
     void grantsRuntimeRoleOnlyTheEvidencePrivilegesRequiredByBatchJobs() {
-        flyway(null).clean();
-        flyway(null).migrate();
-
         List<String> tables = List.of(
                 "building_register_collection_campaign",
                 "building_register_collection_target",
@@ -52,7 +49,7 @@ class JdbcBuildingRegisterEvidenceMigrationTest extends JdbcMigrationTestSupport
     @Test
     @DisplayName("건축물대장 증거 schema 제약을 검증한다")
     void enforcesFrozenTargetPnuAndCampaignUniqueness() {
-        migrateAndSeedTarget();
+        seedTarget();
 
         assertThatThrownBy(() -> insertTarget(2, 501, "1168010300101400001"))
                 .isInstanceOf(DataIntegrityViolationException.class);
@@ -63,7 +60,7 @@ class JdbcBuildingRegisterEvidenceMigrationTest extends JdbcMigrationTestSupport
     @Test
     @DisplayName("건축물대장 증거 schema 제약을 검증한다")
     void keepsRawAttemptsButAllowsOnlyOneCompletedPagePerSnapshot() {
-        migrateAndSeedTarget();
+        seedTarget();
         long snapshotId = insertEndpointSnapshot();
         insertRawPage(snapshotId, 1, 1, "PROVIDER_FAILED");
         insertRawPage(snapshotId, 1, 2, "PARSED");
@@ -75,7 +72,7 @@ class JdbcBuildingRegisterEvidenceMigrationTest extends JdbcMigrationTestSupport
     @Test
     @DisplayName("건축물대장 증거 schema 제약을 검증한다")
     void requiresRawPageBeforeNormalizedRecordAndPreventsEvidenceDeletion() {
-        migrateAndSeedTarget();
+        seedTarget();
         long snapshotId = insertEndpointSnapshot();
 
         assertThatThrownBy(() -> jdbcClient.sql("""
@@ -101,7 +98,7 @@ class JdbcBuildingRegisterEvidenceMigrationTest extends JdbcMigrationTestSupport
     @Test
     @DisplayName("건축물대장 증거 schema 제약을 검증한다")
     void allowsAtMostOneSelectedCandidatePerMatchAndField() {
-        migrateAndSeedTarget();
+        seedTarget();
         long matchId = insertMatch();
         insertCandidate(matchId, "RECAP_DIRECT", true);
 
@@ -109,9 +106,7 @@ class JdbcBuildingRegisterEvidenceMigrationTest extends JdbcMigrationTestSupport
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
-    private void migrateAndSeedTarget() {
-        flyway(null).clean();
-        flyway(null).migrate();
+    private void seedTarget() {
         jdbcClient
                 .sql("INSERT INTO parcel(id,pnu,address) VALUES (1001,'1168010300101400001','Sample')")
                 .update();

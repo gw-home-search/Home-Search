@@ -9,16 +9,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 
-class JdbcBuildingRegisterProfileMigrationTest extends JdbcMigrationTestSupport {
+class JdbcBuildingRegisterProfileMigrationTest extends JdbcPostgresTestSupport {
     private static final UUID COLLECTION_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174200");
     private static final UUID PARSE_RUN_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174201");
 
     @Test
     @DisplayName("profile evidence는 runtime role에 삭제 없는 최소 권한만 부여한다")
     void grantsAppendOnlyRuntimePrivileges() {
-        flyway(null).clean();
-        flyway(null).migrate();
-
         List<String> tables = List.of(
                 "building_register_profile_sample_stratum",
                 "building_register_profile_sample_pnu",
@@ -68,9 +65,6 @@ class JdbcBuildingRegisterProfileMigrationTest extends JdbcMigrationTestSupport 
     @Test
     @DisplayName("profile campaign은 고정 seed/sample 설정을 요구하고 기존 ratio 의미를 유지한다")
     void requiresFrozenProfileCampaignConfiguration() {
-        flyway(null).clean();
-        flyway(null).migrate();
-
         jdbcClient.sql("""
                     INSERT INTO building_register_collection_campaign
                       (collection_id,mode,strategy,to_complex_id,status,purpose,target_scope,selection_seed,sample_size)
@@ -105,8 +99,6 @@ class JdbcBuildingRegisterProfileMigrationTest extends JdbcMigrationTestSupport 
     }
 
     private Seed seedRawPage() {
-        flyway(null).clean();
-        flyway(null).migrate();
         jdbcClient
                 .sql("INSERT INTO parcel(id,pnu,address) VALUES (1001,'1168010300101400001','Sample')")
                 .update();

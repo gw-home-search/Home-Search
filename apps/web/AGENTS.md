@@ -5,15 +5,12 @@
 
 This directory owns the Home Search frontend: Vite React runtime, Kakao map display, API clients/adapters, search, region navigation, filters, detail drawer, trade list/chart, and frontend verification.
 
-## Must Read
+## Context
 
-Read root `AGENTS.md`, then:
-
-1. `docs/API_CONTRACT.md`
-2. `docs/MAP_DISPLAY_FLOW.md`
-3. `docs/UI_UX_MIGRATION.md`
-4. `CONTEXT.md`
-5. `apps/web/CONTEXT.md`
+Read root `AGENTS.md` and this app's `CONTEXT.md`. Read `docs/API_CONTRACT.md`
+for API changes and `docs/MAP_DISPLAY_FLOW.md` / `docs/UI_UX_MIGRATION.md`
+for map interaction changes. A tooling or prose edit needs only its affected
+references.
 
 ## Writable Scope
 

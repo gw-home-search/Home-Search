@@ -296,19 +296,18 @@ MinIO volume to repair configuration.
 
 Tests run with stub OAuth/LLM/legal providers and require no live secret.
 
-Local chatbot runtime is an explicit opt-in overlay. Prepare four separate
-runtime variable files for property bootstrap values, user-service values, BFF
-public-key mapping, and AI DSN/public-key mapping. The repository-local default
-paths are `apps/property-data/.env`, `apps/user/service/.env`,
-`apps/chat-bff/.env`, and `apps/ai/.env`. Start it only through:
+Local chatbot runtime is an explicit opt-in overlay. The default path reads
+`apps/property-data/.env`, `apps/user/service/.env`, and `apps/ai/.env` for
+bootstrap, user-service, and AI settings. It derives the BFF public-key mapping
+from the user key, so `apps/chat-bff/.env` is not required. Start it through:
 
 ```bash
 infra/chatbot/run-local-chatbot.sh
 ```
 
-The existing four-path form remains available when an operator intentionally
-uses non-default runtime files. Do not put secret values directly on the command
-line.
+The explicit four-path form accepts property, user, BFF, and AI files, in that
+order; it requires and validates the supplied BFF mapping. Do not put secret
+values directly on the command line.
 
 For the no-argument local path, an explicit `HOME_SEARCH_DB_PASSWORD` takes
 precedence. Otherwise the runner accepts the existing property application pair

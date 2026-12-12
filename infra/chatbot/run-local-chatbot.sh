@@ -13,7 +13,6 @@ if (( $# == 0 )); then
     using_default_runtime_files=true
     property_vars_file="${CHATBOT_PROPERTY_VARS_FILE:-${repo_root}/apps/property-data/.env}"
     user_vars_file="${CHATBOT_USER_VARS_FILE:-${repo_root}/apps/user/service/.env}"
-    bff_vars_file="${CHATBOT_BFF_VARS_FILE:-${repo_root}/apps/chat-bff/.env}"
     ai_vars_file="${CHATBOT_AI_VARS_FILE:-${repo_root}/apps/ai/.env}"
 elif (( $# == 4 )); then
     property_vars_file="$1"
@@ -28,7 +27,6 @@ base_compose="${repo_root}/infra/docker-compose.local.yml"
 chatbot_compose="${repo_root}/infra/docker-compose.chatbot.yml"
 ai_database_bootstrap="${repo_root}/infra/postgres/bootstrap-ai-database.sh"
 bff_jar="${CHATBOT_BFF_JAR_PATH:-${repo_root}/apps/chat-bff/build/libs/chat-bff.jar}"
-ai_dockerfile="${CHATBOT_AI_DOCKERFILE_PATH:-${repo_root}/apps/ai/Dockerfile}"
 user_public_key="${CHATBOT_USER_PUBLIC_KEY_PATH:-${repo_root}/runtime-keys/user/public}"
 user_private_key="${CHATBOT_USER_PRIVATE_KEY_PATH:-${repo_root}/runtime-keys/user/private}"
 
@@ -144,15 +142,18 @@ optional_blank_value() {
     printf '%s' "$value"
 }
 
-for file in "$property_vars_file" "$user_vars_file" "$bff_vars_file" "$ai_vars_file"; do
+for file in "$property_vars_file" "$user_vars_file" "$ai_vars_file"; do
     require_file "$file" "runtime vars"
 done
+if [[ "$using_default_runtime_files" == "false" ]]; then
+    require_file "$bff_vars_file" "runtime vars"
+fi
 require_file "$base_compose" "base compose"
 require_file "$chatbot_compose" "chatbot compose"
 require_file "$ai_database_bootstrap" "AI DB bootstrap"
 [[ -x "$ai_database_bootstrap" ]] || reject "AI DB bootstrap을 실행할 수 없습니다."
 require_file "$bff_jar" "chat BFF artifact"
-require_file "$ai_dockerfile" "AI Dockerfile"
+require_file "${repo_root}/apps/ai/Dockerfile" "AI Dockerfile"
 require_file "$user_public_key" "user JWT public key"
 require_file "$user_private_key" "user JWT private key"
 

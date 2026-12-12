@@ -2,35 +2,14 @@
 
 아파트 실거래 데이터를 수집하고 안전하게 정규화하여 지도에서 탐색할 수 있도록 제공하는 부동산 검색 프로젝트입니다.
 
-Home Search는 RTMS 실거래 원본을 보존하면서 단지와 거래를 연결하고, 사용자가 지도에서 지역과 아파트 단지를 검색해 상세 정보와 거래 내역을 확인할 수 있도록 합니다.
+## 핵심 흐름
 
-데이터의 정확성, 실패 원인의 추적 가능성, 중복 수집 안전성, 공개 API 호환성을 빠른 기능 확장보다 우선합니다.
+```text
+RTMS 수집 → 원본 저장 → 단지 매칭·중복 처리 → 정규화 거래 → 지도·검색·상세 조회
+```
 
-## 프로젝트 목표
-
-- RTMS 아파트 실거래 원본 데이터를 먼저 보존합니다.
-- 중복 거래가 정규화 테이블에 다시 저장되지 않도록 보장합니다.
-- 매칭에 실패한 거래의 원인과 판단 근거를 조회 가능하게 남깁니다.
-- 지도, 검색, 단지 상세, 거래 목록 API의 기존 계약을 유지합니다.
-- 좌표와 단지 매칭 근거를 보존해 지도에 표시되는 데이터의 출처를 추적할 수 있게 합니다.
-
-## 주요 기능
-
-- **지도 탐색**: 현재 지도 영역에 포함된 지역 및 아파트 단지 marker 조회
-- **단지 검색**: 단지명, 별칭, 주소를 이용한 검색과 자동완성
-- **상세 조회**: 단지 기본 정보와 연결된 실거래 목록 제공
-- **실거래 수집**: RTMS 공개 데이터를 raw ingest로 먼저 저장한 뒤 정규화
-- **중복 방지**: 동일한 source identity의 반복 수집이 중복 거래를 만들지 않도록 처리
-- **매칭 근거 관리**: 단지 매칭 성공·실패 경로와 후보 정보를 evidence로 보존
-- **좌표 관리**: PNU 좌표 조회와 동일 필지 내 복수 단지 좌표 예외 처리
-
-## 핵심 설계 원칙
-
-- 운영 거래 관계는 `complex_id`를 사용합니다.
-- `complex_pk`, `apt_seq`, `source`, `source_key`는 감사와 중복 방지 근거로 보존합니다.
-- `domain`은 Spring, JDBC, 외부 API 구현에 의존하지 않습니다.
-- raw ingest 저장 후에만 정규화 거래를 생성합니다.
-- UI는 변경할 수 있지만 공개 API 계약은 명시적인 결정 없이 변경하지 않습니다.
+운영 거래는 `complex_id`로 연결합니다. 원천 식별자와 매칭 실패 근거는 재처리·감사를
+위해 보존합니다. 공개 API 계약과 데이터 안전 규칙은 [정본 문서](docs/README.md)를 따릅니다.
 
 ## 기술 스택
 
@@ -52,44 +31,43 @@ home-search/
 │   │   ├── api/   # Spring Boot HTTP API runtime
 │   │   └── batch/ # Spring Batch run-and-exit runtime
 │   ├── user/service/  # OAuth, JWT, favorite service
-│   ├── admin/service/ # Session/RBAC control plane
+│   ├── admin/     # 관리자 service와 web
 │   ├── source-data/   # coordinate-source migration operations
+│   ├── ai/       # 근거 기반 챗봇
+│   ├── chat-bff/ # 인증·요청 제한·챗봇 API
+│   ├── ml/       # 선택적 모델 추론
 │   └── web/       # React 지도 중심 UI
+├── libs/          # 실제 서비스들이 공유하는 계약·정책
 ├── docs/          # 아키텍처, 데이터 저장, API 계약 문서
 └── infra/         # 로컬 Docker, PostGIS, Redis, 모니터링
 ```
 
-## Clone 후 Codex 사용
+## 개발 시작
 
-Git과 Python 3.11 이상을 준비하고 Codex에서 clone한 폴더를 엽니다.
+작업할 서비스의 도구만 준비합니다. Java 서비스는 JDK 21과 Gradle wrapper,
+웹은 [.nvmrc](.nvmrc)의 Node.js 22, AI는 `uv`와
+[.python-version](apps/ai/.python-version)의 Python 3.13을 기준으로 합니다.
+DB 통합 테스트와 로컬 서비스 실행에는 Docker가 필요합니다.
+상세 준비 조건과 서비스별 검증 명령은 [작업 기준](docs/AGENT_WORKFLOW.md)을 따릅니다.
 
-Codex에서 이 폴더를 열고 프로젝트와 훅의 신뢰 설정을 확인하면 프로젝트
-스킬을 사용할 수 있습니다. 평소에는 대화로 작은 범위를 수정·검증하고 기록은 PR에 모읍니다.
-계획 파일이나 작업 등록은 필수가 아닙니다. 환경 준비와 검증 선택은
-[에이전트 작업 기준](docs/AGENT_WORKFLOW.md)을 따릅니다.
-
-## 품질 검증
+웹 개발 서버는 저장소 루트에서 다음과 같이 실행합니다.
 
 ```bash
-# Backend: 테스트, persistence, API 계약, OpenAPI, coverage, Javadoc
-cd apps/property-data
-./gradlew backendQualityCheck
-
-# Frontend
-cd ../web
-npm run test
-npm run build
+cd apps/web
+npm ci
+npm run dev
 ```
 
-Backend는 JaCoCo instruction/line coverage 90% 이상과 branch coverage 65% 이상을 품질 게이트로 사용합니다.
+지도 SDK 키, API·DB 준비와 선택적 챗봇 실행은
+[로컬 환경 안내](docs/INFRA_AND_ENV.md)를 따릅니다. 실제 키와 로컬 설정은 Git에 넣지 않습니다.
 
-## 문서 읽기
+Codex 사용 시 clone한 폴더를 열고 프로젝트와 훅의 신뢰 설정을 확인합니다.
+프로젝트 훅에는 Python 3.11 이상이 필요합니다. 계획 파일이나 작업 등록 없이
+대화에서 범위를 정해 수정·검증하고, 완료 기록은 PR에 모읍니다.
 
-프로젝트의 주요 결정은 다음 문서에서 확인할 수 있습니다.
+## 작업과 검증
 
-1. [Migration Plan](docs/MIGRATION_PLAN.md)
-2. [Architecture](docs/ARCHITECTURE.md)
-3. [Data Storage](docs/DATA_STORAGE.md)
-4. [API Contract](docs/API_CONTRACT.md)
-5. [Map Display Flow](docs/MAP_DISPLAY_FLOW.md)
-6. [Infrastructure and Environment](docs/INFRA_AND_ENV.md)
+변경한 동작의 테스트로 확인하고, 완료 전에 해당 서비스의 검증을 한 번 실행합니다.
+문서·도구만 바뀌면 관련 검사만 실행합니다. 검사 선택과 명령은
+[검증 기준](docs/AGENT_WORKFLOW.md#검증-선택), 제품·계약·운영 문서는
+[문서 진입점](docs/README.md)에서 확인합니다.

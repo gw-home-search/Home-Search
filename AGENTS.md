@@ -8,7 +8,9 @@ Correctness, traceability, and API compatibility matter more than fast feature e
 
 ## Source of Truth
 
-Read canonical documents in this order:
+Start with `docs/README.md` to locate the affected boundary, then read the
+relevant canonical documents and app instructions. The order below defines
+authority; it is not a requirement to reread every document for every task.
 
 1. `docs/README.md`
 2. `docs/MIGRATION_PLAN.md`

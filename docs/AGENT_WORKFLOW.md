@@ -37,11 +37,16 @@ Git과 Python 3.11 이상을 준비하고 clone한 폴더를 Codex 프로젝트�
 | 작업 | 준비 |
 | --- | --- |
 | Java 서비스 | JDK 21, 저장소의 Gradle wrapper, DB 통합 검증용 Docker |
-| public/admin web | Node.js 22, 해당 앱에서 `npm ci` |
-| AI | `uv`, `apps/ai`에서 `uv sync --frozen --group test` |
+| public/admin web | `.nvmrc`의 Node.js 22, 해당 앱에서 `npm ci` |
+| AI | `uv`, `apps/ai/.python-version`의 Python 3.13; `apps/ai`에서 `uv sync --frozen --group test` |
 | 로컬 서비스 | Docker Compose와 `INFRA_AND_ENV.md`의 환경·DB 준비 절차 |
 
+CI도 같은 버전 파일을 읽는다. nvm을 사용하면 저장소 루트에서 `nvm install && nvm use`로
+Node를 선택한다. 다른 관리자나 직접 설치를 사용해도 `node --version`을 같은 기준에 맞춘다.
+
 `.env`, 인증, provider 키, DB 데이터, 모델 파일은 Git에 포함하지 않는다.
+로컬 Terraform 변수(`*.tfvars`, `*.tfvars.json`), state와 plan도 Git에서 제외한다.
+공유할 입력 형식은 실제 값 없이 `*.example`로 관리한다.
 외부 참조 저장소는 필요할 때만 `HOME_SEARCH_SOURCE_BACKEND`, `HOME_SEARCH_SOURCE_FRONTEND`,
 `HOME_SEARCH_AI_REFERENCE`로 지정한다. 마지막 참조는 현재 작업에서 사용자가
 명시적으로 요청한 경우에만 읽을 수 있으며, 참조 저장소는 읽기 전용이다.
@@ -70,6 +75,9 @@ Git과 Python 3.11 이상을 준비하고 clone한 폴더를 Codex 프로젝트�
 CI 변경 분류기인 `.codex/harness/verification_policy.py`는 경로와 공유 의존성을
 보고 실행할 서비스만 선택한다. 별도 명령·문서 목록을 생성하거나 검증을 실행하지 않는다.
 PR 본문의 통과 문구가 실제 검증을 대신하지 않는다.
+일반 infra 수정은 infra 검사로 확인하고, Postgres 초기화·Compose·좌표 schema처럼
+백엔드 테스트가 사용하는 입력만 백엔드 검증에 연결한다. 이미지 검증과 main push의
+전체 서비스 검증은 유지한다.
 
 ```bash
 python3 .codex/harness/verification_policy.py apps/web/src/example.tsx
@@ -127,8 +135,6 @@ DB 저장소 동작 테스트는 기존 `JdbcPostgresTestSupport`로 스키마�
 | `apps/web`, `apps/admin/web` | `npm run lint && npm run test && npm run build` |
 | `apps/ai` | `uv run pytest` |
 | `apps/ml` | `python3 -m unittest discover -s tests -v` |
-
-AI 검증 환경은 CI와 같이 `uv sync --frozen --group test`로 준비한다.
 
 property-data의 좁은 검증은 앱 디렉터리에서 실행한다.
 
@@ -189,16 +195,16 @@ push·PR 준비 과정에서 같은 self-test 전체를 다시 실행하지 않�
 `보안 영향`에 실제 검토 범위와 `security-audit: 지적사항 = none|listed`를 기록한다.
 대화 응답은 결과와 필요한 지적사항만 간결하게 전달한다. 보안 검토는 서비스별 위협 모델을 따른다.
 
-## 스킬과 정책 변경 검증
+## 도구 변경 검증
 
-```bash
-python3 .codex/harness/test_workflow_policy.py
-python3 .codex/harness/test_clone_setup.py
-python3 .codex/hooks/pre_tool_use_policy.py --self-test
-python3 .codex/harness/pr_lint.py --self-test
-```
+변경한 도구의 기존 검사만 실행한다. 스킬·지침 문구만 고쳤다면 참조 경로와 정책의
+일관성을 확인하며, 아래 검사를 일괄 실행하지 않는다.
 
-회귀 테스트는 CI 변경 분류와 실제 훅의 허용·거부 동작을 검증한다.
-실제 모델의 모든 작업 성공률을 보장하지는 않는다.
-clone 검증은 공백·한글·shell 특수문자가 포함된 경로와 linked worktree에서
-훅 실행 경로, 읽기 전용 참조 보호와 위험 명령 거부를 확인한다.
+| 변경 대상 | 검증 |
+| --- | --- |
+| CI 변경 분류 | `python3 .codex/harness/test_workflow_policy.py` |
+| 훅 명령·payload·경로 처리 | `python3 .codex/harness/test_clone_setup.py`와 `python3 .codex/hooks/pre_tool_use_policy.py --self-test` |
+| PR 파일 경로 보호 | `python3 .codex/harness/pr_lint.py --self-test` |
+
+clone 검사는 공백·한글·shell 특수문자 경로와 linked worktree에서 실제 훅의 실행,
+읽기 전용 참조 보호, 위험 명령 거부를 확인한다.

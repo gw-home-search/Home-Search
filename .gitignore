@@ -24,7 +24,6 @@ __pycache__/
 # Java/Gradle artifacts
 **/bin/
 .gradle/
-build/
 out/
 target/
 
@@ -39,6 +38,8 @@ runtime-keys/
 *.tsbuildinfo
 /coordinate-input/
 **/.terraform/
+*.tfvars
+*.tfvars.json
 *.tfstate
 *.tfstate.*
 *.tfplan

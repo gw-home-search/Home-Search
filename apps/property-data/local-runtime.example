@@ -2,11 +2,11 @@
 
 SPRING_PROFILES_ACTIVE=local
 DB_JDBC_URL=jdbc:postgresql://localhost:15432/home_search
-DB_USERNAME=home_search
-DB_PASSWORD=home_search_local_password
+DB_USERNAME=home_search_property_runtime
+DB_PASSWORD=property_runtime_local_password
 COORDINATE_SOURCE_DB_JDBC_URL=jdbc:postgresql://localhost:15435/home_search_coordinate_source
-COORDINATE_SOURCE_DB_USERNAME=home_search
-COORDINATE_SOURCE_DB_PASSWORD=home_search_local_password
+COORDINATE_SOURCE_DB_USERNAME=home_search_coordinate_reader
+COORDINATE_SOURCE_DB_PASSWORD=coordinate_reader_local_password
 COORDINATE_SOURCE_DB_CONNECT_TIMEOUT_SECONDS=5
 COORDINATE_SOURCE_DB_SOCKET_TIMEOUT_SECONDS=10
 COORDINATE_SOURCE_DB_LOCK_TIMEOUT_MILLIS=1000
@@ -25,16 +25,5 @@ BLD_SERVICE_KEY=
 COMPLEX_METADATA_ENRICH_ENABLED=false
 COMPLEX_METADATA_BUILDING_ENABLED=false
 
-# VWorld continuous cadastral SHP coordinate snapshot import.
-# Run the explicit property-data migration jar before the coordinate-import compose profile.
-HOME_COORDINATE_HOST_SHP_DIR=../coordinate-input
-HOME_COORDINATE_SNAPSHOT_VERSION=
-HOME_COORDINATE_INPUT_FORMAT=auto
-HOME_COORDINATE_EXPECTED_REGIONS=
-HOME_COORDINATE_SOURCE_SRID=5186
-HOME_COORDINATE_TARGET_SRID=4326
-HOME_COORDINATE_REQUIRE_FULL_REGIONS=true
-HOME_COORDINATE_ALLOW_MIXED_VERSION=false
-HOME_COORDINATE_STRICT_REGION_MATCH=true
-HOME_COORDINATE_VALIDATE_PRJ=true
-HOME_COORDINATE_SYNC_PARCEL=true
+# Coordinate snapshot migration/import belongs to apps/source-data/ops.
+# See docs/COORDINATE_SOURCE_STRATEGY.md before preparing source data.

@@ -33,7 +33,10 @@ spotless {
 }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
-tasks.withType(Test).configureEach { useJUnitPlatform() }
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    inputs.file layout.projectDirectory.file('../../docs/fixtures/chatbot-safe-final-v1.json')
+}
 jacoco { toolVersion = '0.8.13' }
 
 tasks.named('bootJar') { archiveFileName = 'chat-bff.jar' }

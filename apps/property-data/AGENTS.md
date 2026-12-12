@@ -40,17 +40,12 @@ Rules:
   external provider parsing that belongs to reusable backend logic.
 - Keep Java package names stable unless a package rename is explicitly scoped.
 
-## Must Read
+## Context
 
-Read root `AGENTS.md`, then:
-
-1. `docs/README.md`
-2. `docs/ARCHITECTURE.md`
-3. `docs/DATA_STORAGE.md`
-4. `docs/API_CONTRACT.md`
-5. `docs/INFRA_AND_ENV.md`
-6. `CONTEXT.md`
-7. `apps/property-data/CONTEXT.md`
+Read root `AGENTS.md` and this app's `CONTEXT.md`. Use `docs/README.md` to
+locate the contracts affected by the task. Read storage rules for ingest/DB
+changes, API contracts for HTTP changes, and environment rules for runtime
+changes; do not reload unrelated documents for a tooling or prose edit.
 
 ## Writable Scope
 

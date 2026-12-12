@@ -25,7 +25,6 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
 openssl pkey -in "$tmp_dir/keys/private" -pubout \
     -out "$tmp_dir/keys/public" >/dev/null 2>&1
 printf '%s\n' 'jar-fixture' >"$tmp_dir/chat-bff.jar"
-printf '%s\n' 'dockerfile-fixture' >"$tmp_dir/Dockerfile"
 
 property_env="$tmp_dir/property.env"
 user_env="$tmp_dir/user.env"
@@ -37,11 +36,9 @@ export PATH="$tmp_dir/bin:$PATH"
 export CHATBOT_TEST_DOCKER_LOG="$docker_log"
 export CHATBOT_PROPERTY_VARS_FILE="$property_env"
 export CHATBOT_USER_VARS_FILE="$user_env"
-export CHATBOT_BFF_VARS_FILE="$bff_env"
 export CHATBOT_AI_VARS_FILE="$ai_env"
 
 export CHATBOT_BFF_JAR_PATH="$tmp_dir/chat-bff.jar"
-export CHATBOT_AI_DOCKERFILE_PATH="$tmp_dir/Dockerfile"
 export CHATBOT_USER_PUBLIC_KEY_PATH="$tmp_dir/keys/public"
 export CHATBOT_USER_PRIVATE_KEY_PATH="$tmp_dir/keys/private"
 
@@ -130,8 +127,7 @@ if grep -Eq 'cluster-secret|migrator-secret|reader-secret|runtime-secret|openai-
     exit 1
 fi
 
-printf '%s\n' \
-    'HOME_CHAT_BFF_JWT_PUBLIC_KEY_PATHS=wrong-kid=/run/keys/user-signing-public' >"$bff_env"
+unlink "$bff_env"
 printf '%s\n' \
     'HOME_AI_PROPERTY_DSN=postgresql://home_search_ai_reader:ai-reader-secret@postgis:5432/home_search' \
     'HOME_AI_JWT_PUBLIC_KEY_PATHS={"wrong-kid":"/run/keys/user-signing-public"}' \
@@ -139,9 +135,15 @@ printf '%s\n' \
     'HOME_AI_OPENAI_PRIMARY_MODEL=gpt-5-primary-test' \
     'HOME_AI_OPENAI_SECONDARY_MODEL=gpt-5-secondary-test' \
     'HOME_AI_OPENAI_TIMEOUT_SECONDS=7' >"$ai_env"
-"$runner" >/dev/null
+CHATBOT_BFF_VARS_FILE="$bff_env" "$runner" >/dev/null
 grep -Fq 'bff-mapping=local-user-1=/run/keys/user-signing-public' "$docker_log"
 grep -Fq 'ai-mapping={"local-user-1":"/run/keys/user-signing-public"}' "$docker_log"
+if "$runner" "$property_env" "$user_env" "$bff_env" "$ai_env" \
+    >"$tmp_dir/missing-bff.out" 2>&1; then
+    echo '상태: Fail - 명시적 BFF 설정 파일 누락이 허용됐습니다.' >&2
+    exit 1
+fi
+grep -Fq 'runtime vars 파일이 없거나 비어 있습니다.' "$tmp_dir/missing-bff.out"
 printf '%s\n' \
     'HOME_CHAT_BFF_JWT_PUBLIC_KEY_PATHS=local-user-1=/run/keys/user-signing-public' >"$bff_env"
 

@@ -16,8 +16,10 @@ def forbidden_path(path: str) -> str | None:
         return '.env* 파일은 금지됩니다'
     if 'node_modules' in parts:
         return 'node_modules output은 금지됩니다'
-    if {'build', 'dist', 'target', 'coverage', '.gradle', '.vite', '.next', 'out'}.intersection(parts):
+    if {'build', 'dist', 'target', 'coverage', '.gradle', '.vite', '.next', '.terraform', 'out'}.intersection(parts):
         return 'build output 경로는 금지됩니다'
+    if basename.endswith(('.tfvars', '.tfvars.json', '.tfstate', '.tfplan')) or '.tfstate.' in basename:
+        return 'Terraform 로컬 입력·상태·plan 파일은 금지됩니다'
     secret_tokens = (
         'secret', 'password', 'passwd', 'credential', 'private_key', 'private-key',
         'id_rsa', 'id_dsa', 'id_ed25519', 'service-account', 'apikey', 'api-key',
@@ -38,8 +40,17 @@ def run_self_test() -> int:
     checks = [
         not check_paths(['apps/property-data/EnvPasswordSource.java', 'apps/property-data/ExternalApiCredentialProperties.java']),
         all(check_paths([path]) for path in ('.env.local', 'apps/web/dist/app.js', 'client-credential.json', 'id_rsa')),
+        not check_paths(['infra/terraform/local.tfvars.example',
+                         'infra/terraform/local.tfvars.json.example',
+                         'infra/terraform/.terraform.lock.hcl']),
+        all(check_paths([path]) for path in (
+            'infra/terraform/local.tfvars', 'infra/terraform/local.auto.tfvars.json',
+            'infra/terraform/terraform.tfstate', 'infra/terraform/terraform.tfstate.backup',
+            'infra/terraform/release.tfplan', 'infra/terraform/.terraform/providers/example',
+        )),
     ]
-    for paths, expected in ((['docs/AGENT_WORKFLOW.md'], 0), (['.env.local'], 1)):
+    for paths, expected in ((['docs/AGENT_WORKFLOW.md'], 0), (['.env.local'], 1),
+                            (['infra/terraform/local.auto.tfvars.json'], 1)):
         result = subprocess.run(
             [sys.executable, str(Path(__file__).resolve())],
             input=b'\0'.join(path.encode() for path in paths),
